@@ -14,5 +14,6 @@
 
 ## Specifications & Plan
 
-- [Master Implementation Specification](./PROBOPTION_V3_1_MASTER.md)
-- [Step-by-Step Build Plan](./PLAN.md)
+- [Master Implementation Specification](./PROBOPTION_V3_1_MASTER.md) — Architecture, 9-instruction Anchor program, math, SDK, services, and compliance gates
+- [Master UI/UX & Frontend Design Specification](./Master_Design_Specification.md) — Editorial design tokens, mobile-first layout, quote/tx state machines, and QA checklist (extensible `canUseYield` / `dflow-kalshi` features stay disabled behind `AppCapabilities` in V3.1 to preserve the locked 9-instruction core)
+- [Step-by-Step Build Plan](./PLAN.md) — Phased execution roadmap and exit gates
