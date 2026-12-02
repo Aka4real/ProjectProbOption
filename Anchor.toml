@@ -17,4 +17,26 @@ cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
-test = "npx vitest run tests/prob_option.ts"
+test = "npx vitest run --config vitest.anchor.config.mts tests/prob_option.ts"
+
+[test.validator]
+
+[[test.validator.account]]
+address = "7v54NWdBtkjuAFJrLGsS2SXnuk8nKam81mZJeeYxVFi9"
+filename = "tests/fixtures/quote_mint.json"
+
+[[test.validator.account]]
+address = "Bkq9kJj1KtPxNqq21A5AQPTCdxJymxYD2ZiCxFY5A4XP"
+filename = "tests/fixtures/active_yes_mint.json"
+
+[[test.validator.account]]
+address = "AJ9no3cFpWrV27mwsECWXgu5NUtR5Sid4gmPLjaRVVfY"
+filename = "tests/fixtures/resolved_yes_mint.json"
+
+[[test.validator.account]]
+address = "FMUEmtxhU46GzhKF4FW9MLJdQWiLgjiXP9TYRWSrqTpV"
+filename = "tests/fixtures/active_pm_amm_market.json"
+
+[[test.validator.account]]
+address = "6TcyBfPdBt1kjsvDZLzmBFnuMaLWiTaAt4RjUr9VA5YD"
+filename = "tests/fixtures/resolved_pm_amm_market.json"

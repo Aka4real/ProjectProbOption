@@ -22,6 +22,7 @@ custom-panic = []
 [dependencies]
 anchor-lang = "1.2.2"
 anchor-spl = "1.2.2"
+bytemuck = { version = "1.25", features = ["derive", "min_const_generics"] }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

@@ -11,7 +11,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:math": "npm test --workspace=@prob-option/math",
     "test:sdk": "npm test --workspace=@prob-option/sdk",
-    "test:services": "npm test --workspace=@prob-option/services"
+    "test:services": "npm test --workspace=@prob-option/services",
+    "test:anchor": "anchor test --validator legacy"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
