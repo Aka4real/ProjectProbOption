@@ -1,5 +1,15 @@
+import { existsSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
-import { pathToFileURL } from "node:url";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// Auto-load gitignored repo-root .env using Node 22 native process.loadEnvFile
+// without overwriting any explicitly set shell environment variables.
+const hookDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRootEnv = path.resolve(hookDir, "../../../.env");
+if (existsSync(repoRootEnv) && typeof process.loadEnvFile === "function") {
+  process.loadEnvFile(repoRootEnv);
+}
 
 const req = createRequire(import.meta.url);
 const pmAmmCjsUrl = pathToFileURL(req.resolve("@pm-amm/sdk")).href;
