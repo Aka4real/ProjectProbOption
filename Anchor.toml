@@ -1,0 +1,20 @@
+[toolchain]
+anchor_version = "1.2.2"
+package_manager = "npm"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+prob_option = "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ"
+
+[programs.devnet]
+prob_option = "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "npx vitest run tests/prob_option.ts"

@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Anchor & Solana build artifacts
+.anchor/
+target/
+test-ledger/
+**/*.rs.bk
+
+# Secrets, environment files & local keypairs (NEVER commit)
+.env
+.env.local
+.env.*.local
+*.keypair.json
+keypairs/
+devnet-wallet.json
+wallet.json
+
+# Build outputs & caches
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# Local SQLite databases & logs
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,32 @@
+{
+  "name": "@prob-option/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./pm-amm-helpers": {
+      "types": "./dist/pm-amm-helpers.d.ts",
+      "default": "./dist/pm-amm-helpers.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.2.2",
+    "@jup-ag/lend": "1.0.0",
+    "@pm-amm/sdk": "0.2.0",
+    "@prob-option/math": "0.1.0",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.99.0",
+    "bn.js": "^5.2.3"
+  }
+}
