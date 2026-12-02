@@ -1,0 +1,1571 @@
+{
+  "address": "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ",
+  "metadata": {
+    "name": "prob_option",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "ProbOption V3.1 zero-copy prediction market options program"
+  },
+  "instructions": [
+    {
+      "name": "buy_option",
+      "discriminator": [
+        242,
+        253,
+        221,
+        183,
+        67,
+        244,
+        140,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "position_mint",
+          "writable": true
+        },
+        {
+          "name": "buyer_quote_ata",
+          "writable": true
+        },
+        {
+          "name": "buyer_position_ata",
+          "writable": true
+        },
+        {
+          "name": "fee_recipient_quote_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "qty",
+          "type": "u64"
+        },
+        {
+          "name": "max_price_per_unit",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "cancel_ask",
+      "discriminator": [
+        223,
+        192,
+        40,
+        224,
+        144,
+        138,
+        62,
+        13
+      ],
+      "accounts": [
+        {
+          "name": "maker",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "maker_collateral_ata",
+          "writable": true
+        },
+        {
+          "name": "collateral_vault",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "slot_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "close_series",
+      "discriminator": [
+        141,
+        153,
+        5,
+        139,
+        18,
+        10,
+        236,
+        13
+      ],
+      "accounts": [
+        {
+          "name": "closer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "docs": [
+            "Used solely to validate `fee_recipient` for dust sweep; `paused` is intentionally ignored."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "collateral_vault",
+          "writable": true
+        },
+        {
+          "name": "settlement_vault",
+          "writable": true
+        },
+        {
+          "name": "fee_recipient_collateral_ata",
+          "writable": true
+        },
+        {
+          "name": "fee_recipient_settlement_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_series",
+      "discriminator": [
+        181,
+        9,
+        52,
+        120,
+        197,
+        221,
+        42,
+        142
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_amm_market",
+          "docs": [
+            "yes_mint PDA, collateral_mint == quote_mint, unresolved state, and event expiry."
+          ]
+        },
+        {
+          "name": "yes_mint"
+        },
+        {
+          "name": "quote_mint"
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "settlement_mint"
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "position_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "option_series"
+              }
+            ]
+          }
+        },
+        {
+          "name": "collateral_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  108,
+                  108,
+                  97,
+                  116,
+                  101,
+                  114,
+                  97,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "option_series"
+              }
+            ]
+          }
+        },
+        {
+          "name": "settlement_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  116,
+                  116,
+                  108,
+                  101,
+                  109,
+                  101,
+                  110,
+                  116,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "option_series"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "strike_bps",
+          "type": "u16"
+        },
+        {
+          "name": "option_expiry_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "exercise_physical",
+      "discriminator": [
+        201,
+        144,
+        50,
+        235,
+        227,
+        138,
+        40,
+        169
+      ],
+      "accounts": [
+        {
+          "name": "exerciser",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "position_mint",
+          "writable": true
+        },
+        {
+          "name": "exerciser_position_ata",
+          "writable": true
+        },
+        {
+          "name": "exerciser_yes_ata",
+          "writable": true
+        },
+        {
+          "name": "exerciser_quote_ata",
+          "writable": true
+        },
+        {
+          "name": "collateral_vault",
+          "writable": true
+        },
+        {
+          "name": "settlement_vault",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "qty",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize_protocol",
+      "discriminator": [
+        188,
+        233,
+        252,
+        106,
+        134,
+        146,
+        202,
+        91
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "fee_recipient"
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "buyer_fee_bps",
+          "type": "u16"
+        },
+        {
+          "name": "max_notional_per_tx",
+          "type": "u64"
+        },
+        {
+          "name": "max_oi_per_series",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "post_ask",
+      "discriminator": [
+        128,
+        252,
+        28,
+        198,
+        3,
+        208,
+        70,
+        24
+      ],
+      "accounts": [
+        {
+          "name": "maker",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "maker_collateral_ata",
+          "writable": true
+        },
+        {
+          "name": "collateral_vault",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "qty",
+          "type": "u64"
+        },
+        {
+          "name": "price_per_unit",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "settle_writer",
+      "discriminator": [
+        254,
+        7,
+        49,
+        225,
+        73,
+        124,
+        46,
+        178
+      ],
+      "accounts": [
+        {
+          "name": "cranker",
+          "docs": [
+            "Permissionless cranker; pays tx fees only."
+          ],
+          "signer": true
+        },
+        {
+          "name": "writer"
+        },
+        {
+          "name": "option_series",
+          "writable": true
+        },
+        {
+          "name": "collateral_vault",
+          "writable": true
+        },
+        {
+          "name": "settlement_vault",
+          "writable": true
+        },
+        {
+          "name": "writer_yes_ata",
+          "writable": true
+        },
+        {
+          "name": "writer_quote_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_protocol",
+      "discriminator": [
+        206,
+        25,
+        218,
+        114,
+        109,
+        41,
+        74,
+        173
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  116,
+                  111,
+                  99,
+                  111,
+                  108,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "fee_recipient",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "buyer_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "max_notional_per_tx",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "max_oi_per_series",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "paused",
+          "type": {
+            "option": "bool"
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "OptionSeries",
+      "discriminator": [
+        133,
+        216,
+        220,
+        240,
+        189,
+        120,
+        149,
+        116
+      ]
+    },
+    {
+      "name": "ProtocolConfig",
+      "discriminator": [
+        207,
+        91,
+        250,
+        28,
+        152,
+        179,
+        215,
+        209
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "AskCancelled",
+      "discriminator": [
+        115,
+        173,
+        229,
+        248,
+        105,
+        252,
+        126,
+        155
+      ]
+    },
+    {
+      "name": "AskPosted",
+      "discriminator": [
+        41,
+        181,
+        65,
+        73,
+        229,
+        245,
+        240,
+        2
+      ]
+    },
+    {
+      "name": "OptionBought",
+      "discriminator": [
+        30,
+        211,
+        229,
+        0,
+        95,
+        254,
+        107,
+        204
+      ]
+    },
+    {
+      "name": "OptionExercised",
+      "discriminator": [
+        34,
+        100,
+        89,
+        14,
+        247,
+        159,
+        22,
+        97
+      ]
+    },
+    {
+      "name": "ProtocolInitialized",
+      "discriminator": [
+        173,
+        122,
+        168,
+        254,
+        9,
+        118,
+        76,
+        132
+      ]
+    },
+    {
+      "name": "ProtocolUpdated",
+      "discriminator": [
+        52,
+        35,
+        157,
+        26,
+        20,
+        117,
+        63,
+        218
+      ]
+    },
+    {
+      "name": "SeriesClosed",
+      "discriminator": [
+        97,
+        146,
+        166,
+        119,
+        177,
+        104,
+        132,
+        53
+      ]
+    },
+    {
+      "name": "SeriesCreated",
+      "discriminator": [
+        2,
+        164,
+        54,
+        38,
+        24,
+        181,
+        233,
+        180
+      ]
+    },
+    {
+      "name": "WriterSettled",
+      "discriminator": [
+        221,
+        5,
+        98,
+        158,
+        18,
+        100,
+        21,
+        226
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "ProtocolPaused",
+      "msg": "Protocol is paused for new entries (exits, exercises, and cancellations remain live)"
+    },
+    {
+      "code": 6001,
+      "name": "Unauthorized",
+      "msg": "Unauthorized caller"
+    },
+    {
+      "code": 6002,
+      "name": "FeeTooHigh",
+      "msg": "Buyer fee exceeds hard cap of 200 bps"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidSide",
+      "msg": "Invalid option side (must be 0 = Call or 1 = Put)"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidStrike",
+      "msg": "Strike bps must be within 100..=9900"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidExpiry",
+      "msg": "Invalid option or event expiry timestamp"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidMarketOwner",
+      "msg": "pm-AMM market account is not owned by the verified $PREDICT pm-AMM program"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidMarketAccount",
+      "msg": "pm-AMM market account data is invalid or unrecognized"
+    },
+    {
+      "code": 6008,
+      "name": "MarketAlreadyResolved",
+      "msg": "pm-AMM market is already resolved"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidYesMint",
+      "msg": "YES mint does not match the canonical pm-AMM PDA or market state"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidQuoteMint",
+      "msg": "Quote mint does not match the pm-AMM market collateral mint"
+    },
+    {
+      "code": 6011,
+      "name": "InvalidMintDecimals",
+      "msg": "Mint decimals must equal 6"
+    },
+    {
+      "code": 6012,
+      "name": "InvalidVaultMint",
+      "msg": "Vault mint does not match expected collateral/settlement asset for this option side"
+    },
+    {
+      "code": 6013,
+      "name": "InvalidQuantity",
+      "msg": "Quantity must be greater than zero"
+    },
+    {
+      "code": 6014,
+      "name": "InvalidPrice",
+      "msg": "Ask price must satisfy 0 < price_per_unit < max_payout"
+    },
+    {
+      "code": 6015,
+      "name": "AskBookFull",
+      "msg": "Series ask orderbook is full (32 active asks)"
+    },
+    {
+      "code": 6016,
+      "name": "AskNotFound",
+      "msg": "Matching active ask not found or not owned by maker"
+    },
+    {
+      "code": 6017,
+      "name": "WriterBookFull",
+      "msg": "Series writer ledger is full (32 active writers)"
+    },
+    {
+      "code": 6018,
+      "name": "WriterNotFound",
+      "msg": "Writer slot not found"
+    },
+    {
+      "code": 6019,
+      "name": "NotionalCapExceeded",
+      "msg": "Transaction worst-case contractual liability exceeds max_notional_per_tx cap"
+    },
+    {
+      "code": 6020,
+      "name": "OpenInterestCapExceeded",
+      "msg": "Series open interest exceeds max_oi_per_series cap"
+    },
+    {
+      "code": 6021,
+      "name": "NoMatchingAsks",
+      "msg": "No active asks satisfy the buyer's max_price_per_unit limit"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidMakerAta",
+      "msg": "Missing or invalid maker quote ATA in remaining_accounts"
+    },
+    {
+      "code": 6023,
+      "name": "OptionExpired",
+      "msg": "Option series has expired"
+    },
+    {
+      "code": 6024,
+      "name": "OptionNotExpired",
+      "msg": "Option series has not expired yet"
+    },
+    {
+      "code": 6025,
+      "name": "InsufficientOpenInterest",
+      "msg": "Insufficient open interest to exercise requested quantity"
+    },
+    {
+      "code": 6026,
+      "name": "WriterNotSettleable",
+      "msg": "Writer is not yet eligible for settlement (neither expired nor 100% assigned epoch)"
+    },
+    {
+      "code": 6027,
+      "name": "ActiveAsksRemain",
+      "msg": "Cannot close series while active asks remain"
+    },
+    {
+      "code": 6028,
+      "name": "ActiveWritersRemain",
+      "msg": "Cannot close series while active writers remain"
+    },
+    {
+      "code": 6029,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow or division by zero"
+    }
+  ],
+  "types": [
+    {
+      "name": "AskCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot_id",
+            "type": "u64"
+          },
+          {
+            "name": "refunded_collateral",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AskPosted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "slot_id",
+            "type": "u64"
+          },
+          {
+            "name": "qty",
+            "type": "u64"
+          },
+          {
+            "name": "price_per_unit",
+            "type": "u64"
+          },
+          {
+            "name": "locked_collateral",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AskSlot",
+      "docs": [
+        "72-byte zero-copy ask slot (strictly 8-byte aligned, zero implicit padding)."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "price_per_unit",
+            "type": "u64"
+          },
+          {
+            "name": "remaining_qty",
+            "type": "u64"
+          },
+          {
+            "name": "locked_collateral",
+            "type": "u64"
+          },
+          {
+            "name": "slot_id",
+            "type": "u64"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "OptionBought",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer",
+            "type": "pubkey"
+          },
+          {
+            "name": "filled_qty",
+            "type": "u64"
+          },
+          {
+            "name": "total_premium",
+            "type": "u64"
+          },
+          {
+            "name": "fee_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "open_interest",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OptionExercised",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "exerciser",
+            "type": "pubkey"
+          },
+          {
+            "name": "qty",
+            "type": "u64"
+          },
+          {
+            "name": "open_interest",
+            "type": "u64"
+          },
+          {
+            "name": "assignment_product",
+            "type": "u64"
+          },
+          {
+            "name": "assignment_epoch",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "OptionSeries",
+      "docs": [
+        "4,600-byte zero-copy OptionSeries layout:",
+        "192 (6 Pubkeys) + 48 (6 u64/i64) + 8 (u32 + u16 + 2*u8) + 2,304 (32*72B) + 2,048 (32*64B) = 4,600 B."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_amm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "settlement_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "option_expiry_ts",
+            "type": "i64"
+          },
+          {
+            "name": "event_expiry_ts",
+            "type": "i64"
+          },
+          {
+            "name": "open_interest",
+            "type": "u64"
+          },
+          {
+            "name": "unsettled_assigned",
+            "type": "u64"
+          },
+          {
+            "name": "assignment_product",
+            "type": "u64"
+          },
+          {
+            "name": "next_slot_id",
+            "type": "u64"
+          },
+          {
+            "name": "assignment_epoch",
+            "type": "u32"
+          },
+          {
+            "name": "strike_bps",
+            "type": "u16"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "asks",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "AskSlot"
+                  }
+                },
+                32
+              ]
+            }
+          },
+          {
+            "name": "writers",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "WriterSlot"
+                  }
+                },
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProtocolConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "docs": [
+              "Can ONLY toggle non-blocking pause and update caps/fees/fee_recipient.",
+              "ZERO withdrawal instruction exists in the protocol."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer_fee_bps",
+            "docs": [
+              "Default 50 bps; hard-capped <= 200 bps (`MAX_FEE_BPS`)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_notional_per_tx",
+            "docs": [
+              "Worst-case contractual liability cap per tx ($25 = 25_000_000 on Mainnet; 0 = uncapped Devnet)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_oi_per_series",
+            "docs": [
+              "Max open interest cap per series (0 = uncapped)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Non-blocking pause: blocks ONLY new series/asks/buys; NEVER blocks exits, exercises, or cancels."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProtocolInitialized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_notional_per_tx",
+            "type": "u64"
+          },
+          {
+            "name": "max_oi_per_series",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProtocolUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_notional_per_tx",
+            "type": "u64"
+          },
+          {
+            "name": "max_oi_per_series",
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SeriesClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "closer",
+            "type": "pubkey"
+          },
+          {
+            "name": "swept_collateral_dust",
+            "type": "u64"
+          },
+          {
+            "name": "swept_settlement_dust",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SeriesCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "pm_amm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "settlement_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "strike_bps",
+            "type": "u16"
+          },
+          {
+            "name": "option_expiry_ts",
+            "type": "i64"
+          },
+          {
+            "name": "event_expiry_ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WriterSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "series",
+            "type": "pubkey"
+          },
+          {
+            "name": "writer",
+            "type": "pubkey"
+          },
+          {
+            "name": "unassigned_contracts",
+            "type": "u64"
+          },
+          {
+            "name": "assigned_contracts",
+            "type": "u64"
+          },
+          {
+            "name": "collateral_returned",
+            "type": "u64"
+          },
+          {
+            "name": "settlement_paid",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WriterSlot",
+      "docs": [
+        "64-byte zero-copy writer slot (strictly 8-byte aligned, zero implicit padding)."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "writer",
+            "type": "pubkey"
+          },
+          {
+            "name": "unassigned_contracts",
+            "type": "u64"
+          },
+          {
+            "name": "assigned_contracts",
+            "type": "u64"
+          },
+          {
+            "name": "entry_product",
+            "type": "u64"
+          },
+          {
+            "name": "entry_epoch",
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                3
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
