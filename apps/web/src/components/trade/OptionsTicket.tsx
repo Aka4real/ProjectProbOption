@@ -182,6 +182,20 @@ export function OptionsTicket({
     const qtyRaw = BigInt(Math.max(1, Math.floor(preview.filled * 1_000_000)));
     const maxPricePerUnitRaw = (preview.highestAskRaw * 102n) / 100n + 1000n;
 
+    let executionHandled = false;
+    const trackLifecycle = (s: TxLifecycleState) => {
+      setLifecycle(s);
+      if (
+        s.phase === "simulation_failed" ||
+        s.phase === "wallet_rejected" ||
+        s.phase === "tx_failed" ||
+        s.phase === "confirmation_timeout" ||
+        s.phase === "quote_expired"
+      ) {
+        executionHandled = true;
+      }
+    };
+
     try {
       setLifecycle({ phase: "simulating", label: "Simulating CU & Slippage..." });
 
@@ -210,7 +224,7 @@ export function OptionsTicket({
           notionalUsdcRaw: data.plan?.totalCostUsdcRaw ?? "0",
           seriesPda: selectedSeries.seriesPda,
           marketPda: market.marketPda,
-          onLifecycle: setLifecycle,
+          onLifecycle: trackLifecycle,
         });
       } else {
         const [config, series] = await Promise.all([
@@ -234,12 +248,12 @@ export function OptionsTicket({
           notionalUsdcRaw: built.plan.totalCostUsdc.toString(),
           seriesPda: selectedSeries.seriesPda,
           marketPda: market.marketPda,
-          onLifecycle: setLifecycle,
+          onLifecycle: trackLifecycle,
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (lifecycle.phase !== "wallet_rejected") {
+      if (!executionHandled) {
+        const msg = err instanceof Error ? err.message : String(err);
         setLifecycle({ phase: "tx_failed", label: "Execution failed", error: msg });
         pushToast({ tone: "danger", title: "Buy Option Failed", description: msg });
       }

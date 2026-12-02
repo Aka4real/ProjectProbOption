@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
+import { WalletAdapterNetwork, type WalletError } from "@solana/wallet-adapter-base";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import {
   PhantomWalletAdapter,
@@ -14,8 +15,11 @@ import {
 
 /**
  * Solana Wallet Adapter Provider:
- * Solflare is configured first-class (listed first with Recommended badge in WalletConnectSheet),
- * followed by Phantom and Standard Wallet adapters (Backpack auto-registers via Wallet Standard).
+ * - Passes cluster-matched endpoint so SolanaMobileWalletAdapter (auto-injected on Android Chrome)
+ *   infers the exact cluster ("devnet" vs "mainnet-beta").
+ * - Configures Solflare first-class + Phantom + Wallet Standard (Backpack, etc.).
+ * - Enables `autoConnect` so selecting a wallet in WalletConnectSheet triggers the official
+ *   adapter.connect() lifecycle with zero stale-closure races.
  */
 export function SolanaWalletProvider({
   network,
@@ -25,15 +29,26 @@ export function SolanaWalletProvider({
   children: ReactNode;
 }) {
   const endpoint = network === "mainnet" ? MAINNET_PUBLIC_RPC_URL : DEVNET_PUBLIC_RPC_URL;
+  const adapterNetwork =
+    network === "mainnet" ? WalletAdapterNetwork.Mainnet : WalletAdapterNetwork.Devnet;
 
   const wallets = useMemo(
-    () => [new SolflareWalletAdapter(), new PhantomWalletAdapter()],
-    [],
+    () => [
+      new SolflareWalletAdapter({ network: adapterNetwork }),
+      new PhantomWalletAdapter(),
+    ],
+    [adapterNetwork],
   );
+
+  const handleWalletError = useCallback((error: WalletError) => {
+    // WalletConnectSheet surfaces user-facing connection errors cleanly via toast/inline notice
+    if (error.name === "WalletNotSelectedError") return;
+    console.warn("[wallet]", error.name, error.message);
+  }, []);
 
   return (
     <ConnectionProvider endpoint={endpoint}>
-      <WalletProvider wallets={wallets} autoConnect={false}>
+      <WalletProvider wallets={wallets} autoConnect onError={handleWalletError}>
         {children}
       </WalletProvider>
     </ConnectionProvider>

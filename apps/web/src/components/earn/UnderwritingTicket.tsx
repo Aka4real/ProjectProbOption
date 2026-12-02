@@ -160,6 +160,20 @@ export function UnderwritingTicket() {
     const pricePerUnitRaw = BigInt(Math.max(1, Math.round(askPrice * 1_000_000)));
     const txType = strategy === "covered_call" ? "earn_covered_call" : "earn_cash_secured_put";
 
+    let executionHandled = false;
+    const trackLifecycle = (s: TxLifecycleState) => {
+      setLifecycle(s);
+      if (
+        s.phase === "simulation_failed" ||
+        s.phase === "wallet_rejected" ||
+        s.phase === "tx_failed" ||
+        s.phase === "confirmation_timeout" ||
+        s.phase === "quote_expired"
+      ) {
+        executionHandled = true;
+      }
+    };
+
     try {
       setLifecycle({ phase: "simulating", label: "Simulating CU & Collateral Lock..." });
 
@@ -191,7 +205,7 @@ export function UnderwritingTicket() {
           notionalUsdcRaw: data.summary?.upfrontPremiumIfFilledUsdcRaw ?? "0",
           seriesPda: selectedSeries.seriesPda,
           marketPda: activeMarket.marketPda,
-          onLifecycle: setLifecycle,
+          onLifecycle: trackLifecycle,
         });
       } else {
         const series = await sdk.fetchSeries(new PublicKey(selectedSeries.seriesPda));
@@ -234,12 +248,12 @@ export function UnderwritingTicket() {
           notionalUsdcRaw: Math.round(preview.upfrontPremiumUsdc * 1_000_000).toString(),
           seriesPda: selectedSeries.seriesPda,
           marketPda: activeMarket.marketPda,
-          onLifecycle: setLifecycle,
+          onLifecycle: trackLifecycle,
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (lifecycle.phase !== "wallet_rejected") {
+      if (!executionHandled) {
+        const msg = err instanceof Error ? err.message : String(err);
         setLifecycle({ phase: "tx_failed", label: "Underwriting failed", error: msg });
         pushToast({ tone: "danger", title: "Post Ask Failed", description: msg });
       }

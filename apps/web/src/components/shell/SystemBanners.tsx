@@ -1,18 +1,20 @@
 "use client";
 
-import { AlertTriangle, Flame, RefreshCw, RotateCcw, Zap } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Check, Copy, ExternalLink, Flame, RefreshCw, RotateCcw, Zap } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatUsdc } from "../../lib/format";
 
 /**
  * Persistent System Banners rendered directly beneath TopHeader (Section 3.3):
- *  1. Devnet Sandbox Bar (STRICTLY HIDDEN on Mainnet)
+ *  1. Devnet Sandbox Bar (STRICTLY HIDDEN on Mainnet) + Low-SOL faucet helper
  *  2. Non-Blocking Pause Banner (when capabilities.isPaused === true)
  *  3. Stale Quote / RPC Indicator (when marketState > 15s old)
  */
 export function SystemBanners() {
   const {
     capabilities,
+    activePubkey,
     activeWalletKind,
     balances,
     burnerStatus,
@@ -26,6 +28,25 @@ export function SystemBanners() {
     quoteAgeMs,
     refreshAll,
   } = useApp();
+
+  const [copied, setCopied] = useState(false);
+
+  const burnerLowSol =
+    capabilities.isDevnetSandbox &&
+    activeWalletKind === "burner" &&
+    balances !== null &&
+    balances.sol < 0.002;
+
+  const copyBurnerAddress = async () => {
+    if (!activePubkey) return;
+    try {
+      await navigator.clipboard.writeText(activePubkey.toBase58());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   return (
     <div className="w-full">
@@ -44,7 +65,9 @@ export function SystemBanners() {
                   <span className="font-mono text-[12px] font-semibold tabular-nums text-[#141413]">
                     {balances ? `${formatUsdc(balances.usdc).replace("$", "")} devUSDC` : "-- devUSDC"}
                     <span className="mx-1 text-[#8A8680]">·</span>
-                    {balances ? `${balances.sol.toFixed(3)} SOL` : "-- SOL"}
+                    <span className={burnerLowSol ? "text-[#B91C1C]" : ""}>
+                      {balances ? `${balances.sol.toFixed(3)} SOL` : "-- SOL"}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -103,6 +126,38 @@ export function SystemBanners() {
               </button>
             </div>
           </div>
+
+          {/* Actionable Low-SOL Helper when Spark faucet skips SOL */}
+          {burnerLowSol ? (
+            <div className="border-t border-[#B91C1C]/15 bg-[#FEF2F2]">
+              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-[12px] text-[#B91C1C] md:px-6 lg:px-8">
+                <p className="font-medium">
+                  Burner has <span className="font-mono font-semibold tabular-nums">0.000 SOL</span>{" "}
+                  for gas fees (Spark faucet SOL reserve paused). Tap{" "}
+                  <strong>Fund</strong> or claim free Devnet SOL:
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void copyBurnerAddress()}
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#B91C1C]/30 bg-white px-2.5 text-[11px] font-semibold text-[#141413]"
+                  >
+                    {copied ? <Check className="h-3 w-3 text-[#0F766E]" /> : <Copy className="h-3 w-3" />}
+                    {copied ? "Address Copied" : "Copy Address"}
+                  </button>
+                  <a
+                    href="https://faucet.solana.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-[#B91C1C] px-2.5 text-[11px] font-semibold text-white hover:bg-[#991B1B]"
+                  >
+                    faucet.solana.com
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -122,17 +177,21 @@ export function SystemBanners() {
       {/* 3. Stale Quote / RPC Freshness Indicator (>15s) */}
       {isQuoteStale ? (
         <div className="border-b border-[#E7E5E0] bg-[#FAF9F6]">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 text-[12px] text-[#B45309] md:px-6 lg:px-8">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-              Refreshing live quote... (last update{" "}
-              <span className="font-mono tabular-nums">{Math.floor(quoteAgeMs / 1000)}s</span> ago —
-              execution blocked until fresh)
-            </span>
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-[12px] text-[#B45309] md:px-6 lg:px-8">
+            <div className="flex items-center gap-2 min-w-0">
+              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <p className="leading-4 font-medium">
+                Refreshing live quote… (last update{" "}
+                <span className="font-mono font-semibold tabular-nums">
+                  {Math.floor(quoteAgeMs / 1000)}s
+                </span>{" "}
+                ago — execution paused until fresh)
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => void refreshAll()}
-              className="rounded-full border border-[#B45309]/30 bg-white px-2.5 py-0.5 text-[12px] font-semibold text-[#B45309] hover:bg-[#FFFBEB]"
+              className="shrink-0 whitespace-nowrap rounded-full border border-[#B45309]/30 bg-white px-3 py-1 text-[12px] font-semibold text-[#B45309] hover:bg-[#FFFBEB]"
             >
               Refresh now
             </button>

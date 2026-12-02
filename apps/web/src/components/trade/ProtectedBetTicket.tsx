@@ -195,6 +195,20 @@ export function ProtectedBetTicket({
     const bestAskBig = BigInt(selectedPut.bestAskPriceRaw ?? "0");
     const maxPutPricePerUnitRaw = (bestAskBig * 103n) / 100n + 1000n;
 
+    let executionHandled = false;
+    const trackLifecycle = (s: TxLifecycleState) => {
+      setLifecycle(s);
+      if (
+        s.phase === "simulation_failed" ||
+        s.phase === "wallet_rejected" ||
+        s.phase === "tx_failed" ||
+        s.phase === "confirmation_timeout" ||
+        s.phase === "quote_expired"
+      ) {
+        executionHandled = true;
+      }
+    };
+
     try {
       setLifecycle({ phase: "simulating", label: "Simulating CU & Slippage..." });
 
@@ -227,7 +241,7 @@ export function ProtectedBetTicket({
           notionalUsdcRaw: data.quote?.totalBudgetUsedUsdcRaw ?? budgetUsdcRaw.toString(),
           seriesPda: selectedPut.seriesPda,
           marketPda: market.marketPda,
-          onLifecycle: setLifecycle,
+          onLifecycle: trackLifecycle,
         });
       } else {
         const [config, putSeries, mAcc] = await Promise.all([
@@ -259,12 +273,12 @@ export function ProtectedBetTicket({
           notionalUsdcRaw: built.totalBudgetUsedUsdcRaw.toString(),
           seriesPda: selectedPut.seriesPda,
           marketPda: market.marketPda,
-          onLifecycle: setLifecycle,
+          onLifecycle: trackLifecycle,
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (lifecycle.phase !== "wallet_rejected") {
+      if (!executionHandled) {
+        const msg = err instanceof Error ? err.message : String(err);
         setLifecycle({ phase: "tx_failed", label: "Execution failed", error: msg });
         pushToast({ tone: "danger", title: "Protected Bet Failed", description: msg });
       }
