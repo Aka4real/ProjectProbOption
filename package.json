@@ -12,7 +12,8 @@
     "test:math": "npm test --workspace=@prob-option/math",
     "test:sdk": "npm test --workspace=@prob-option/sdk",
     "test:services": "npm test --workspace=@prob-option/services",
-    "test:anchor": "anchor test --validator legacy"
+    "test:anchor": "anchor test --validator legacy",
+    "seed:mainnet:dry": "tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_mainnet.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
