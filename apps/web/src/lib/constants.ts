@@ -11,14 +11,44 @@ export const PM_AMM_PROGRAM_ID_STR =
 export const DEVNET_USDC_MINT_STR = "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ";
 export const MAINNET_USDC_MINT_STR = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8787";
+export const CONFIGURED_API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
+
+/**
+ * Returns the backend `api-indexer` base URL when explicitly configured via NEXT_PUBLIC_API_URL,
+ * or defaults to http://localhost:8787 ONLY during local development (never on HTTPS Vercel preview).
+ */
+export function resolveApiBaseUrl(): string | null {
+  if (CONFIGURED_API_URL) return CONFIGURED_API_URL;
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return "http://localhost:8787";
+  }
+  return null;
+}
+
+/** Backwards-compatible constant for components calling API endpoints when `apiOnline === true`. */
+export const API_BASE_URL = CONFIGURED_API_URL || "http://localhost:8787";
 
 export const DEVNET_PUBLIC_RPC_URL =
   process.env.NEXT_PUBLIC_PUBLIC_RPC_URL || "https://api.devnet.solana.com";
 
 export const MAINNET_PUBLIC_RPC_URL =
   process.env.NEXT_PUBLIC_MAINNET_RPC_URL || "https://api.mainnet-beta.solana.com";
+
+export function resolveBrowserRpcUrl(network: NetworkMode): string {
+  if (typeof window !== "undefined") {
+    return `${window.location.origin}/api/rpc?cluster=${network}`;
+  }
+  return network === "mainnet" ? MAINNET_PUBLIC_RPC_URL : DEVNET_PUBLIC_RPC_URL;
+}
+
+export function resolvePublicWsUrl(network: NetworkMode): string {
+  return network === "mainnet"
+    ? "wss://api.mainnet-beta.solana.com"
+    : "wss://api.devnet.solana.com";
+}
 
 export const PM_AMM_SWAP_FEE_BPS = 200; // 2.00% on USDC leg
 export const PROTOCOL_BUYER_FEE_BPS = 50; // 0.50% default

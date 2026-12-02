@@ -34,15 +34,15 @@ import {
   SIDE_CALL,
 } from "@prob-option/sdk";
 import {
-  API_BASE_URL,
-  DEVNET_PUBLIC_RPC_URL,
   DEVNET_USDC_MINT_STR,
   MAINNET_MAX_NOTIONAL_USDC,
-  MAINNET_PUBLIC_RPC_URL,
   MAINNET_USDC_MINT_STR,
   type NetworkMode,
   PROB_OPTION_PROGRAM_ID_STR,
   QUOTE_STALE_MS,
+  resolveApiBaseUrl,
+  resolveBrowserRpcUrl,
+  resolvePublicWsUrl,
 } from "../../lib/constants";
 import {
   type Balances,
@@ -248,12 +248,16 @@ function InnerAppProvider({
   const [shockBusy, setShockBusy] = useState(false);
   const localActivityRef = useRef<ActivityItem[]>([]);
 
-  const rpcUrl = network === "mainnet" ? MAINNET_PUBLIC_RPC_URL : DEVNET_PUBLIC_RPC_URL;
+  const rpcUrl = resolveBrowserRpcUrl(network);
+  const wsUrl = resolvePublicWsUrl(network);
   const quoteMint = useMemo(
     () => new PublicKey(network === "mainnet" ? MAINNET_USDC_MINT_STR : DEVNET_USDC_MINT_STR),
     [network],
   );
-  const connection = useMemo(() => new Connection(rpcUrl, "confirmed"), [rpcUrl]);
+  const connection = useMemo(
+    () => new Connection(rpcUrl, { commitment: "confirmed", wsEndpoint: wsUrl }),
+    [rpcUrl, wsUrl],
+  );
   const sdk = useMemo(
     () =>
       new ProbOptionClient({
@@ -558,8 +562,22 @@ function InnerAppProvider({
   }, [activePubkey, connection, network, sdk]);
 
   const refreshAll = useCallback(async () => {
+    const apiBase = resolveApiBaseUrl();
+    if (!apiBase) {
+      setApiOnline(false);
+      try {
+        await fetchOnChainFallback();
+      } catch {
+        // handled cleanly by empty/stale state
+      } finally {
+        setLoadingMarkets(false);
+        await refreshBalances();
+      }
+      return;
+    }
+
     try {
-      const healthRes = await fetch(`${API_BASE_URL}/api/health`, {
+      const healthRes = await fetch(`${apiBase}/api/health`, {
         signal: AbortSignal.timeout(4000),
       });
       if (!healthRes.ok) throw new Error("API unhealthy");
@@ -577,9 +595,9 @@ function InnerAppProvider({
         setMaxNotionalUsdc(healthJson.capabilities?.maxNotionalUsdc ?? null);
 
         const [mktsRes, metRes, posRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/markets`),
-          fetch(`${API_BASE_URL}/api/metrics`),
-          activePubkey ? fetch(`${API_BASE_URL}/api/positions/${activePubkey.toBase58()}`) : null,
+          fetch(`${apiBase}/api/markets`),
+          fetch(`${apiBase}/api/metrics`),
+          activePubkey ? fetch(`${apiBase}/api/positions/${activePubkey.toBase58()}`) : null,
         ]);
 
         if (mktsRes.ok) {
@@ -746,8 +764,9 @@ function InnerAppProvider({
       localActivityRef.current = [item, ...localActivityRef.current].slice(0, 50);
       setActivity((prev) => [item, ...prev].slice(0, 50));
 
-      if (apiOnline) {
-        await fetch(`${API_BASE_URL}/api/tx/record`, {
+      const apiBase = resolveApiBaseUrl();
+      if (apiOnline && apiBase) {
+        await fetch(`${apiBase}/api/tx/record`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -994,8 +1013,9 @@ function InnerAppProvider({
       if (network !== "devnet" || !selectedMarket) return;
       setShockBusy(true);
       try {
-        if (apiOnline) {
-          const res = await fetch(`${API_BASE_URL}/api/devnet/shock`, {
+        const apiBase = resolveApiBaseUrl();
+        if (apiOnline && apiBase) {
+          const res = await fetch(`${apiBase}/api/devnet/shock`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
