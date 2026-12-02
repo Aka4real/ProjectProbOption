@@ -98,20 +98,34 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
     };
   });
 
+  let marketsCache: { expiresAtMs: number; payload: unknown } | null = null;
+  let marketsInFlight: Promise<unknown> | null = null;
+  const MARKETS_CACHE_TTL_MS = 8_000;
+
   /**
    * GET /api/markets — Live `$PREDICT` accrued `marketState()`, Resolution Authority metadata,
    * active OptionSeries with BVN fair value + Greeks, and 4-Check Asset-Specific Solvency Proofs.
    */
   app.get("/api/markets", async (_req, reply) => {
     try {
-      const fetchedAtMs = Date.now();
-      const nowSec = Math.floor(fetchedAtMs / 1000);
-      const marketPdas = cfg.markets.map((m) => new PublicKey(m.marketPda));
+      const now = Date.now();
+      if (marketsCache && now < marketsCache.expiresAtMs) {
+        return reply.send(marketsCache.payload);
+      }
+      if (marketsInFlight) {
+        const shared = await marketsInFlight;
+        return reply.send(shared);
+      }
 
-      const [marketAccounts, allSeries] = await Promise.all([
-        marketPdas.length > 0 ? cfg.sdk.pmAmm.fetchMarketsBatched(marketPdas) : Promise.resolve([]),
-        cfg.sdk.fetchAllSeries(),
-      ]);
+      const fetchJob = (async () => {
+        const fetchedAtMs = Date.now();
+        const nowSec = Math.floor(fetchedAtMs / 1000);
+        const marketPdas = cfg.markets.map((m) => new PublicKey(m.marketPda));
+
+        const [marketAccounts, allSeries] = await Promise.all([
+          marketPdas.length > 0 ? cfg.sdk.pmAmm.fetchMarketsBatched(marketPdas) : Promise.resolve([]),
+          cfg.sdk.fetchAllSeries(),
+        ]);
 
       const marketsPayload = await Promise.all(
         cfg.markets.map(async (meta, idx) => {
@@ -228,12 +242,31 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
         }),
       );
 
-      return reply.send({
-        cluster: cfg.cluster,
-        fetchedAtMs,
-        expiresAtMs: fetchedAtMs + MAX_QUOTE_AGE_MS,
-        markets: marketsPayload,
-      });
+        const responsePayload = {
+          cluster: cfg.cluster,
+          fetchedAtMs,
+          expiresAtMs: fetchedAtMs + MAX_QUOTE_AGE_MS,
+          markets: marketsPayload,
+        };
+        marketsCache = {
+          expiresAtMs: fetchedAtMs + MARKETS_CACHE_TTL_MS,
+          payload: responsePayload,
+        };
+        return responsePayload;
+      })();
+
+      marketsInFlight = fetchJob;
+      try {
+        const result = await fetchJob;
+        return reply.send(result);
+      } catch (err) {
+        if (marketsCache) {
+          return reply.send(marketsCache.payload);
+        }
+        throw err;
+      } finally {
+        if (marketsInFlight === fetchJob) marketsInFlight = null;
+      }
     } catch (err) {
       return reply.code(500).send({ error: err instanceof Error ? err.message : String(err) });
     }
@@ -861,6 +894,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
       body: rawBody,
     });
     const payload = await res.json();
+    marketsCache = null;
     return reply.code(res.status).send(payload);
   });
 
@@ -912,6 +946,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
           status.value.confirmationStatus === "finalized" ? "finalized" : "confirmed",
       });
 
+      marketsCache = null;
       return reply.send({ ok: true, ...result });
     } catch (err) {
       return reply.code(400).send({ error: err instanceof Error ? err.message : String(err) });

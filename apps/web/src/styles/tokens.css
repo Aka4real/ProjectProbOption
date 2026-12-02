@@ -1,0 +1,24 @@
+/* ProbOption — Master Visual Design Tokens (Light Editorial FinTech) */
+:root {
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f3f2ee;
+  --color-border: #e7e5e0;
+
+  --color-ink: #141413;
+  --color-ink-secondary: #57534e;
+  --color-ink-muted: #8a8680;
+
+  --color-brand: #0f766e;
+  --color-brand-hover: #0d5e58;
+  --color-brand-soft: #f0fdfa;
+
+  --color-info: #425f9b;
+  --color-info-soft: #eaf0fa;
+
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+}

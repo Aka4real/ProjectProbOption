@@ -9,9 +9,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "start:api": "tsx src/api-indexer.ts",
-    "start:keeper": "tsx src/keeper-worker.ts",
-    "start:shock": "tsx src/devnet-shock.ts"
+    "start:api": "tsx --import ./src/pm-amm-node-hook.mjs src/api-indexer.ts",
+    "start:keeper": "tsx --import ./src/pm-amm-node-hook.mjs src/keeper-worker.ts",
+    "start:shock": "tsx --import ./src/pm-amm-node-hook.mjs src/devnet-shock.ts"
   },
   "dependencies": {
     "@pm-amm/sdk": "0.2.0",
