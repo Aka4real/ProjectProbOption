@@ -966,6 +966,7 @@ async function runCli(): Promise<void> {
   const dbPath = process.env.SQLITE_DB_PATH ?? "./data/prob_option.sqlite";
 
   const rpc = createRpcFailoverFromEnv(process.env, cluster);
+  await rpc.withReadFailover((c) => c.getSlot("confirmed")).catch(() => null);
   const sdk = new ProbOptionClient({
     connection: rpc.getReadConnection(),
     quoteMint,

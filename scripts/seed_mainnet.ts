@@ -206,6 +206,8 @@ async function main() {
     : PROB_OPTION_PROGRAM_ID;
 
   const rpc = createRpcFailoverFromEnv(process.env, "mainnet-beta");
+  // Warm up failover circuit breaker (if OrbitFlare returns 401/403/429, seamlessly promote Helius)
+  await rpc.withReadFailover((c) => c.getSlot("confirmed")).catch(() => null);
   const readConn = rpc.getReadConnection();
   const sendConn = rpc.getSendConnection();
 
