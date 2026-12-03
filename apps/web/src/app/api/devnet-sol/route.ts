@@ -36,7 +36,10 @@ function loadOptionalDripKeypair(): Keypair | null {
  * Used when Spark's $PREDICT faucet skips SOL (`solSkipped: "reserve"`).
  */
 export async function POST(req: NextRequest) {
-  if (process.env.NEXT_PUBLIC_CLUSTER === "mainnet-beta") {
+  if (
+    process.env.CLUSTER === "mainnet-beta" ||
+    process.env.NEXT_PUBLIC_CLUSTER === "mainnet-beta"
+  ) {
     return NextResponse.json(
       { funded: false, reason: "Devnet SOL drip is strictly disabled on Mainnet." },
       { status: 403 },
