@@ -111,14 +111,12 @@ export function PositionCard({
       <div className="grid grid-cols-2 gap-2 pt-0.5">
         <button
           type="button"
-          disabled={!hasTakeProfitBid || !apiOnline || isQuoteStale || tpBusy}
+          disabled={!hasTakeProfitBid || isQuoteStale || tpBusy}
           onClick={() => onInstantTakeProfit(position)}
           title={
-            !apiOnline
-              ? "Keeper buyback co-signer service offline"
-              : isQuoteStale
-                ? "Refreshing live quote..."
-                : "Co-signed atomic keeper buyback preserving time value"
+            isQuoteStale
+              ? "Refreshing live quote..."
+              : "Co-signed atomic keeper buyback preserving time value"
           }
           className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
         >
@@ -222,32 +220,32 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
 }
 
 function useTakeProfitAction() {
-  const { activePubkey, apiOnline, executeSignedV0Base64, pushToast } = useApp();
+  const { activePubkey, apiOnline, network, executeSignedV0Base64, pushToast } = useApp();
   const [busySeriesPda, setBusySeriesPda] = useState<string | null>(null);
   const [lifecycle, setLifecycle] = useState<TxLifecycleState>({ phase: "idle", label: "" });
 
   const executeTakeProfit = async (pos: PositionView) => {
     if (!activePubkey) return;
-    if (!apiOnline) {
-      pushToast({
-        tone: "warning",
-        title: "Keeper Buyback Service Offline",
-        description:
-          "Instant Take-Profit requires the keeper co-signer API. You can still exercise directly on-chain.",
-      });
-      return;
-    }
 
     setBusySeriesPda(pos.seriesPda);
     setLifecycle({ phase: "requesting_quote", label: "Requesting buyback..." });
+    const endpoint = apiOnline ? `${API_BASE_URL}/api/tx/sell-position` : "/api/tx/sell-position";
+    let handled = false;
+    const track = (s: TxLifecycleState) => {
+      setLifecycle(s);
+      if (s.phase === "wallet_rejected" || s.phase === "tx_failed" || s.phase === "quote_expired") {
+        handled = true;
+      }
+    };
     try {
-      const res = await fetch(`${API_BASE_URL}/api/tx/sell-position`, {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           seller: activePubkey.toBase58(),
           seriesPda: pos.seriesPda,
           qtyRaw: pos.qtyRaw,
+          cluster: network,
         }),
       });
       const data = await res.json();
@@ -263,14 +261,16 @@ function useTakeProfitAction() {
         notionalUsdcRaw: data.usdcPayoutRaw ?? pos.earlyTakeProfitUsdcRaw,
         seriesPda: pos.seriesPda,
         marketPda: pos.marketPda,
-        onLifecycle: setLifecycle,
+        onLifecycle: track,
       });
     } catch (err) {
-      pushToast({
-        tone: "danger",
-        title: "Instant Take-Profit Failed",
-        description: err instanceof Error ? err.message : String(err),
-      });
+      if (!handled) {
+        pushToast({
+          tone: "danger",
+          title: "Instant Take-Profit Failed",
+          description: err instanceof Error ? err.message : String(err),
+        });
+      }
     } finally {
       setBusySeriesPda(null);
       setLifecycle({ phase: "idle", label: "" });

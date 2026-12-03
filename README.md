@@ -2,6 +2,7 @@
 
 > ***"Bet YES on a Solana prediction market with a guaranteed floor, or buy leveraged upside — max loss known upfront, zero margin liquidations, oracle-free physical settlement, built natively on Spark `$PREDICT` pm-AMM."***
 
+[![Live App](https://img.shields.io/badge/Live_Demo-project--prob--option.vercel.app-0F766E)](https://project-prob-option.vercel.app)
 [![Solana Devnet](https://img.shields.io/badge/Solana_Devnet-Live-0F766E)](https://solscan.io/account/8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ?cluster=devnet)
 [![Anchor 1.2.2](https://img.shields.io/badge/Anchor-1.2.2_Zero--Copy-141413)](./programs/prob_option)
 [![$PREDICT pm-AMM](https://img.shields.io/badge/Spark_$PREDICT-pm--AMM_Native-425F9B)](https://solscan.io/account/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y)
@@ -13,10 +14,11 @@
 
 | Resource | Cluster | Address / Verification Link |
 |---|---|---|
+| **Live Web App (30-Second Judge Sandbox)** | Vercel + Helius | [**https://project-prob-option.vercel.app**](https://project-prob-option.vercel.app) |
 | **ProbOption Core Program (9 Instructions)** | Solana Devnet (Live) | [`8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ`](https://solscan.io/account/8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ?cluster=devnet) |
 | **Spark `$PREDICT` pm-AMM Program** | Devnet & Mainnet-beta | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://solscan.io/account/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y) |
-| **Seeded Market 1 (`BTC > $120k`)** | Solana Devnet | [`9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE`](https://solscan.io/account/9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE?cluster=devnet) · Call [`AwUt9L…w4Qd`](https://solscan.io/account/AwUt9LiyKmjZHo5sDZ7975ySSqidj8wDzuCqVmKNw4Qd?cluster=devnet) · Put [`4zX794…arws`](https://solscan.io/account/4zX794hJwenWfXBF2gEqhFXqZGHtizgXsmSw4txVarws?cluster=devnet) |
-| **Seeded Market 2 (`SOL > $200`)** | Solana Devnet | [`GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D`](https://solscan.io/account/GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D?cluster=devnet) · Call [`CwcJxf…CejL`](https://solscan.io/account/CwcJxf9vRLCBh9NS9GqY61S62k2unndUKkRct7CPCejL?cluster=devnet) · Put [`62JBCx…Gwnc`](https://solscan.io/account/62JBCx6TAt2numADw2SGQ1mQ4zbeGCgio6xFT6C6Gwnc?cluster=devnet) |
+| **Seeded Market 1 (`BTC > $120k`)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE`](https://solscan.io/account/9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE?cluster=devnet) |
+| **Seeded Market 2 (`SOL > $200`)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D`](https://solscan.io/account/GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D?cluster=devnet) |
 | **Exit Gate 3: Live `$PREDICT` Swap** | Solana Devnet | [`593ULj…qH7o`](https://solscan.io/tx/593ULjyeWXWCiz3dU6EKQF7AMmEwbjBJbVTgZVr7dEJHwbhtZbrDn1C5peP2mquXz8o7FoMKrUvWTc4R8W6XqH7o?cluster=devnet) |
 | **Exit Gate 3: 1-Click Protected Bet (Swap + Put)** | Solana Devnet | [`2f7M1J…qCLf`](https://solscan.io/tx/2f7M1JLXXd5p1wQWu7saTHDk3jUpkA5A5EoMFTq2sC7uQVnjJBFoQCBKmhJLcnEESespZmASJbMnDxtU6MAwqCLf?cluster=devnet) |
 | **Exit Gate 3: Self-Funded Atomic Exercise** | Solana Devnet | [`63Jv1t…aJxm`](https://solscan.io/tx/63Jv1t8CeSLdWWzvfPDymHDnSbW55hF72i9XYqrWCo3CBSbRJAcEPChmFLo5w5nfPwX8mE51CsSAsteqsAAZaJxm?cluster=devnet) |

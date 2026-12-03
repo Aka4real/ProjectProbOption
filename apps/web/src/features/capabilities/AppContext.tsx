@@ -615,7 +615,15 @@ function InnerAppProvider({
     if (!apiBase) {
       setApiOnline(false);
       try {
-        await fetchOnChainFallback();
+        await Promise.all([
+          fetchOnChainFallback(),
+          fetch("/api/metrics")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j) => {
+              if (j?.mainnetScorecard) setMainnetScorecard(j.mainnetScorecard);
+            })
+            .catch(() => {}),
+        ]);
       } catch {
         // handled cleanly by empty/stale state
       } finally {
@@ -1134,21 +1142,26 @@ function InnerAppProvider({
       setShockBusy(true);
       try {
         const apiBase = resolveApiBaseUrl();
-        if (apiOnline && apiBase) {
-          const res = await fetch(`${apiBase}/api/devnet/shock`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              marketPda: selectedMarket.marketPda,
-              direction,
-              amountUsdcRaw: 75_000_000,
-            }),
-          });
+        const shockEndpoint = apiOnline && apiBase ? `${apiBase}/api/devnet/shock` : "/api/devnet/shock";
+        const res = await fetch(shockEndpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            marketPda: selectedMarket.marketPda,
+            direction,
+            amountUsdcRaw: 55_000_000,
+            cluster: network,
+          }),
+        });
+        if (res.status !== 503) {
           const data = await res.json();
           if (!res.ok) throw new Error(data.error ?? "Shock failed");
           pushToast({
             tone: "warning",
-            title: direction === "pump_yes" ? "Breaking News Shock: YES Surged" : "Breaking News Shock: YES Crashed",
+            title:
+              direction === "pump_yes"
+                ? "Breaking News Shock: YES Surged"
+                : "Breaking News Shock: YES Crashed",
             description: `Spot moved ${(data.spotBefore * 100).toFixed(1)}% → ${(data.spotAfter * 100).toFixed(1)}% (Devnet Sandbox only).`,
             signature: data.signature,
             network: "devnet",
@@ -1157,7 +1170,7 @@ function InnerAppProvider({
           return;
         }
 
-        // Direct Devnet sandbox fallback using burner wallet if local devnet-shock daemon is not running
+        // Fallback if server-side shock signer is unconfigured: execute directly with burner wallet
         if (!burnerKeypair) {
           pushToast({
             tone: "warning",
