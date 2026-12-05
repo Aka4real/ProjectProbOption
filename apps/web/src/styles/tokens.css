@@ -1,9 +1,12 @@
-/* ProbOption — Master Visual Design Tokens (Light Editorial FinTech) */
+/* ProbOption — Master Visual Design Tokens (Editorial Institutional FinTech) */
 :root {
   --color-canvas: #faf9f6;
+  --color-canvas-subtle: #f5f3ee;
   --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
   --color-surface-muted: #f3f2ee;
   --color-border: #e7e5e0;
+  --color-border-strong: #d6d3cb;
 
   --color-ink: #141413;
   --color-ink-secondary: #57534e;
@@ -12,13 +15,26 @@
   --color-brand: #0f766e;
   --color-brand-hover: #0d5e58;
   --color-brand-soft: #f0fdfa;
+  --color-brand-border: rgba(15, 118, 110, 0.24);
 
   --color-info: #425f9b;
   --color-info-soft: #eaf0fa;
 
   --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --color-danger-soft: #fef2f2;
 
   --color-warning: #b45309;
   --color-warning-soft: #fffbeb;
+
+  --shadow-card:
+    0 1px 2px rgba(20, 20, 19, 0.035),
+    0 6px 20px -10px rgba(20, 20, 19, 0.055);
+  --shadow-card-hover:
+    0 2px 5px rgba(20, 20, 19, 0.05),
+    0 12px 28px -12px rgba(20, 20, 19, 0.09);
+  --shadow-sheet:
+    0 20px 50px -12px rgba(20, 20, 19, 0.22),
+    0 4px 16px -4px rgba(20, 20, 19, 0.08);
+  --shadow-inset: inset 0 1px 2px rgba(20, 20, 19, 0.045);
 }

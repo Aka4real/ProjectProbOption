@@ -14,37 +14,88 @@ import {
  * Padded above Mobile Bottom Tab Bar on < 768px screens.
  */
 export function Footer() {
-  const { network } = useApp();
+  const { network, openMarketSelector } = useApp();
+
+  const linkCls = "inline-flex items-center gap-1 transition-colors hover:text-[#141413]";
 
   return (
-    <footer className="mt-12 border-t border-[#E7E5E0] bg-white/70 pb-24 md:pb-8">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-[12px] leading-5 text-[#57534E] md:flex-row md:items-center md:justify-between md:px-6 lg:px-8">
-        <p>
-          ProbOption V3.1 Beta · Unaudited smart contracts · $25 max notional per transaction on
-          Mainnet · Upgrade authority active during beta.
-        </p>
-        <div className="flex flex-wrap items-center gap-4 font-medium">
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 hover:text-[#141413]"
-          >
-            GitHub
-            <ExternalLink className="h-3 w-3" />
-          </a>
-          <Link href="/proof#disclosures" className="hover:text-[#141413]">
-            Security &amp; OSS Disclosures
-          </Link>
-          <a
-            href={solscanAccountUrl(PROB_OPTION_PROGRAM_ID_STR, network)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 hover:text-[#141413]"
-          >
-            Solscan Program
-            <ExternalLink className="h-3 w-3" />
-          </a>
+    <footer className="mt-16 border-t border-[#E7E5E0] bg-white/70 pb-24 md:pb-8">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-[12px] leading-5 text-[#57534E] md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
+        <div className="space-y-2">
+          <p className="text-[13px] font-semibold text-[#141413]">ProbOption</p>
+          <p className="max-w-md">
+            The open options layer for Solana prediction markets. Fully collateralized Calls &amp;
+            Puts on any <span className="font-mono">$PREDICT</span> outcome, priced by Bachelier
+            Variance-Normal (BVN).
+          </p>
+          <p className="text-[#78716C]">
+            V3.1 Beta · Unaudited smart contracts ·{" "}
+            <span className="font-mono tabular-nums">$25</span> max notional per transaction on
+            Mainnet · Upgrade authority active during beta.
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+            Product
+          </p>
+          <ul className="space-y-1.5 font-medium">
+            <li>
+              <Link href="/" className={linkCls}>
+                Trade options
+              </Link>
+            </li>
+            <li>
+              <Link href="/earn" className={linkCls}>
+                Underwrite &amp; earn premium
+              </Link>
+            </li>
+            <li>
+              <button
+                id="footer-list-market"
+                type="button"
+                onClick={() => openMarketSelector("list")}
+                className={linkCls}
+              >
+                List any $PREDICT market
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+            Verify
+          </p>
+          <ul className="space-y-1.5 font-medium">
+            <li>
+              <Link href="/proof" className={linkCls}>
+                Solvency proof
+              </Link>
+            </li>
+            <li>
+              <Link href="/proof#disclosures" className={linkCls}>
+                Security &amp; OSS disclosures
+              </Link>
+            </li>
+            <li>
+              <a
+                href={solscanAccountUrl(PROB_OPTION_PROGRAM_ID_STR, network)}
+                target="_blank"
+                rel="noreferrer"
+                className={linkCls}
+              >
+                Program on Solscan
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </li>
+            <li>
+              <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" className={linkCls}>
+                GitHub
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </li>
+          </ul>
         </div>
       </div>
     </footer>

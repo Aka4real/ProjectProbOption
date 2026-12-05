@@ -21,9 +21,11 @@ import {
   BPS_DENOM,
   ceilMulDiv,
   createRpcFailoverFromEnv,
+  decodeMarketQuestion,
   DEVNET_USDC_MINT,
   estimateExecutableIntrinsicUsdc,
   floorMulDiv,
+  inferResolutionMetadata,
   MAINNET_USDC_MINT,
   marketState,
   PRICE_SCALE,
@@ -85,7 +87,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
           config && config.maxNotionalPerTx > 0n
             ? Number(config.maxNotionalPerTx) / 1_000_000
             : null,
-        supportedMarketSources: ["predict-pm-amm"],
+        supportedMarketSources: ["predict-pm-amm", "dflow-kalshi"],
         supportedStrategies: [
           "protected-bet",
           "buy-call",
@@ -103,8 +105,9 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
   const MARKETS_CACHE_TTL_MS = 8_000;
 
   /**
-   * GET /api/markets — Live `$PREDICT` accrued `marketState()`, Resolution Authority metadata,
-   * active OptionSeries with BVN fair value + Greeks, and 4-Check Asset-Specific Solvency Proofs.
+   * GET /api/markets — Dynamically discovers EVERY `$PREDICT` market that has active ProbOption
+   * `OptionSeries` on-chain alongside curated multi-category markets, returning live accrued
+   * `marketState()`, Resolution Authority metadata, BVN fair values + Greeks, and 4-Check Solvency.
    */
   app.get("/api/markets", async (_req, reply) => {
     try {
@@ -120,127 +123,185 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
       const fetchJob = (async () => {
         const fetchedAtMs = Date.now();
         const nowSec = Math.floor(fetchedAtMs / 1000);
-        const marketPdas = cfg.markets.map((m) => new PublicKey(m.marketPda));
+        const allSeries = await cfg.sdk.fetchAllSeries().catch(() => []);
 
-        const [marketAccounts, allSeries] = await Promise.all([
-          marketPdas.length > 0 ? cfg.sdk.pmAmm.fetchMarketsBatched(marketPdas) : Promise.resolve([]),
-          cfg.sdk.fetchAllSeries(),
-        ]);
+        const curatedByPda = new Map<string, CuratedMarketConfig>();
+        for (const m of cfg.markets) {
+          curatedByPda.set(m.marketPda, m);
+        }
 
-      const marketsPayload = await Promise.all(
-        cfg.markets.map(async (meta, idx) => {
-          const mAcc = marketAccounts[idx] ?? null;
-          const st = mAcc ? marketState(mAcc, nowSec) : null;
-          const matchingSeries = allSeries.filter(
-            (s) => s.pmAmmMarket.toBase58() === meta.marketPda,
-          );
+        const uniqueMarketPdas: string[] = [...curatedByPda.keys()];
+        const seenPdas = new Set(uniqueMarketPdas);
+        for (const s of allSeries) {
+          const mPda = s.pmAmmMarket.toBase58();
+          if (!seenPdas.has(mPda)) {
+            seenPdas.add(mPda);
+            uniqueMarketPdas.push(mPda);
+          }
+        }
 
-          const enrichedSeries = await Promise.all(
-            matchingSeries.map(async (s) => {
-              const solvency = await cfg.sdk.fetchSeriesSolvency(s.address).catch(() => null);
-              const activeAsks = s.asks
-                .filter((a) => a.active && a.remainingQty > 0n)
-                .sort((a, b) => Number(a.pricePerUnit - b.pricePerUnit));
+        const marketPubkeys = uniqueMarketPdas.map((p) => new PublicKey(p));
+        const marketAccounts =
+          marketPubkeys.length > 0
+            ? await cfg.sdk.pmAmm.fetchMarketsBatched(marketPubkeys)
+            : [];
 
-              let bvnFairUsdc: number | null = null;
-              let greeks = null;
-              let earlyTakeProfitBidUsdc: number | null = null;
-              if (mAcc && st && !st.resolved && !st.expired && nowSec < s.optionExpiryTs) {
-                const alpha = computeAlpha(nowSec, s.optionExpiryTs, s.eventExpiryTs);
-                const p0 = Math.min(0.9999, Math.max(0.0001, st.price));
-                const k = s.strikeBps / 10_000;
-                bvnFairUsdc = s.side === SIDE_CALL ? priceCall(p0, k, alpha) : pricePut(p0, k, alpha);
-                greeks = computeGreeks(p0, k, alpha);
-                const kq = computeKeeperQuote({
-                  market: mAcc,
-                  side: s.side,
-                  strikeBps: s.strikeBps,
-                  optionExpiryTs: s.optionExpiryTs,
-                  eventExpiryTs: s.eventExpiryTs,
-                  marketFetchedAtMs: fetchedAtMs,
-                  nowMs: fetchedAtMs,
-                });
-                earlyTakeProfitBidUsdc = Number(kq.earlyTakeProfitBidPerUnitRaw) / 1_000_000;
+        const marketsPayload = (
+          await Promise.all(
+            uniqueMarketPdas.map(async (marketPdaStr, idx) => {
+              const mAcc = marketAccounts[idx] ?? null;
+              const curated = curatedByPda.get(marketPdaStr);
+              const matchingSeries = allSeries.filter(
+                (s) => s.pmAmmMarket.toBase58() === marketPdaStr,
+              );
+
+              // Skip missing un-seeded curated accounts that don't exist on this RPC
+              if (!mAcc && !curated && matchingSeries.length === 0) {
+                return null;
               }
 
+              const st = mAcc ? marketState(mAcc, nowSec) : null;
+              const decodedQuestion = mAcc ? decodeMarketQuestion(mAcc.name) : "";
+              const question = curated?.question || decodedQuestion || `Market ${marketPdaStr.slice(0, 8)}…`;
+              const authorityStr =
+                curated?.resolutionAuthority ||
+                mAcc?.authority.toBase58() ||
+                "Spark $PREDICT Market Creator Authority";
+              const inferred = inferResolutionMetadata(question, authorityStr, cfg.cluster);
+
+              const meta: CuratedMarketConfig = curated ?? {
+                id: `${cfg.cluster}-discovered-${marketPdaStr.slice(0, 8)}`,
+                cluster: cfg.cluster,
+                source: "predict-pm-amm",
+                marketPda: marketPdaStr,
+                marketId:
+                  mAcc && mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : undefined,
+                question,
+                category: inferred.category,
+                resolutionAuthority: inferred.resolutionAuthority,
+                resolutionAuthorityLabel: inferred.resolutionAuthorityLabel,
+                resolutionSource: inferred.resolutionSource,
+                resolutionDisclosure: inferred.resolutionDisclosure,
+              };
+
+              const enrichedSeries = await Promise.all(
+                matchingSeries.map(async (s) => {
+                  const solvency = await cfg.sdk.fetchSeriesSolvency(s.address).catch(() => null);
+                  const activeAsks = s.asks
+                    .filter((a) => a.active && a.remainingQty > 0n)
+                    .sort((a, b) => Number(a.pricePerUnit - b.pricePerUnit));
+
+                  let bvnFairUsdc: number | null = null;
+                  let greeks = null;
+                  let earlyTakeProfitBidUsdc: number | null = null;
+                  if (mAcc && st && !st.resolved && !st.expired && nowSec < s.optionExpiryTs) {
+                    const alpha = computeAlpha(nowSec, s.optionExpiryTs, s.eventExpiryTs);
+                    const p0 = Math.min(0.9999, Math.max(0.0001, st.price));
+                    const k = s.strikeBps / 10_000;
+                    bvnFairUsdc =
+                      s.side === SIDE_CALL ? priceCall(p0, k, alpha) : pricePut(p0, k, alpha);
+                    greeks = computeGreeks(p0, k, alpha);
+                    const kq = computeKeeperQuote({
+                      market: mAcc,
+                      side: s.side,
+                      strikeBps: s.strikeBps,
+                      optionExpiryTs: s.optionExpiryTs,
+                      eventExpiryTs: s.eventExpiryTs,
+                      marketFetchedAtMs: fetchedAtMs,
+                      nowMs: fetchedAtMs,
+                    });
+                    earlyTakeProfitBidUsdc = Number(kq.earlyTakeProfitBidPerUnitRaw) / 1_000_000;
+                  }
+
+                  return {
+                    seriesPda: s.address.toBase58(),
+                    side: s.side === SIDE_CALL ? "call" : "put",
+                    strikeBps: s.strikeBps,
+                    strike: s.strikeBps / 10_000,
+                    optionExpiryTs: s.optionExpiryTs,
+                    eventExpiryTs: s.eventExpiryTs,
+                    positionMint: s.positionMint.toBase58(),
+                    collateralVault: s.collateralVault.toBase58(),
+                    settlementVault: s.settlementVault.toBase58(),
+                    openInterestRaw: s.openInterest.toString(),
+                    unsettledAssignedRaw: s.unsettledAssigned.toString(),
+                    assignmentEpoch: s.assignmentEpoch,
+                    bvnFairUsdc,
+                    earlyTakeProfitBidUsdc,
+                    greeks,
+                    bestAskPriceRaw: activeAsks[0]?.pricePerUnit.toString() ?? null,
+                    asks: activeAsks.map((a) => ({
+                      slotId: a.slotId.toString(),
+                      maker: a.maker.toBase58(),
+                      pricePerUnitRaw: a.pricePerUnit.toString(),
+                      remainingQtyRaw: a.remainingQty.toString(),
+                      lockedCollateralRaw: a.lockedCollateral.toString(),
+                    })),
+                    writers: s.writers
+                      .filter((w) => w.active)
+                      .map((w) => ({
+                        writer: w.writer.toBase58(),
+                        unassignedContractsRaw: w.unassignedContracts.toString(),
+                        assignedContractsRaw: w.assignedContracts.toString(),
+                        entryEpoch: w.entryEpoch,
+                        settleable: nowSec > s.optionExpiryTs || w.entryEpoch < s.assignmentEpoch,
+                      })),
+                    solvency: solvency
+                      ? {
+                          allSolvent: solvency.allSolvent,
+                          coveredCalls: {
+                            applicable: solvency.coveredCallsCheck.applicable,
+                            lockedYes: solvency.coveredCallsCheck.lockedYes.toString(),
+                            requiredYes: solvency.coveredCallsCheck.requiredYes.toString(),
+                            solvent: solvency.coveredCallsCheck.solvent,
+                          },
+                          cashSecuredPuts: {
+                            applicable: solvency.cashSecuredPutsCheck.applicable,
+                            lockedUsdc: solvency.cashSecuredPutsCheck.lockedUsdc.toString(),
+                            requiredUsdcFloor:
+                              solvency.cashSecuredPutsCheck.requiredUsdcFloor.toString(),
+                            solvent: solvency.cashSecuredPutsCheck.solvent,
+                          },
+                          assignedCallProceeds: {
+                            applicable: solvency.assignedCallProceedsCheck.applicable,
+                            settlementUsdc:
+                              solvency.assignedCallProceedsCheck.settlementUsdc.toString(),
+                            solvent: solvency.assignedCallProceedsCheck.solvent,
+                          },
+                          assignedPutProceeds: {
+                            applicable: solvency.assignedPutProceedsCheck.applicable,
+                            settlementYes:
+                              solvency.assignedPutProceedsCheck.settlementYes.toString(),
+                            solvent: solvency.assignedPutProceedsCheck.solvent,
+                          },
+                        }
+                      : null,
+                  };
+                }),
+              );
+
               return {
-                seriesPda: s.address.toBase58(),
-                side: s.side === SIDE_CALL ? "call" : "put",
-                strikeBps: s.strikeBps,
-                strike: s.strikeBps / 10_000,
-                optionExpiryTs: s.optionExpiryTs,
-                eventExpiryTs: s.eventExpiryTs,
-                positionMint: s.positionMint.toBase58(),
-                collateralVault: s.collateralVault.toBase58(),
-                settlementVault: s.settlementVault.toBase58(),
-                openInterestRaw: s.openInterest.toString(),
-                unsettledAssignedRaw: s.unsettledAssigned.toString(),
-                assignmentEpoch: s.assignmentEpoch,
-                bvnFairUsdc,
-                earlyTakeProfitBidUsdc,
-                greeks,
-                bestAskPriceRaw: activeAsks[0]?.pricePerUnit.toString() ?? null,
-                asks: activeAsks.map((a) => ({
-                  slotId: a.slotId.toString(),
-                  maker: a.maker.toBase58(),
-                  pricePerUnitRaw: a.pricePerUnit.toString(),
-                  remainingQtyRaw: a.remainingQty.toString(),
-                  lockedCollateralRaw: a.lockedCollateral.toString(),
-                })),
-                writers: s.writers
-                  .filter((w) => w.active)
-                  .map((w) => ({
-                    writer: w.writer.toBase58(),
-                    unassignedContractsRaw: w.unassignedContracts.toString(),
-                    assignedContractsRaw: w.assignedContracts.toString(),
-                    entryEpoch: w.entryEpoch,
-                    settleable: nowSec > s.optionExpiryTs || w.entryEpoch < s.assignmentEpoch,
-                  })),
-                solvency: solvency
-                  ? {
-                      allSolvent: solvency.allSolvent,
-                      coveredCalls: {
-                        applicable: solvency.coveredCallsCheck.applicable,
-                        lockedYes: solvency.coveredCallsCheck.lockedYes.toString(),
-                        requiredYes: solvency.coveredCallsCheck.requiredYes.toString(),
-                        solvent: solvency.coveredCallsCheck.solvent,
-                      },
-                      cashSecuredPuts: {
-                        applicable: solvency.cashSecuredPutsCheck.applicable,
-                        lockedUsdc: solvency.cashSecuredPutsCheck.lockedUsdc.toString(),
-                        requiredUsdcFloor: solvency.cashSecuredPutsCheck.requiredUsdcFloor.toString(),
-                        solvent: solvency.cashSecuredPutsCheck.solvent,
-                      },
-                      assignedCallProceeds: {
-                        applicable: solvency.assignedCallProceedsCheck.applicable,
-                        settlementUsdc: solvency.assignedCallProceedsCheck.settlementUsdc.toString(),
-                        solvent: solvency.assignedCallProceedsCheck.solvent,
-                      },
-                      assignedPutProceeds: {
-                        applicable: solvency.assignedPutProceedsCheck.applicable,
-                        settlementYes: solvency.assignedPutProceedsCheck.settlementYes.toString(),
-                        solvent: solvency.assignedPutProceedsCheck.solvent,
-                      },
-                    }
-                  : null,
+                ...meta,
+                yesMint: mAcc?.yesMint.toBase58() ?? null,
+                noMint: mAcc?.noMint.toBase58() ?? null,
+                spotYes: st?.price ?? null,
+                spotNo: st ? 1 - st.price : null,
+                secondsLeft: st?.secondsLeft ?? 0,
+                expired: st?.expired ?? true,
+                resolved: st?.resolved ?? false,
+                winner: st?.winner ?? null,
+                series: enrichedSeries,
               };
             }),
-          );
+          )
+        ).filter((m): m is NonNullable<typeof m> => m !== null);
 
-          return {
-            ...meta,
-            yesMint: mAcc?.yesMint.toBase58() ?? null,
-            noMint: mAcc?.noMint.toBase58() ?? null,
-            spotYes: st?.price ?? null,
-            spotNo: st ? 1 - st.price : null,
-            secondsLeft: st?.secondsLeft ?? 0,
-            expired: st?.expired ?? true,
-            resolved: st?.resolved ?? false,
-            winner: st?.winner ?? null,
-            series: enrichedSeries,
-          };
-        }),
-      );
+        // Sort markets with active OptionSeries first so live option chains lead
+        marketsPayload.sort((a, b) => {
+          const aHas = a.series.length > 0 ? 1 : 0;
+          const bHas = b.series.length > 0 ? 1 : 0;
+          return bHas - aHas;
+        });
 
         const responsePayload = {
           cluster: cfg.cluster,
@@ -896,6 +957,156 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
     const payload = await res.json();
     marketsCache = null;
     return reply.code(res.status).send(payload);
+  });
+
+  /** GET /api/predict-markets — Scans active unresolved `$PREDICT` markets on-chain for 1-click listing. */
+  app.get<{ Querystring: { limit?: string } }>("/api/predict-markets", async (req, reply) => {
+    try {
+      const limit = Math.min(200, Math.max(5, Number(req.query?.limit ?? 80)));
+      const [activeMarkets, allSeries] = await Promise.all([
+        cfg.sdk.pmAmm.fetchActiveMarketsSummary({
+          minSecondsLeft: 3_600,
+          limit,
+          excludeSyntheticFeeds: true,
+        }),
+        cfg.sdk.fetchAllSeries().catch(() => []),
+      ]);
+      const seriesCountByMarket = new Map<string, number>();
+      for (const s of allSeries) {
+        const key = s.pmAmmMarket.toBase58();
+        seriesCountByMarket.set(key, (seriesCountByMarket.get(key) ?? 0) + 1);
+      }
+      return reply.send({
+        cluster: cfg.cluster,
+        totalReturned: activeMarkets.length,
+        markets: activeMarkets.map((m) => ({
+          marketPda: m.marketPda.toBase58(),
+          marketId: m.marketId,
+          question: m.question,
+          category: m.category,
+          authority: m.authority,
+          yesMint: m.yesMint.toBase58(),
+          noMint: m.noMint.toBase58(),
+          spotYes: m.spotYes,
+          spotNo: m.spotNo,
+          lEff: m.lEff,
+          secondsLeft: m.secondsLeft,
+          endTs: m.endTs,
+          existingSeriesCount: seriesCountByMarket.get(m.marketPda.toBase58()) ?? 0,
+        })),
+      });
+    } catch (err) {
+      return reply.code(500).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  /** POST /api/tx/create-series — Compiles unsigned simulated-CU v0 batches for permissionless `create_series`. */
+  app.post<{
+    Body: {
+      payer: string;
+      marketPda: string;
+      strikesBps: number[];
+      optionExpiryTs: number;
+    };
+  }>("/api/tx/create-series", async (req, reply) => {
+    try {
+      const payer = new PublicKey(req.body.payer);
+      const marketPda = new PublicKey(req.body.marketPda);
+      const strikesBps = (req.body.strikesBps ?? []).map(Number);
+      const optionExpiryTs = Number(req.body.optionExpiryTs);
+      if (strikesBps.length === 0) {
+        return reply.code(400).send({ error: "Provide at least one strikeBps" });
+      }
+      const mAcc = await cfg.sdk.pmAmm.fetchMarket(marketPda);
+      if (!mAcc) {
+        return reply.code(404).send({ error: "$PREDICT market account not found on-chain" });
+      }
+      const existingSeries = await cfg.sdk.fetchAllSeries().catch(() => []);
+      const plan = await cfg.sdk.buildCreateOptionChainBatches({
+        payer,
+        pmAmmMarket: marketPda,
+        yesMint: mAcc.yesMint,
+        strikesBps,
+        optionExpiryTs,
+        existingSeries,
+      });
+
+      const compiledBatches = [];
+      for (const batchIxs of plan.batches) {
+        const compiled = await compileSimulatedV0Tx({
+          rpc: cfg.rpc,
+          payer,
+          instructions: batchIxs,
+        });
+        compiledBatches.push({
+          transactionBase64: compiled.serializedBase64,
+          blockhash: compiled.blockhash,
+          lastValidBlockHeight: compiled.lastValidBlockHeight,
+          computeUnitLimit: compiled.computeUnitLimit,
+        });
+      }
+
+      marketsCache = null;
+      const nowMs = Date.now();
+      return reply.send({
+        quotedAtMs: nowMs,
+        expiresAtMs: nowMs + MAX_QUOTE_AGE_MS,
+        batches: compiledBatches,
+        targetSeries: plan.targetSeries.map((t) => ({
+          side: t.side,
+          strikeBps: t.strikeBps,
+          seriesPda: t.seriesPda.toBase58(),
+          positionMint: t.positionMint.toBase58(),
+          alreadyExists: t.alreadyExists,
+        })),
+      });
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  /** POST /api/tx/create-market — Compiles unsigned simulated-CU v0 tx for creating a new `$PREDICT` market. */
+  app.post<{
+    Body: {
+      authority: string;
+      name: string;
+      durationSecs: number;
+      initialPriceBps: number;
+      depositUsdc: number;
+    };
+  }>("/api/tx/create-market", async (req, reply) => {
+    try {
+      const authority = new PublicKey(req.body.authority);
+      const built = await cfg.sdk.pmAmm.buildCreateMarketIxs({
+        authority,
+        name: req.body.name,
+        durationSecs: Number(req.body.durationSecs),
+        initialPriceBps: Number(req.body.initialPriceBps),
+        depositUsdc: Number(req.body.depositUsdc),
+      });
+      const compiled = await compileSimulatedV0Tx({
+        rpc: cfg.rpc,
+        payer: authority,
+        instructions: built.instructions,
+      });
+      marketsCache = null;
+      const nowMs = Date.now();
+      return reply.send({
+        transactionBase64: compiled.serializedBase64,
+        blockhash: compiled.blockhash,
+        lastValidBlockHeight: compiled.lastValidBlockHeight,
+        computeUnitLimit: compiled.computeUnitLimit,
+        marketId: built.marketId,
+        marketPda: built.marketPda.toBase58(),
+        yesMint: built.yesMint.toBase58(),
+        noMint: built.noMint.toBase58(),
+        endTs: built.endTs,
+        quotedAtMs: nowMs,
+        expiresAtMs: nowMs + MAX_QUOTE_AGE_MS,
+      });
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   /** POST /api/tx/record — Records confirmed transactions into segmented SQLite ledger. */

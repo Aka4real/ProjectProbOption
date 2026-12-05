@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Briefcase, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import {
+  Activity,
+  Briefcase,
+  Plus,
+  Search,
+  ShieldCheck,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
 import { Badge } from "../ui/Primitives";
@@ -18,46 +26,69 @@ export function TopHeader() {
   const {
     network,
     setNetwork,
-    capabilities,
     activePubkey,
     activeWalletKind,
     balances,
+    markets,
     positions,
     mainnetScorecard,
     setPositionsOpen,
     setWalletModalOpen,
+    openMarketSelector,
   } = useApp();
 
   const organicSwaps = mainnetScorecard.segments.external_organic.realPmAmmSwaps;
 
   return (
-    <header className="sticky top-0 z-30 h-[56px] border-b border-[#E7E5E0] bg-white/95 backdrop-blur md:h-[64px]">
+    <header className="sticky top-0 z-30 h-[58px] border-b border-[#E7E5E0] bg-white/92 backdrop-blur-md md:h-[66px]">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-4 md:px-6 lg:px-8">
-        {/* Left: Wordmark + Desktop Inline Nav */}
-        <div className="flex items-center gap-6">
+        {/* Left: Geometric Bounded-Curve Brand Mark + Primary Nav */}
+        <div className="flex items-center gap-5">
           <Link
             href="/"
-            className="flex items-center gap-2 text-[17px] font-bold tracking-[-0.02em] text-[#141413]"
+            className="group flex items-center gap-2.5 text-[17px] font-bold tracking-[-0.025em] text-[#141413]"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F766E] font-mono text-[13px] font-bold text-white">
-              P
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-2xs transition-transform group-hover:scale-[1.03]">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 18h6l5-12h5" />
+                <circle cx="15" cy="6" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
             </span>
-            <span>ProbOption</span>
+            <span className="flex items-baseline gap-1.5">
+              <span>ProbOption</span>
+              <span className="hidden rounded bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-normal text-[#57534E] sm:inline">
+                V3.1
+              </span>
+            </span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
+          <nav
+            aria-label="Primary navigation"
+            className="editorial-well hidden items-center gap-0.5 rounded-xl border border-[#E7E5E0]/80 p-1 md:flex"
+          >
             {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
               const active = pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-xl px-3.5 py-2 text-[14px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all ${
                     active
-                      ? "bg-[#F3F2EE] text-[#141413] font-semibold"
-                      : "text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#141413]"
+                      ? "bg-white text-[#141413] shadow-2xs"
+                      : "text-[#57534E] hover:text-[#141413]"
                   }`}
                 >
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-[#0F766E]" : "text-[#8A8680]"}`} />
                   {item.label}
                 </Link>
               );
@@ -65,30 +96,57 @@ export function TopHeader() {
           </nav>
         </div>
 
-        {/* Right: Mainnet Scorecard Pill, Network Toggle, Positions Trigger, Wallet */}
+        {/* Center/Right: Cmd+K Market Command Pill, + List, Network, Positions, Wallet */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link
-            href="/proof"
-            className="hidden items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-1.5 text-[12px] font-medium text-[#57534E] transition-colors hover:border-[#0F766E] hover:text-[#141413] lg:inline-flex"
-            title="Live Mainnet $PREDICT pm-AMM Scorecard (Devnet excluded)"
+          {/* Quick Market Explorer Trigger (Cmd+K) */}
+          <button
+            type="button"
+            onClick={() => openMarketSelector("browse")}
+            className="hidden min-h-[38px] items-center gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 text-[12px] font-medium text-[#57534E] transition-colors hover:border-[#0F766E] hover:bg-white hover:text-[#141413] xl:inline-flex"
+            title="Open Market Explorer & Multi-Venue Feeds (⌘K)"
           >
-            <span className="h-2 w-2 rounded-full bg-[#0F766E]" aria-hidden="true" />
-            <span>Mainnet $PREDICT</span>
-            <span className="font-mono font-semibold tabular-nums text-[#141413]">
-              {organicSwaps} swaps
-            </span>
-          </Link>
+            <Search className="h-3.5 w-3.5 text-[#8A8680]" />
+            <span>Markets ({markets.length})</span>
+            <kbd className="rounded border border-[#E7E5E0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#8A8680]">
+              ⌘K
+            </kbd>
+          </button>
+
+          {/* Permissionless + List Market Trigger */}
+          <button
+            type="button"
+            onClick={() => openMarketSelector("list")}
+            className="hidden min-h-[38px] items-center gap-1 rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] px-2.5 text-[12px] font-semibold text-[#0F766E] transition-colors hover:bg-[#0F766E] hover:text-white lg:inline-flex"
+            title="Permissionlessly deploy Call & Put option chains on any $PREDICT market"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>List Market</span>
+          </button>
+
+          {/* Mainnet Scorecard Pill */}
+          {organicSwaps > 0 ? (
+            <Link
+              href="/proof"
+              className="hidden items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-1.5 text-[12px] font-medium text-[#57534E] transition-colors hover:border-[#0F766E] hover:text-[#141413] 2xl:inline-flex"
+              title="Live Mainnet $PREDICT pm-AMM Scorecard (Devnet excluded)"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#0F766E]" aria-hidden="true" />
+              <span className="font-mono font-semibold tabular-nums text-[#141413]">
+                {organicSwaps} swaps
+              </span>
+            </Link>
+          ) : null}
 
           {/* Network Switcher: Devnet Sandbox vs Mainnet Beta */}
           <div
-            className="inline-flex shrink-0 rounded-full border border-[#E7E5E0] bg-[#F3F2EE] p-0.5"
+            className="editorial-well inline-flex shrink-0 rounded-full border border-[#E7E5E0] p-0.5"
             role="group"
             aria-label="Network selector"
           >
             <button
               type="button"
               onClick={() => setNetwork("devnet")}
-              className={`min-h-[32px] whitespace-nowrap rounded-full px-2 text-[11px] font-semibold transition-colors sm:min-h-[34px] sm:px-2.5 sm:text-[12px] ${
+              className={`min-h-[32px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-all sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
                 network === "devnet"
                   ? "bg-white text-[#B45309] shadow-2xs"
                   : "text-[#57534E] hover:text-[#141413]"
@@ -99,7 +157,7 @@ export function TopHeader() {
             <button
               type="button"
               onClick={() => setNetwork("mainnet")}
-              className={`min-h-[32px] whitespace-nowrap rounded-full px-2 text-[11px] font-semibold transition-colors sm:min-h-[34px] sm:px-2.5 sm:text-[12px] ${
+              className={`min-h-[32px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-all sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
                 network === "mainnet"
                   ? "bg-white text-[#0F766E] shadow-2xs"
                   : "text-[#57534E] hover:text-[#141413]"
@@ -113,7 +171,7 @@ export function TopHeader() {
           <button
             type="button"
             onClick={() => setPositionsOpen(true)}
-            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 text-[13px] font-medium text-[#141413] transition-colors hover:border-[#0F766E] md:inline-flex"
+            className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 text-[13px] font-semibold text-[#141413] transition-colors hover:border-[#0F766E] md:inline-flex"
           >
             <Briefcase className="h-4 w-4 text-[#57534E]" />
             <span>Positions</span>
@@ -125,8 +183,9 @@ export function TopHeader() {
           {/* Wallet Button */}
           <button
             type="button"
+            id="header-wallet-button"
             onClick={() => setWalletModalOpen(true)}
-            className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[12px] font-semibold transition-colors sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
+            className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12px] font-semibold transition-all sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
               activePubkey
                 ? "border border-[#E7E5E0] bg-white text-[#141413] hover:border-[#0F766E]"
                 : "bg-[#0F766E] text-white hover:bg-[#0D5E58]"
@@ -135,10 +194,10 @@ export function TopHeader() {
             <Wallet className="h-4 w-4 shrink-0" />
             {activePubkey ? (
               <span className="flex items-center gap-1.5 font-mono text-[12px] tabular-nums">
-                <span className="hidden sm:inline">
+                <span className="hidden font-semibold text-[#0F766E] sm:inline">
                   {balances ? formatUsdc(balances.usdc) : "--"}
                 </span>
-                <span className="text-[#8A8680] hidden sm:inline">·</span>
+                <span className="hidden text-[#8A8680] sm:inline">·</span>
                 <span>
                   {activeWalletKind === "burner"
                     ? "Burner"
@@ -146,7 +205,7 @@ export function TopHeader() {
                 </span>
               </span>
             ) : (
-              <span>{capabilities.isDevnetSandbox ? "Connect" : "Connect"}</span>
+              <span>Connect</span>
             )}
           </button>
         </div>

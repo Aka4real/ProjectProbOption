@@ -173,7 +173,7 @@ export function SolvencyProofGrid() {
         {summary.checks.map((c) => (
           <div
             key={c.id}
-            className="rounded-2xl border border-[#E7E5E0] bg-white p-4 space-y-3"
+            className="editorial-card rounded-2xl p-4 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-semibold text-[#8A8680]">
@@ -213,7 +213,7 @@ export function SolvencyProofGrid() {
 
       {/* Per-Series Vault Solscan Proof Table */}
       {summary.rows.length > 0 ? (
-        <div className="rounded-2xl border border-[#E7E5E0] bg-white p-4 md:p-5">
+        <div className="editorial-card rounded-2xl p-4 md:p-5">
           <h3 className="text-[14px] font-semibold text-[#141413] mb-3">
             Per-Series On-Chain Vault Addresses
           </h3>

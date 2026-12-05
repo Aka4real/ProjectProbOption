@@ -259,7 +259,7 @@ export function HonestExerciseDrawer({
         />
 
         {/* Radical Honesty Breakdown Table */}
-        <div className="rounded-2xl border border-[#E7E5E0] bg-white p-4 space-y-2.5 text-[13px]">
+        <div className="editorial-card rounded-2xl p-4 space-y-2.5 text-[13px]">
           <div className="flex items-center justify-between">
             <span className="text-[#57534E]">Acquisition Cost</span>
             <span className="font-mono tabular-nums text-[#8A8680]">

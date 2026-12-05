@@ -214,7 +214,7 @@ export function ActiveAsksAndWriters() {
   return (
     <div className="space-y-5">
       {/* Unfilled Asks */}
-      <section className="rounded-2xl border border-[#E7E5E0] bg-white p-4 md:p-5 space-y-3">
+      <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[16px] font-semibold text-[#141413]">Your Active Unfilled Asks</h2>
@@ -297,7 +297,7 @@ export function ActiveAsksAndWriters() {
       </section>
 
       {/* Assigned / Expired Writer Slots */}
-      <section className="rounded-2xl border border-[#E7E5E0] bg-white p-4 md:p-5 space-y-3">
+      <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[16px] font-semibold text-[#141413]">Your Writer Slots</h2>
@@ -376,7 +376,7 @@ export function ActiveAsksAndWriters() {
       </section>
 
       {/* Live On-Chain Orderbook Summary */}
-      <section className="rounded-2xl border border-[#E7E5E0] bg-white p-4 md:p-5 space-y-3">
+      <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#141413]">
             <Layers className="h-4 w-4 text-[#0F766E]" />

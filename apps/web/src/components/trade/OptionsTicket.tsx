@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Sparkles } from "lucide-react";
 import { PublicKey } from "@solana/web3.js";
 import { callCeiling, putCeiling } from "@prob-option/math";
 import { useApp } from "../../features/capabilities/AppContext";
@@ -24,26 +24,36 @@ import { RiskDisclosure } from "./RiskDisclosure";
 
 export function OptionsTicket({
   market,
+  externalSide,
+  selectedSeriesPda: externalSeriesPda,
+  onSelectLeg,
   onPreviewChange,
 }: {
   market: MarketView;
+  externalSide?: "call" | "put";
+  selectedSeriesPda?: string | null;
+  onSelectLeg?: (side: "call" | "put", seriesPda: string) => void;
   onPreviewChange: (model: PayoffPreviewModel | null) => void;
 }) {
   const {
     network,
     capabilities,
     apiOnline,
+    programExecutable,
     activePubkey,
     balances,
     sdk,
     isQuoteStale,
     setWalletModalOpen,
+    listMarketWithOptionChain,
     executeSignedV0Base64,
     executeInstructionsDirect,
     pushToast,
   } = useApp();
 
-  const [side, setSide] = useState<"call" | "put">("call");
+  const [internalSide, setInternalSide] = useState<"call" | "put">("call");
+  const side = externalSide ?? internalSide;
+
   const sideSeries = useMemo(
     () =>
       market.series
@@ -52,22 +62,40 @@ export function OptionsTicket({
     [market.series, side],
   );
 
-  const [selectedSeriesPda, setSelectedSeriesPda] = useState<string>(
+  const [internalSeriesPda, setInternalSeriesPda] = useState<string>(
     sideSeries[0]?.seriesPda ?? "",
   );
   const [qtyStr, setQtyStr] = useState("10");
   const [showGreeks, setShowGreeks] = useState(false);
   const [lifecycle, setLifecycle] = useState<TxLifecycleState>({ phase: "idle", label: "" });
+  const [deployBusy, setDeployBusy] = useState(false);
+
+  const activeSeriesPda =
+    externalSeriesPda && sideSeries.some((s) => s.seriesPda === externalSeriesPda)
+      ? externalSeriesPda
+      : internalSeriesPda;
+
+  const handleSideSwitch = (nextSide: "call" | "put") => {
+    setInternalSide(nextSide);
+    const nextList = market.series
+      .filter((s) => s.side === nextSide)
+      .sort((a, b) => a.strikeBps - b.strikeBps);
+    const target = nextList[Math.floor(nextList.length / 2)]?.seriesPda ?? nextList[0]?.seriesPda ?? "";
+    setInternalSeriesPda(target);
+    if (target) onSelectLeg?.(nextSide, target);
+  };
 
   useEffect(() => {
-    if (sideSeries.length > 0 && !sideSeries.some((s) => s.seriesPda === selectedSeriesPda)) {
-      setSelectedSeriesPda(sideSeries[0].seriesPda);
+    if (sideSeries.length > 0 && !sideSeries.some((s) => s.seriesPda === activeSeriesPda)) {
+      const mid = sideSeries[Math.floor(sideSeries.length / 2)]?.seriesPda ?? sideSeries[0].seriesPda;
+      setInternalSeriesPda(mid);
+      onSelectLeg?.(side, mid);
     }
-  }, [selectedSeriesPda, sideSeries]);
+  }, [activeSeriesPda, onSelectLeg, side, sideSeries]);
 
   const selectedSeries: SeriesView | null = useMemo(
-    () => sideSeries.find((s) => s.seriesPda === selectedSeriesPda) ?? sideSeries[0] ?? null,
-    [selectedSeriesPda, sideSeries],
+    () => sideSeries.find((s) => s.seriesPda === activeSeriesPda) ?? sideSeries[0] ?? null,
+    [activeSeriesPda, sideSeries],
   );
 
   const qty = Number(qtyStr);
@@ -77,7 +105,6 @@ export function OptionsTicket({
     if (!selectedSeries || !Number.isFinite(qty) || qty <= 0) return null;
     if (selectedSeries.asks.length === 0) return null;
 
-    // Exact multi-ask orderbook sweep preview
     let rem = qty;
     let totalPremium = 0;
     let filled = 0;
@@ -150,7 +177,6 @@ export function OptionsTicket({
     if (preview?.insufficientDepth) {
       return `Only ${preview.filled.toFixed(2)} contracts available on the orderbook.`;
     }
-    // Enforce worst-case contractual liability cap (matching on-chain Rust max_notional_per_tx!)
     if (maxNotional != null && preview && preview.maxPayout > maxNotional) {
       return `Worst-case contractual liability ($${preview.maxPayout.toFixed(2)}) exceeds $${maxNotional} Mainnet Beta cap.`;
     }
@@ -171,6 +197,23 @@ export function OptionsTicket({
     !capabilities.isPaused &&
     !isQuoteStale &&
     !isBusy;
+
+  const handleDeployChainInline = async () => {
+    setDeployBusy(true);
+    try {
+      await listMarketWithOptionChain({
+        marketPda: market.marketPda,
+        categoryOverride: market.category,
+        strikesBps: [3500, 5000, 6500],
+        seedInitialAsks: true,
+        onLifecycle: setLifecycle,
+      });
+    } catch {
+      // handled in lifecycle
+    } finally {
+      setDeployBusy(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!activePubkey) {
@@ -273,10 +316,10 @@ export function OptionsTicket({
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Option side">
         <button
           type="button"
-          onClick={() => setSide("call")}
-          className={`min-h-[46px] rounded-xl border text-[13px] font-semibold transition-colors ${
+          onClick={() => handleSideSwitch("call")}
+          className={`min-h-[46px] rounded-xl border text-[13px] font-bold transition-all ${
             side === "call"
-              ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
+              ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] shadow-2xs"
               : "border-[#E7E5E0] bg-white text-[#57534E] hover:text-[#141413]"
           }`}
         >
@@ -284,10 +327,10 @@ export function OptionsTicket({
         </button>
         <button
           type="button"
-          onClick={() => setSide("put")}
-          className={`min-h-[46px] rounded-xl border text-[13px] font-semibold transition-colors ${
+          onClick={() => handleSideSwitch("put")}
+          className={`min-h-[46px] rounded-xl border text-[13px] font-bold transition-all ${
             side === "put"
-              ? "border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]"
+              ? "border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] shadow-2xs"
               : "border-[#E7E5E0] bg-white text-[#57534E] hover:text-[#141413]"
           }`}
         >
@@ -295,18 +338,41 @@ export function OptionsTicket({
         </button>
       </div>
 
-      {/* Horizontal Strike Selector */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-medium text-[#57534E]">Strike (K) &amp; Live Ask</span>
-          <span className="text-[11px] text-[#8A8680]">BVN-quoted P2P book</span>
+      {/* Strike Selector */}
+      {sideSeries.length === 0 ? (
+        <div className="rounded-2xl border border-[#B45309]/25 bg-[#FFFBEB] p-4 space-y-2.5 text-[13px]">
+          <p className="font-bold text-[#141413]">
+            No {side === "call" ? "Call" : "Put"} Series Listed Yet
+          </p>
+          <p className="text-[12px] text-[#57534E]">
+            Deploy a permissionless 35¢ / 50¢ / 65¢ Call &amp; Put chain on this $PREDICT market in
+            one click.
+          </p>
+          {network === "devnet" || programExecutable ? (
+            <button
+              type="button"
+              disabled={deployBusy}
+              onClick={() => void handleDeployChainInline()}
+              className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D5E58] disabled:opacity-50"
+            >
+              {deployBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              {deployBusy ? lifecycle.label || "Deploying Chain..." : "1-Click Deploy Option Chain"}
+            </button>
+          ) : null}
         </div>
-        {sideSeries.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-3 text-[12px] text-[#57534E]">
-            No {side === "call" ? "Call" : "Put"} series active on this market yet.
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-semibold text-[#57534E]">
+              Strike (K) &amp; Live Ask
+            </span>
+            <span className="text-[11px] font-medium text-[#8A8680]">BVN-quoted P2P book</span>
           </div>
-        ) : (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <div className="grid grid-cols-3 gap-2">
             {sideSeries.map((s) => {
               const active = selectedSeries?.seriesPda === s.seriesPda;
               const bestAsk = s.bestAskPriceRaw ? Number(s.bestAskPriceRaw) / 1_000_000 : null;
@@ -314,16 +380,19 @@ export function OptionsTicket({
                 <button
                   key={s.seriesPda}
                   type="button"
-                  onClick={() => setSelectedSeriesPda(s.seriesPda)}
-                  className={`flex min-h-[48px] shrink-0 flex-col justify-center rounded-xl border px-3.5 py-1.5 text-left transition-colors ${
+                  onClick={() => {
+                    setInternalSeriesPda(s.seriesPda);
+                    onSelectLeg?.(side, s.seriesPda);
+                  }}
+                  className={`flex min-h-[52px] flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition-all ${
                     active
                       ? side === "call"
-                        ? "border-[#0F766E] bg-[#F0FDFA]"
-                        : "border-[#B91C1C] bg-[#FEF2F2]"
+                        ? "border-[#0F766E] bg-[#F0FDFA] shadow-2xs"
+                        : "border-[#B91C1C] bg-[#FEF2F2] shadow-2xs"
                       : "border-[#E7E5E0] bg-white hover:border-[#141413]/40"
                   }`}
                 >
-                  <span className="font-mono text-[13px] font-semibold tabular-nums text-[#141413]">
+                  <span className="font-mono text-[13px] font-bold tabular-nums text-[#141413]">
                     {formatStrikeCents(s.strikeBps)} {side === "call" ? "Call" : "Put"}
                   </span>
                   <span className="font-mono text-[11px] tabular-nums text-[#57534E]">
@@ -333,8 +402,8 @@ export function OptionsTicket({
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Quantity Input */}
       <NumericInput
@@ -358,7 +427,7 @@ export function OptionsTicket({
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
             <p className="text-[11px] font-medium text-[#8A8680]">Upfront Cost (Max Loss)</p>
-            <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-[#B91C1C]">
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#B91C1C]">
               {formatUsdc(preview.totalCost)}
             </p>
             <p className="font-mono text-[10px] tabular-nums text-[#8A8680]">
@@ -368,7 +437,7 @@ export function OptionsTicket({
 
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
             <p className="text-[11px] font-medium text-[#8A8680]">Breakeven YES</p>
-            <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-[#141413]">
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
               {formatProbPct(Math.min(1, Math.max(0, preview.breakeven)), 1)}
             </p>
             <p className="font-mono text-[10px] tabular-nums text-[#8A8680]">
@@ -380,14 +449,14 @@ export function OptionsTicket({
             <p className="text-[11px] font-medium text-[#8A8680]">
               Max Payout ({side === "call" ? "$1 − K" : "K"})
             </p>
-            <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-[#0F766E]">
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#0F766E]">
               {formatUsdc(preview.maxPayout)}
             </p>
           </div>
 
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
             <p className="text-[11px] font-medium text-[#8A8680]">Effective Leverage</p>
-            <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-[#141413]">
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
               {preview.leverage.toFixed(2)}x
             </p>
           </div>
@@ -457,7 +526,7 @@ export function OptionsTicket({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
               {lifecycle.phase === "finalized" ? <CheckCircle2 className="h-4 w-4" /> : null}
               {lifecycle.label}
             </span>
@@ -478,9 +547,10 @@ export function OptionsTicket({
 
       <button
         type="button"
+        id="execute-option-btn"
         disabled={activePubkey ? !canExecute : false}
         onClick={() => void handleSubmit()}
-        className={`flex h-[52px] w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+        className={`flex h-[52px] w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
           side === "call"
             ? "bg-[#0F766E] hover:bg-[#0D5E58]"
             : "bg-[#B91C1C] hover:bg-[#991B1B]"

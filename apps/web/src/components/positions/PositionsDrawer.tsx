@@ -26,6 +26,8 @@ const TX_TYPE_LABELS: Record<string, { label: string; category: "trading" | "und
   post_ask: { label: "Ask Posted", category: "underwriting" },
   cancel_ask: { label: "Ask Cancelled", category: "underwriting" },
   settle_writer: { label: "Writer Settled", category: "underwriting" },
+  create_series: { label: "Option Chain Deployed", category: "underwriting" },
+  create_market: { label: "$PREDICT Market Created", category: "underwriting" },
   devnet_shock: { label: "Devnet News Shock", category: "trading" },
 };
 
@@ -53,7 +55,7 @@ export function PositionCard({
   const forfeited = BigInt(position.forfeitedTimeValueUsdcRaw);
 
   return (
-    <div className="rounded-2xl border border-[#E7E5E0] bg-white p-4 space-y-3">
+    <div className="editorial-card rounded-2xl p-4 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -177,7 +179,7 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[#E7E5E0] rounded-2xl border border-[#E7E5E0] bg-white">
+        <div className="editorial-card rounded-2xl divide-y divide-[#E7E5E0] overflow-hidden">
           {filtered.map((item) => {
             const meta = TX_TYPE_LABELS[item.txType] ?? {
               label: item.txType,
@@ -417,7 +419,7 @@ export function InlinePositionsPanel() {
   }, [markets]);
 
   return (
-    <section className="hidden rounded-2xl border border-[#E7E5E0] bg-white p-5 lg:block">
+    <section className="editorial-card rounded-2xl hidden p-5 lg:block">
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E7E5E0]">
         <div className="flex items-center gap-2">
           <h2 className="text-[16px] font-semibold text-[#141413]">Your Open Positions</h2>

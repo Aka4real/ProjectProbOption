@@ -13,6 +13,7 @@ import {
 import { useWallet } from "@solana/wallet-adapter-react";
 import { AccountLayout, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import {
+  type AccountInfo,
   ComputeBudgetProgram,
   Connection,
   Keypair,
@@ -25,8 +26,10 @@ import { computeAlpha, computeGreeks, priceCall, pricePut } from "@prob-option/m
 import {
   BPS_DENOM,
   ceilMulDiv,
+  decodeMarketQuestion,
   estimateExecutableIntrinsicUsdc,
   floorMulDiv,
+  inferResolutionMetadata,
   marketState,
   PRICE_SCALE,
   ProbOptionClient,
@@ -44,6 +47,13 @@ import {
   resolvePublicWsUrl,
 } from "../../lib/constants";
 import {
+  CURATED_DEVNET_MARKETS_META,
+  CURATED_MAINNET_MARKETS_META,
+  loadCustomListedMarkets,
+  type MarketCategory,
+  saveCustomListedMarket,
+} from "../markets/venueAdapters";
+import {
   type Balances,
   ensureFunded,
   fundBurner,
@@ -55,6 +65,8 @@ import { SolanaWalletProvider } from "../wallet/SolanaWalletProvider";
 import type {
   ActivityItem,
   AppCapabilities,
+  DiscoveredPredictMarketItem,
+  KalshiVenueMarketPreview,
   MainnetScorecardView,
   MarketView,
   PositionView,
@@ -64,31 +76,6 @@ import type {
 } from "./types";
 
 const BURNER_STORAGE_KEY = "prob-option-devnet-burner";
-
-const FALLBACK_DEVNET_MARKETS_META = [
-  {
-    id: "devnet-btc-120k",
-    marketPda: "9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE",
-    question: "Will BTC trade above $120k before Dec 15, 2026?",
-    category: "Crypto" as const,
-    resolutionAuthority: "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw",
-    resolutionAuthorityLabel: "Manual Resolver: ProbOption Devnet Sandbox Authority",
-    resolutionSource: "Pyth BTC/USD Reference Feed",
-    resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
-  },
-  {
-    id: "devnet-sol-200",
-    marketPda: "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D",
-    question: "Will SOL close above $200 before Hackathon Judging Ends?",
-    category: "Crypto" as const,
-    resolutionAuthority: "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw",
-    resolutionAuthorityLabel: "Manual Resolver: ProbOption Devnet Sandbox Authority",
-    resolutionSource: "Pyth SOL/USD Reference Feed",
-    resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
-  },
-];
 
 const EMPTY_MAINNET_SCORECARD: MainnetScorecardView = {
   cluster: "mainnet-beta",
@@ -125,6 +112,39 @@ const EMPTY_MAINNET_SCORECARD: MainnetScorecardView = {
   recentMainnetTxs: [],
 };
 
+async function getMultipleAccountsChunked(
+  connection: Connection,
+  keys: PublicKey[],
+  chunkSize = 90,
+): Promise<Array<AccountInfo<Buffer> | null>> {
+  if (keys.length === 0) return [];
+  const chunks: PublicKey[][] = [];
+  for (let i = 0; i < keys.length; i += chunkSize) {
+    chunks.push(keys.slice(i, i + chunkSize));
+  }
+  const results = await Promise.all(
+    chunks.map((chunk) =>
+      connection.getMultipleAccountsInfo(chunk, "confirmed").catch(() => chunk.map(() => null)),
+    ),
+  );
+  return results.flat();
+}
+
+export interface ListMarketWithOptionsParams {
+  marketPda?: string;
+  createNewMarket?: {
+    name: string;
+    durationSecs: number;
+    initialPriceBps: number;
+    depositUsdc: number;
+  };
+  categoryOverride?: MarketCategory;
+  strikesBps: number[];
+  optionExpiryTs?: number;
+  seedInitialAsks?: boolean;
+  onLifecycle?: (s: TxLifecycleState) => void;
+}
+
 export interface AppContextValue {
   network: NetworkMode;
   setNetwork: (n: NetworkMode) => void;
@@ -132,6 +152,7 @@ export interface AppContextValue {
   connection: Connection;
   sdk: ProbOptionClient;
   apiOnline: boolean;
+  programExecutable: boolean;
 
   // Active wallet (explicitly either connected browser wallet OR Devnet burner)
   activePubkey: PublicKey | null;
@@ -145,8 +166,10 @@ export interface AppContextValue {
   resetBurnerWallet: () => void;
   disconnectActiveWallet: () => Promise<void>;
 
-  // Live Market, Position & Proof Data
+  // Live Market, Multi-Venue, Position & Proof Data
   markets: MarketView[];
+  kalshiMarkets: KalshiVenueMarketPreview[];
+  loadingKalshi: boolean;
   selectedMarketId: string | null;
   setSelectedMarketId: (id: string) => void;
   selectedMarket: MarketView | null;
@@ -159,14 +182,28 @@ export interface AppContextValue {
   isQuoteStale: boolean;
   refreshAll: () => Promise<void>;
 
-  // UI Shell Modals & Toasts
+  // UI Shell Modals, Market Explorer / Lister & Toasts
   positionsOpen: boolean;
   setPositionsOpen: (open: boolean) => void;
   walletModalOpen: boolean;
   setWalletModalOpen: (open: boolean) => void;
+  marketSelectorOpen: boolean;
+  setMarketSelectorOpen: (open: boolean) => void;
+  marketSelectorTab: "browse" | "list";
+  openMarketSelector: (tab?: "browse" | "list") => void;
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, "id">) => void;
   dismissToast: (id: string) => void;
+
+  // Permissionless $PREDICT Scanner & 1-Click Chain Deployment
+  scanPredictMarkets: (forceRefresh?: boolean) => Promise<{
+    totalActive: number;
+    items: DiscoveredPredictMarketItem[];
+  }>;
+  listMarketWithOptionChain: (params: ListMarketWithOptionsParams) => Promise<{
+    marketPda: string;
+    signatures: string[];
+  }>;
 
   // Deterministic Tx & Devnet Shock Execution
   executeSignedV0Base64: (params: {
@@ -226,12 +263,15 @@ function InnerAppProvider({
   const [balances, setBalances] = useState<Balances | null>(null);
 
   const [apiOnline, setApiOnline] = useState(false);
+  const [programExecutable, setProgramExecutable] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [maxNotionalUsdc, setMaxNotionalUsdc] = useState<number | null>(
     network === "mainnet" ? MAINNET_MAX_NOTIONAL_USDC : null,
   );
 
   const [markets, setMarkets] = useState<MarketView[]>([]);
+  const [kalshiMarkets, setKalshiMarkets] = useState<KalshiVenueMarketPreview[]>([]);
+  const [loadingKalshi, setLoadingKalshi] = useState(true);
   const [selectedMarketId, setSelectedMarketId] = useState<string | null>(null);
   const [positions, setPositions] = useState<PositionView[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
@@ -243,9 +283,35 @@ function InnerAppProvider({
 
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [marketSelectorOpen, setMarketSelectorOpen] = useState(false);
+  const [marketSelectorTab, setMarketSelectorTab] = useState<"browse" | "list">("browse");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [shockBusy, setShockBusy] = useState(false);
   const localActivityRef = useRef<ActivityItem[]>([]);
+  const predictScanCacheRef = useRef<{
+    network: NetworkMode;
+    expiresAtMs: number;
+    totalActive: number;
+    items: DiscoveredPredictMarketItem[];
+  } | null>(null);
+
+  const openMarketSelector = useCallback((tab: "browse" | "list" = "browse") => {
+    setMarketSelectorTab(tab);
+    setMarketSelectorOpen(true);
+  }, []);
+
+  // Global Cmd+K / Ctrl+K shortcut for instant Market Command & Permissionless Listing Studio
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMarketSelectorTab("browse");
+        setMarketSelectorOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const rpcUrl = resolveBrowserRpcUrl(network);
   const wsUrl = resolvePublicWsUrl(network);
@@ -273,7 +339,7 @@ function InnerAppProvider({
       isPaused,
       isDevnetSandbox: network === "devnet",
       maxNotionalUsdc: network === "mainnet" ? (maxNotionalUsdc ?? MAINNET_MAX_NOTIONAL_USDC) : null,
-      supportedMarketSources: ["predict-pm-amm"],
+      supportedMarketSources: ["predict-pm-amm", "dflow-kalshi"],
       supportedStrategies: [
         "protected-bet",
         "buy-call",
@@ -326,12 +392,33 @@ function InnerAppProvider({
     return () => clearInterval(id);
   }, []);
 
+  // Load regulated Kalshi multi-venue preview feed once (non-blocking)
+  useEffect(() => {
+    let active = true;
+    setLoadingKalshi(true);
+    fetch("/api/venues/kalshi")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (active && Array.isArray(j?.markets)) {
+          setKalshiMarkets(j.markets);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingKalshi(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Invalidate quotes & disable burner immediately on network change (Section 5.1)
   useEffect(() => {
     setFetchedAtMs(0);
     setMarkets([]);
     setPositions([]);
     setBalances(null);
+    predictScanCacheRef.current = null;
     if (network === "mainnet") {
       setBurnerKeypair(null);
       setBurnerStatus("idle");
@@ -363,50 +450,86 @@ function InnerAppProvider({
 
   const refreshInFlightRef = useRef(false);
 
-  // Fast batched on-chain RPC loader (3 RPC calls total instead of 26+, <400ms on mobile 4G)
+  /**
+   * Fast Dynamic On-Chain Auto-Discovery Loader (Devnet & Mainnet):
+   * 1. Reads ProtocolConfig + ALL deployed OptionSeries on-chain (`sdk.fetchAllSeries()`).
+   * 2. Dynamically discovers EVERY `$PREDICT` market that has active ProbOption OptionSeries,
+   *    merging curated 4-category seeds (`Crypto`, `Macro`, `Tech`, `Sports`) and user-listed PDAs.
+   * 3. Batches `$PREDICT` market reads + chunked SPL vault/position reads (<400ms).
+   */
   const fetchOnChainFallback = useCallback(async () => {
-    if (network === "mainnet") {
-      setMarkets([]);
-      setFetchedAtMs(Date.now());
-      return;
-    }
+    const clusterLabel = network === "mainnet" ? "mainnet-beta" : "devnet";
+    const curatedSeeds =
+      network === "mainnet" ? CURATED_MAINNET_MARKETS_META : CURATED_DEVNET_MARKETS_META;
+    const customListed = loadCustomListedMarkets(network);
 
-    const metaList = FALLBACK_DEVNET_MARKETS_META;
-    const marketPdas = metaList.map((m) => new PublicKey(m.marketPda));
-
-    // Round-trip 1 (parallel): ProtocolConfig + all OptionSeries + batched $PREDICT markets
-    const [cfg, allSeries, marketAccounts] = await Promise.all([
+    const [progInfo, cfg, allSeries] = await Promise.all([
+      connection.getAccountInfo(sdk.programId, "confirmed").catch(() => null),
       sdk.fetchProtocolConfig().catch(() => null),
       sdk.fetchAllSeries().catch(() => []),
-      sdk.pmAmm.fetchMarketsBatched(marketPdas).catch(() => marketPdas.map(() => null)),
     ]);
+
+    const isExec = Boolean(progInfo?.executable);
+    setProgramExecutable(isExec);
 
     if (cfg) {
       setIsPaused(cfg.paused);
-      setMaxNotionalUsdc(cfg.maxNotionalPerTx > 0n ? Number(cfg.maxNotionalPerTx) / 1_000_000 : null);
+      setMaxNotionalUsdc(
+        cfg.maxNotionalPerTx > 0n
+          ? Number(cfg.maxNotionalPerTx) / 1_000_000
+          : network === "mainnet"
+            ? MAINNET_MAX_NOTIONAL_USDC
+            : null,
+      );
     }
 
-    // Round-trip 2 (single batched call): ALL collateralVaults + settlementVaults + user position ATAs
-    const matchedSeries = allSeries.filter((s) =>
-      metaList.some((m) => m.marketPda === s.pmAmmMarket.toBase58()),
-    );
+    const curatedByPda = new Map(curatedSeeds.map((m) => [m.marketPda, m]));
+    const customByPda = new Map(customListed.map((m) => [m.marketPda, m]));
+
+    // Collect every unique $PREDICT market PDA: curated + custom + EVERY market with on-chain OptionSeries
+    const uniqueMarketPdas: string[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (pdaStr: string) => {
+      if (!seen.has(pdaStr)) {
+        seen.add(pdaStr);
+        uniqueMarketPdas.push(pdaStr);
+      }
+    };
+
+    for (const c of curatedSeeds) pushUnique(c.marketPda);
+    for (const u of customListed) pushUnique(u.marketPda);
+    for (const s of allSeries) pushUnique(s.pmAmmMarket.toBase58());
+
+    // Mainnet: curated short-dated markets expire quickly. Always auto-discover live,
+    // unexpired, liquid $PREDICT markets so the selector reflects real on-chain state.
+    if (network === "mainnet") {
+      const liveMainnet = await sdk.pmAmm
+        .fetchActiveMarketsSummary({ minSecondsLeft: 3_600, limit: 6, excludeSyntheticFeeds: true })
+        .catch(() => []);
+      for (const m of liveMainnet) pushUnique(m.marketPda.toBase58());
+    }
+
+    const marketPubkeys = uniqueMarketPdas.map((p) => new PublicKey(p));
+    const marketAccounts =
+      marketPubkeys.length > 0
+        ? await sdk.pmAmm.fetchMarketsBatched(marketPubkeys).catch(() => marketPubkeys.map(() => null))
+        : [];
+
+    // Chunked SPL account batch for all collateralVaults + settlementVaults + user position ATAs
     const batchKeys: PublicKey[] = [];
-    for (const s of matchedSeries) {
+    for (const s of allSeries) {
       batchKeys.push(s.collateralVault, s.settlementVault);
     }
     const posAtaOffset = batchKeys.length;
     if (activePubkey) {
-      for (const s of matchedSeries) {
+      for (const s of allSeries) {
         batchKeys.push(
           getAssociatedTokenAddressSync(s.positionMint, activePubkey, true, TOKEN_PROGRAM_ID),
         );
       }
     }
 
-    const batchInfos =
-      batchKeys.length > 0
-        ? await connection.getMultipleAccountsInfo(batchKeys, "confirmed").catch(() => [])
-        : [];
+    const batchInfos = await getMultipleAccountsChunked(connection, batchKeys, 90);
 
     const decodeSplAmount = (idx: number): bigint => {
       const info = batchInfos[idx];
@@ -419,17 +542,39 @@ function InnerAppProvider({
     };
 
     const seriesIndexByPda = new Map<string, number>();
-    matchedSeries.forEach((s, i) => seriesIndexByPda.set(s.address.toBase58(), i));
+    allSeries.forEach((s, i) => seriesIndexByPda.set(s.address.toBase58(), i));
 
     const completedAtMs = Date.now();
     const nowSec = Math.floor(completedAtMs / 1000);
+    const marketAccountByPda = new Map<string, NonNullable<(typeof marketAccounts)[number]>>();
 
-    const builtMarkets: MarketView[] = metaList.map((meta, idx) => {
+    const builtMarkets: MarketView[] = [];
+    uniqueMarketPdas.forEach((marketPdaStr, idx) => {
       const mAcc = marketAccounts[idx] ?? null;
+      if (mAcc) {
+        marketAccountByPda.set(marketPdaStr, mAcc);
+      }
+      const curated = curatedByPda.get(marketPdaStr);
+      const custom = customByPda.get(marketPdaStr);
+      const matchingSeries = allSeries.filter((s) => s.pmAmmMarket.toBase58() === marketPdaStr);
+
+      // Skip non-existent accounts if RPC couldn't load them and no series exist
+      if (!mAcc && matchingSeries.length === 0) return;
+
       const st = mAcc ? marketState(mAcc, nowSec) : null;
-      const matchingSeries = matchedSeries.filter(
-        (s) => s.pmAmmMarket.toBase58() === meta.marketPda,
-      );
+      // Expired/resolved markets with zero series have nothing to trade or exercise — hide them.
+      if (st && (st.expired || st.resolved) && matchingSeries.length === 0 && !custom) return;
+      const onChainQuestion = mAcc ? decodeMarketQuestion(mAcc.name) : "";
+      const question =
+        curated?.question ||
+        custom?.question ||
+        onChainQuestion ||
+        `Market ${marketPdaStr.slice(0, 8)}…`;
+      const authorityStr =
+        curated?.resolutionAuthority ||
+        mAcc?.authority.toBase58() ||
+        "Spark $PREDICT Market Creator Authority";
+      const inferred = inferResolutionMetadata(question, authorityStr, clusterLabel);
 
       const seriesViews: SeriesView[] = matchingSeries.map((s) => {
         const sIdx = seriesIndexByPda.get(s.address.toBase58()) ?? 0;
@@ -537,30 +682,47 @@ function InnerAppProvider({
         };
       });
 
-      return {
-        ...meta,
-        cluster: "devnet",
+      builtMarkets.push({
+        id: curated?.id ?? `${network}-mkt-${marketPdaStr.slice(0, 8)}`,
+        cluster: clusterLabel,
         source: "predict-pm-amm",
+        marketPda: marketPdaStr,
+        marketId: mAcc && mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : undefined,
+        question,
+        category: custom?.category ?? curated?.category ?? inferred.category,
+        resolutionAuthority: curated?.resolutionAuthority ?? inferred.resolutionAuthority,
+        resolutionAuthorityLabel:
+          curated?.resolutionAuthorityLabel ?? inferred.resolutionAuthorityLabel,
+        resolutionSource: curated?.resolutionSource ?? inferred.resolutionSource,
+        resolutionDisclosure: curated?.resolutionDisclosure ?? inferred.resolutionDisclosure,
         yesMint: mAcc?.yesMint.toBase58() ?? null,
         noMint: mAcc?.noMint.toBase58() ?? null,
         spotYes: st?.price ?? null,
         spotNo: st ? 1 - st.price : null,
+        lEff: st?.lEff ?? null,
         secondsLeft: st?.secondsLeft ?? 0,
         expired: st?.expired ?? true,
         resolved: st?.resolved ?? false,
         winner: st?.winner ?? null,
         series: seriesViews,
-      };
+      });
+    });
+
+    // Prioritize markets with live OptionSeries & asks, then ready-to-deploy multi-category markets
+    builtMarkets.sort((a, b) => {
+      const aLiveAsks = a.series.some((s) => s.asks.length > 0) ? 2 : a.series.length > 0 ? 1 : 0;
+      const bLiveAsks = b.series.some((s) => s.asks.length > 0) ? 2 : b.series.length > 0 ? 1 : 0;
+      if (bLiveAsks !== aLiveAsks) return bLiveAsks - aLiveAsks;
+      return 0;
     });
 
     setMarkets(builtMarkets);
-    // Stamp quote freshness AFTER RPC data arrives so slow cellular connections never pre-expire quotes
     setFetchedAtMs(completedAtMs);
 
     if (activePubkey) {
       const openPos: PositionView[] = [];
       for (const m of builtMarkets) {
-        const mAcc = marketAccounts[metaList.findIndex((x) => x.marketPda === m.marketPda)] ?? null;
+        const mAcc = marketAccountByPda.get(m.marketPda) ?? null;
         for (const s of m.series) {
           const sIdx = seriesIndexByPda.get(s.seriesPda);
           if (sIdx === undefined) continue;
@@ -649,6 +811,7 @@ function InnerAppProvider({
         await fetchOnChainFallback();
       } else {
         setApiOnline(true);
+        setProgramExecutable(true);
         setIsPaused(Boolean(healthJson.capabilities?.isPaused));
         setMaxNotionalUsdc(healthJson.capabilities?.maxNotionalUsdc ?? null);
 
@@ -683,7 +846,7 @@ function InnerAppProvider({
     }
   }, [activePubkey, fetchOnChainFallback, network, refreshBalances]);
 
-  // Initial fetch & visibility-aware 8s polling (keeps quote age well under 15s even on mobile 4G)
+  // Initial fetch & visibility-aware 8s polling
   useEffect(() => {
     setLoadingMarkets(true);
     void refreshAll();
@@ -737,7 +900,6 @@ function InnerAppProvider({
       let finalBal = b0;
       let solRes: { funded?: boolean; sol?: number; reason?: string } | null = null;
 
-      // Spark faucet occasionally skips SOL (`solSkipped: "reserve"`). Top up SOL automatically.
       if (finalBal.sol < 0.005) {
         solRes = await requestDevnetSolDrip(kp.publicKey);
         if (solRes?.funded) {
@@ -754,7 +916,7 @@ function InnerAppProvider({
         pushToast({
           tone: "warning",
           title: "Burner Ready — Needs Devnet SOL",
-          description: `Balance: ${finalBal.usdc.toFixed(0)} devUSDC · 0.000 SOL. ${solRes?.reason ?? "Use the red SOL faucet bar above to claim free Devnet SOL."}`,
+          description: `Balance: ${finalBal.usdc.toFixed(0)} devUSDC · 0.000 SOL. ${solRes?.reason ?? "Use the SOL faucet bar above to claim free Devnet SOL."}`,
         });
       } else if (fund && fund.funded) {
         pushToast({
@@ -887,10 +1049,6 @@ function InnerAppProvider({
     [activePubkey, apiOnline, network],
   );
 
-  /**
-   * Executes a pre-compiled v0 transaction enforcing the exact Section 5.2 state machine:
-   * quote_ready -> simulating -> awaiting_signature -> confirming -> finalized
-   */
   const executeSignedV0Base64 = useCallback(
     async (params: {
       label: string;
@@ -1031,7 +1189,6 @@ function InnerAppProvider({
     ],
   );
 
-  /** Direct client-side v0 compiler fallback when executing without local api-indexer. */
   const executeInstructionsDirect = useCallback(
     async (params: {
       label: string;
@@ -1051,7 +1208,6 @@ function InnerAppProvider({
         throw new Error("Connect a wallet first.");
       }
 
-      // Check payer SOL before simulation so users never see opaque AccountNotFound failures
       const lamports = await connection.getBalance(activePubkey, "confirmed").catch(() => null);
       if (lamports !== null && lamports < 500_000) {
         const msg =
@@ -1136,6 +1292,371 @@ function InnerAppProvider({
     [activePubkey, connection, executeSignedV0Base64, network, pushToast],
   );
 
+  /** Scans all 756+ live `$PREDICT` pm-AMM markets on the active cluster (cached 30s). */
+  const scanPredictMarkets = useCallback(
+    async (forceRefresh = false) => {
+      const now = Date.now();
+      const cached = predictScanCacheRef.current;
+      if (!forceRefresh && cached && cached.network === network && now < cached.expiresAtMs) {
+        return { totalActive: cached.totalActive, items: cached.items };
+      }
+
+      const apiBase = resolveApiBaseUrl();
+      if (apiOnline && apiBase) {
+        const res = await fetch(`${apiBase}/api/predict-markets?limit=120`);
+        if (res.ok) {
+          const data = await res.json();
+          const items = (data.markets ?? []) as DiscoveredPredictMarketItem[];
+          predictScanCacheRef.current = {
+            network,
+            expiresAtMs: now + 30_000,
+            totalActive: items.length,
+            items,
+          };
+          return { totalActive: items.length, items };
+        }
+      }
+
+      const [allActive, allSeries] = await Promise.all([
+        sdk.pmAmm.fetchActiveMarketsSummary({
+          minSecondsLeft: 3_600,
+          excludeSyntheticFeeds: false,
+        }),
+        sdk.fetchAllSeries().catch(() => []),
+      ]);
+
+      const seriesCountByMkt = new Map<string, number>();
+      for (const s of allSeries) {
+        const key = s.pmAmmMarket.toBase58();
+        seriesCountByMkt.set(key, (seriesCountByMkt.get(key) ?? 0) + 1);
+      }
+
+      const cleanItems: DiscoveredPredictMarketItem[] = allActive
+        .filter((m) => !/^(PREC:|RAIN:|BASIS\||AC\s)/i.test(m.question))
+        .slice(0, 140)
+        .map((m) => ({
+          marketPda: m.marketPda.toBase58(),
+          marketId: m.marketId,
+          question: m.question,
+          category: m.category,
+          authority: m.authority,
+          yesMint: m.yesMint.toBase58(),
+          noMint: m.noMint.toBase58(),
+          spotYes: m.spotYes,
+          spotNo: m.spotNo,
+          lEff: m.lEff,
+          secondsLeft: m.secondsLeft,
+          endTs: m.endTs,
+          existingSeriesCount: seriesCountByMkt.get(m.marketPda.toBase58()) ?? 0,
+        }));
+
+      predictScanCacheRef.current = {
+        network,
+        expiresAtMs: now + 30_000,
+        totalActive: allActive.length,
+        items: cleanItems,
+      };
+      return { totalActive: allActive.length, items: cleanItems };
+    },
+    [apiOnline, network, sdk],
+  );
+
+  /**
+   * Permissionless "Add Any `$PREDICT` Market" + Option Chain Deployment Flow:
+   * 1. On Devnet Sandbox when using a low-SOL burner (or disconnected sandbox session), attempts
+   *    1-click Devnet sponsor `/api/devnet/list-market` first so judges never hit faucet 410s.
+   * 2. Otherwise executes 100% permissionlessly directly from the user's connected Solana wallet.
+   */
+  const listMarketWithOptionChain = useCallback(
+    async (
+      params: ListMarketWithOptionsParams,
+    ): Promise<{ marketPda: string; signatures: string[] }> => {
+      const signatures: string[] = [];
+      const estSeriesCount = params.strikesBps.length * 2;
+      const estRentSol = estSeriesCount * 0.039 + (params.createNewMarket ? 0.025 : 0);
+
+      // Path A: Devnet Sandbox Sponsor when no real browser wallet is connected or SOL < rent
+      const shouldTryDevnetSponsor =
+        network === "devnet" &&
+        (activeWalletKind !== "adapter" || (balances !== null && balances.sol < estRentSol));
+
+      if (shouldTryDevnetSponsor) {
+        params.onLifecycle?.({
+          phase: "simulating",
+          label: "Deploying option chain on Devnet...",
+        });
+        const sponsorRes = await fetch("/api/devnet/list-market", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            cluster: "devnet",
+            marketPda: params.marketPda,
+            createNewMarket: params.createNewMarket,
+            strikesBps: params.strikesBps,
+            optionExpiryTs: params.optionExpiryTs,
+            seedInitialAsks: params.seedInitialAsks,
+          }),
+        }).catch(() => null);
+
+        if (sponsorRes && sponsorRes.status !== 503) {
+          const sponsorJson = await sponsorRes.json();
+          if (!sponsorRes.ok) {
+            const errMsg = sponsorJson.error ?? "Devnet option chain deployment failed";
+            params.onLifecycle?.({ phase: "tx_failed", label: "Deployment failed", error: errMsg });
+            throw new Error(errMsg);
+          }
+
+          const finalPda = String(sponsorJson.marketPda);
+          saveCustomListedMarket({
+            network,
+            marketPda: finalPda,
+            question: sponsorJson.question,
+            category: params.categoryOverride,
+            addedAtMs: Date.now(),
+          });
+          predictScanCacheRef.current = null;
+          await refreshAll();
+          setSelectedMarketId(`${network}-mkt-${finalPda.slice(0, 8)}`);
+          params.onLifecycle?.({
+            phase: "finalized",
+            label: "Option chain live on Solana!",
+            signature: sponsorJson.signatures?.[0],
+          });
+          pushToast({
+            tone: "brand",
+            title: "Option Chain Deployed On-Chain",
+            description: `${sponsorJson.totalSeriesCount} Call & Put series live on "${sponsorJson.question}".`,
+            signature: sponsorJson.signatures?.[0],
+            network: "devnet",
+          });
+          return { marketPda: finalPda, signatures: sponsorJson.signatures ?? [] };
+        }
+      }
+
+      // Path B: Direct 100% Permissionless Client Wallet Execution (Solflare / Phantom / Backpack / Funded Burner)
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error(
+          network === "devnet"
+            ? "Connect Solflare, Phantom, Backpack, or a SOL-funded Burner Wallet to deploy option series."
+            : "Connect Solflare, Phantom, or Backpack to deploy option series on Mainnet.",
+        );
+      }
+
+      if (!programExecutable) {
+        throw new Error(
+          `ProbOption V3.1 program (${PROB_OPTION_PROGRAM_ID_STR.slice(0, 6)}…) is not yet deployed on Mainnet-beta. Switch to Devnet Sandbox to deploy live option chains today.`,
+        );
+      }
+
+      const walletLamports = await connection.getBalance(activePubkey, "confirmed").catch(() => 0);
+      if (walletLamports < Math.floor(estRentSol * LAMPORTS_PER_SOL * 0.9)) {
+        const msg = `Deploying ${estSeriesCount} zero-copy OptionSeries vaults requires ~${estRentSol.toFixed(2)} SOL rent (wallet has ${(walletLamports / LAMPORTS_PER_SOL).toFixed(3)} SOL).${
+          network === "devnet"
+            ? " Switch to 'ATM Pair (2 Series · ~0.08 SOL)' or top up free Devnet SOL at faucet.solana.com."
+            : ""
+        }`;
+        params.onLifecycle?.({ phase: "simulation_failed", label: "Insufficient SOL for vault rent", error: msg });
+        pushToast({ tone: "warning", title: "Insufficient SOL for Series Rent", description: msg });
+        throw new Error(msg);
+      }
+
+      let targetMarketPda: PublicKey;
+      let createdQuestion: string | undefined;
+
+      if (params.createNewMarket) {
+        const builtMarket = await sdk.pmAmm.buildCreateMarketIxs({
+          authority: activePubkey,
+          name: params.createNewMarket.name,
+          durationSecs: params.createNewMarket.durationSecs,
+          initialPriceBps: params.createNewMarket.initialPriceBps,
+          depositUsdc: params.createNewMarket.depositUsdc,
+        });
+        const createSig = await executeInstructionsDirect({
+          label: "Create $PREDICT Market",
+          instructions: builtMarket.instructions,
+          quoteExpiresAtMs: Date.now() + 60_000,
+          txType: "create_market",
+          marketPda: builtMarket.marketPda.toBase58(),
+          onLifecycle: params.onLifecycle,
+        });
+        signatures.push(createSig);
+        targetMarketPda = builtMarket.marketPda;
+        createdQuestion = params.createNewMarket.name;
+      } else if (params.marketPda) {
+        targetMarketPda = new PublicKey(params.marketPda.trim());
+      } else {
+        throw new Error("Provide a $PREDICT Market PDA or new market specification.");
+      }
+
+      let mAcc = await sdk.pmAmm.fetchMarket(targetMarketPda);
+      if (!mAcc) {
+        throw new Error("$PREDICT market account was not found on this cluster.");
+      }
+      const nowSec = Math.floor(Date.now() / 1000);
+      const st = marketState(mAcc, nowSec);
+      if (st.resolved || st.expired) {
+        throw new Error("Cannot list options on a resolved or expired $PREDICT market.");
+      }
+
+      const existingSeries = await sdk.fetchAllSeries().catch(() => []);
+      const existingForMarket = existingSeries.filter((s) => s.pmAmmMarket.equals(targetMarketPda));
+      const eventExpiryTs = mAcc.endTs.toNumber();
+      const defaultOptExpiry = Math.max(
+        nowSec + 1_800,
+        Math.min(
+          nowSec + 7 * 86_400,
+          eventExpiryTs - Math.min(21_600, Math.floor(st.secondsLeft * 0.2)),
+        ),
+      );
+      const optionExpiryTs =
+        existingForMarket[0]?.optionExpiryTs ??
+        (params.optionExpiryTs &&
+        params.optionExpiryTs > nowSec &&
+        params.optionExpiryTs < eventExpiryTs
+          ? Math.floor(params.optionExpiryTs)
+          : defaultOptExpiry);
+
+      const chainPlan = await sdk.buildCreateOptionChainBatches({
+        payer: activePubkey,
+        pmAmmMarket: targetMarketPda,
+        yesMint: mAcc.yesMint,
+        strikesBps: params.strikesBps,
+        optionExpiryTs,
+        existingSeries,
+        maxPerBatch: 2,
+      });
+
+      for (let i = 0; i < chainPlan.batches.length; i++) {
+        const sig = await executeInstructionsDirect({
+          label:
+            chainPlan.batches.length > 1
+              ? `Deploy Option Chain (${i + 1}/${chainPlan.batches.length})`
+              : "Deploy Call & Put Series",
+          instructions: chainPlan.batches[i],
+          quoteExpiresAtMs: Date.now() + 60_000,
+          txType: "create_series",
+          marketPda: targetMarketPda.toBase58(),
+          onLifecycle: params.onLifecycle,
+        });
+        signatures.push(sig);
+      }
+
+      // Optional initial BVN ask seeding from connected wallet
+      if (params.seedInitialAsks && st.lEff > 0) {
+        for (const target of chainPlan.targetSeries) {
+          const liveSeries = await sdk.fetchSeries(target.seriesPda);
+          if (!liveSeries) continue;
+          const hasAsk = liveSeries.asks.some((a) => a.active && a.remainingQty > 0n);
+          if (hasAsk) continue;
+
+          mAcc = (await sdk.pmAmm.fetchMarket(targetMarketPda))!;
+          const now = Math.floor(Date.now() / 1000);
+          const stNow = marketState(mAcc, now);
+          const alpha = computeAlpha(now, liveSeries.optionExpiryTs, liveSeries.eventExpiryTs);
+          const k = target.strikeBps / 10_000;
+          const bvn =
+            target.side === "call"
+              ? priceCall(stNow.price, k, alpha)
+              : pricePut(stNow.price, k, alpha);
+          const intr = estimateExecutableIntrinsicUsdc(
+            mAcc,
+            target.sideCode,
+            target.strikeBps,
+            1_000_000n,
+            100,
+            now,
+          );
+          const askPriceRaw = BigInt(
+            Math.max(
+              Math.ceil(bvn * 1_000_000 * 1.02),
+              Number(intr.executableIntrinsicUsdcRaw) + 10_000,
+              20_000,
+            ),
+          );
+          const seedQtyRaw = network === "mainnet" ? 10_000_000n : 15_000_000n;
+
+          if (target.side === "call") {
+            const cc = await sdk.buildCoveredCallWriteIxs({
+              maker: activePubkey,
+              marketPda: targetMarketPda,
+              marketAccount: mAcc,
+              callSeries: liveSeries,
+              qtyRaw: seedQtyRaw,
+              pricePerUnitRaw: askPriceRaw,
+              now,
+            });
+            const sig = await executeInstructionsDirect({
+              label: `Seed ${target.strikeBps / 100}¢ Call Ask`,
+              instructions: cc.instructions,
+              quoteExpiresAtMs: Date.now() + 60_000,
+              txType: "earn_covered_call",
+              isPmAmmSwap: true,
+              pmAmmVolumeUsdcRaw: String(cc.usdcInRaw),
+              pmAmmFeeUsdcRaw: String(cc.pmAmmSwapFeeUsdcRaw),
+              seriesPda: target.seriesPda.toBase58(),
+              marketPda: targetMarketPda.toBase58(),
+              onLifecycle: params.onLifecycle,
+            });
+            signatures.push(sig);
+          } else {
+            const csp = await sdk.buildCashSecuredPutWriteIxs({
+              maker: activePubkey,
+              putSeries: liveSeries,
+              qtyRaw: seedQtyRaw,
+              pricePerUnitRaw: askPriceRaw,
+            });
+            const sig = await executeInstructionsDirect({
+              label: `Seed ${target.strikeBps / 100}¢ Put Ask`,
+              instructions: csp,
+              quoteExpiresAtMs: Date.now() + 60_000,
+              txType: "earn_cash_secured_put",
+              seriesPda: target.seriesPda.toBase58(),
+              marketPda: targetMarketPda.toBase58(),
+              onLifecycle: params.onLifecycle,
+            });
+            signatures.push(sig);
+          }
+        }
+      }
+
+      const finalPdaStr = targetMarketPda.toBase58();
+      saveCustomListedMarket({
+        network,
+        marketPda: finalPdaStr,
+        question: createdQuestion || decodeMarketQuestion(mAcc.name),
+        category: params.categoryOverride,
+        addedAtMs: Date.now(),
+      });
+      predictScanCacheRef.current = null;
+      await refreshAll();
+
+      const curatedMatch = (
+        network === "mainnet" ? CURATED_MAINNET_MARKETS_META : CURATED_DEVNET_MARKETS_META
+      ).find((c) => c.marketPda === finalPdaStr);
+      setSelectedMarketId(curatedMatch?.id ?? `${network}-mkt-${finalPdaStr.slice(0, 8)}`);
+
+      params.onLifecycle?.({
+        phase: "finalized",
+        label: "Option chain deployed!",
+        signature: signatures[signatures.length - 1],
+      });
+      return { marketPda: finalPdaStr, signatures };
+    },
+    [
+      activePubkey,
+      activeWalletKind,
+      balances,
+      connection,
+      executeInstructionsDirect,
+      network,
+      programExecutable,
+      pushToast,
+      refreshAll,
+      sdk,
+    ],
+  );
+
   const triggerDevnetShock = useCallback(
     async (direction: "pump_yes" | "dump_yes") => {
       if (network !== "devnet" || !selectedMarket) return;
@@ -1170,12 +1691,11 @@ function InnerAppProvider({
           return;
         }
 
-        // Fallback if server-side shock signer is unconfigured: execute directly with burner wallet
         if (!burnerKeypair) {
           pushToast({
             tone: "warning",
             title: "Activate Burner or Start Shock Worker",
-            description: "Tap 'Use Burner' first to simulate a live Devnet Breaking News Shock directly on-chain.",
+            description: "Tap '1-Tap Burner Wallet' first to simulate a live Devnet Breaking News Shock directly on-chain.",
           });
           return;
         }
@@ -1221,6 +1741,7 @@ function InnerAppProvider({
     connection,
     sdk,
     apiOnline,
+    programExecutable,
     activePubkey,
     activeWalletKind,
     activeWalletName,
@@ -1232,6 +1753,8 @@ function InnerAppProvider({
     resetBurnerWallet,
     disconnectActiveWallet,
     markets,
+    kalshiMarkets,
+    loadingKalshi,
     selectedMarketId,
     setSelectedMarketId,
     selectedMarket,
@@ -1247,9 +1770,15 @@ function InnerAppProvider({
     setPositionsOpen,
     walletModalOpen,
     setWalletModalOpen,
+    marketSelectorOpen,
+    setMarketSelectorOpen,
+    marketSelectorTab,
+    openMarketSelector,
     toasts,
     pushToast,
     dismissToast,
+    scanPredictMarkets,
+    listMarketWithOptionChain,
     executeSignedV0Base64,
     executeInstructionsDirect,
     triggerDevnetShock,

@@ -261,7 +261,7 @@ export function UnderwritingTicket() {
   };
 
   return (
-    <section className="rounded-2xl border border-[#E7E5E0] bg-white p-4 md:p-5 space-y-4">
+    <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[#141413]">
@@ -314,18 +314,19 @@ export function UnderwritingTicket() {
       {/* Market Selector */}
       {markets.length > 0 ? (
         <div className="space-y-1.5">
-          <label htmlFor="earn-market-select" className="text-[13px] font-medium text-[#57534E]">
+          <label htmlFor="earn-market-select" className="text-[13px] font-semibold text-[#57534E]">
             Underlying Prediction Market
           </label>
           <select
             id="earn-market-select"
             value={activeMarket?.id ?? ""}
             onChange={(e) => setSelectedMarketId(e.target.value)}
-            className="min-h-[46px] w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 text-[13px] font-medium text-[#141413] focus:border-[#0F766E] focus:bg-white focus:outline-none"
+            className="min-h-[46px] w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 text-[13px] font-semibold text-[#141413] focus:border-[#0F766E] focus:bg-white focus:outline-none"
           >
             {markets.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.question} (YES {m.spotYes != null ? formatProbPct(m.spotYes, 0) : "--"})
+                [{m.category}] {m.question} (YES{" "}
+                {m.spotYes != null ? formatProbPct(m.spotYes, 0) : "--"} · {m.series.length} series)
               </option>
             ))}
           </select>
@@ -334,13 +335,19 @@ export function UnderwritingTicket() {
 
       {/* Strike Selector */}
       <div className="space-y-2">
-        <span className="text-[13px] font-medium text-[#57534E]">Strike (K)</span>
+        <span className="text-[13px] font-semibold text-[#57534E]">Strike (K)</span>
         {matchingSeries.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-3 text-[12px] text-[#57534E]">
-            No {targetSide === "call" ? "Call" : "Put"} series available on this market.
-          </p>
+          <div className="rounded-xl border border-dashed border-[#B45309]/35 bg-[#FFFBEB] p-3.5 space-y-2 text-[12px] text-[#57534E]">
+            <p className="font-semibold text-[#141413]">
+              No {targetSide === "call" ? "Call" : "Put"} series deployed on this market yet.
+            </p>
+            <p>
+              Use <strong>List &amp; Underwrite New Market</strong> above to deploy a permissionless
+              35¢ / 50¢ / 65¢ chain on this $PREDICT market first.
+            </p>
+          </div>
         ) : (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          <div className="grid grid-cols-3 gap-2">
             {matchingSeries.map((s) => {
               const active = selectedSeries?.seriesPda === s.seriesPda;
               return (
@@ -348,13 +355,13 @@ export function UnderwritingTicket() {
                   key={s.seriesPda}
                   type="button"
                   onClick={() => setSelectedSeriesPda(s.seriesPda)}
-                  className={`flex min-h-[46px] shrink-0 flex-col justify-center rounded-xl border px-3.5 py-1.5 text-left transition-colors ${
+                  className={`flex min-h-[50px] flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition-all ${
                     active
-                      ? "border-[#0F766E] bg-[#F0FDFA]"
+                      ? "border-[#0F766E] bg-[#F0FDFA] shadow-2xs"
                       : "border-[#E7E5E0] bg-white hover:border-[#0F766E]/60"
                   }`}
                 >
-                  <span className="font-mono text-[13px] font-semibold tabular-nums text-[#141413]">
+                  <span className="font-mono text-[13px] font-bold tabular-nums text-[#141413]">
                     {formatStrikeCents(s.strikeBps)} {targetSide === "call" ? "Call" : "Put"}
                   </span>
                   <span className="font-mono text-[11px] tabular-nums text-[#57534E]">

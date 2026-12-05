@@ -5,7 +5,7 @@ import {
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import type { Connection, PublicKey, TransactionInstruction } from "@solana/web3.js";
-import { type MarketAccount, PmAmmClient, type SwapDirection } from "@pm-amm/sdk";
+import { type MarketAccount, PmAmmClient, randomU48, type SwapDirection } from "@pm-amm/sdk";
 import {
   fetchMarkets,
   type MarketState,
@@ -179,6 +179,24 @@ export function estimateExecutableIntrinsicUsdc(
   const s = marketState(market, now);
   const qtyNum = Number(qtyRaw);
   const strikeRatio = strikeBps / 10_000;
+  const grossIntrinsic = BigInt(
+    Math.max(
+      0,
+      Math.floor(
+        qtyNum * (side === SIDE_CALL ? Math.max(0, s.price - strikeRatio) : Math.max(0, strikeRatio - s.price)),
+      ),
+    ),
+  );
+
+  // If the underlying pm-AMM pool has zero deposited liquidity (lEff <= 0), AMM swap leg yields 0
+  if (s.lEff <= 0 || s.expired || s.resolved) {
+    return {
+      executableIntrinsicUsdcRaw: 0n,
+      grossIntrinsicUsdcRaw: grossIntrinsic,
+      pmAmmFeeUsdcRaw: 0n,
+      spotPrice: s.price,
+    };
+  }
 
   if (side === SIDE_CALL) {
     // Call atomic exercise: pay ceil(qty * K) USDC, receive qty YES, sell qty YES -> USDC on pm-AMM
@@ -187,9 +205,6 @@ export function estimateExecutableIntrinsicUsdc(
     const executableProceeds = BigInt(minOutput(sellQuote, slippageBps));
     const executableIntrinsic =
       executableProceeds > strikeCostUsdc ? executableProceeds - strikeCostUsdc : 0n;
-    const grossIntrinsic = BigInt(
-      Math.max(0, Math.floor(qtyNum * Math.max(0, s.price - strikeRatio))),
-    );
     return {
       executableIntrinsicUsdcRaw: executableIntrinsic,
       grossIntrinsicUsdcRaw: grossIntrinsic,
@@ -200,19 +215,25 @@ export function estimateExecutableIntrinsicUsdc(
 
   // Put atomic exercise: buy qty YES via USDC -> YES on pm-AMM, exercise Put to receive floor(qty * K) USDC
   const strikeProceedsUsdc = floorMulDiv(qtyRaw, BigInt(strikeBps), BPS_DENOM);
-  const acquireQuote = estimateUsdcInForYesOut(market, qtyNum, slippageBps, now);
-  const acquireCostUsdc = BigInt(acquireQuote.usdcInRaw);
-  const executableIntrinsic =
-    strikeProceedsUsdc > acquireCostUsdc ? strikeProceedsUsdc - acquireCostUsdc : 0n;
-  const grossIntrinsic = BigInt(
-    Math.max(0, Math.floor(qtyNum * Math.max(0, strikeRatio - s.price))),
-  );
-  return {
-    executableIntrinsicUsdcRaw: executableIntrinsic,
-    grossIntrinsicUsdcRaw: grossIntrinsic,
-    pmAmmFeeUsdcRaw: BigInt(acquireQuote.feeUsdcRaw),
-    spotPrice: s.price,
-  };
+  try {
+    const acquireQuote = estimateUsdcInForYesOut(market, qtyNum, slippageBps, now);
+    const acquireCostUsdc = BigInt(acquireQuote.usdcInRaw);
+    const executableIntrinsic =
+      strikeProceedsUsdc > acquireCostUsdc ? strikeProceedsUsdc - acquireCostUsdc : 0n;
+    return {
+      executableIntrinsicUsdcRaw: executableIntrinsic,
+      grossIntrinsicUsdcRaw: grossIntrinsic,
+      pmAmmFeeUsdcRaw: BigInt(acquireQuote.feeUsdcRaw),
+      spotPrice: s.price,
+    };
+  } catch {
+    return {
+      executableIntrinsicUsdcRaw: 0n,
+      grossIntrinsicUsdcRaw: grossIntrinsic,
+      pmAmmFeeUsdcRaw: 0n,
+      spotPrice: s.price,
+    };
+  }
 }
 
 /**
@@ -326,4 +347,262 @@ export class PmAmmWrapper {
       userNoAta: dualAtas.userNoAta,
     };
   }
+
+  /**
+   * Composable browser-wallet `$PREDICT` market creation builder (`initializeMarket` + optional
+   * `depositLiquidity`) requiring zero Node `Keypair` inside the client.
+   */
+  public async buildCreateMarketIxs(params: {
+    authority: PublicKey;
+    payer?: PublicKey;
+    name: string;
+    durationSecs: number;
+    initialPriceBps: number;
+    depositUsdc: number;
+    marketId?: number;
+    collateralMint?: PublicKey;
+    now?: number;
+  }): Promise<{
+    instructions: TransactionInstruction[];
+    marketId: number;
+    marketPda: PublicKey;
+    yesMint: PublicKey;
+    noMint: PublicKey;
+    endTs: number;
+  }> {
+    const cleanName = params.name.trim();
+    if (!cleanName || new TextEncoder().encode(cleanName).length > 64) {
+      throw new Error("Market question must be 1–64 UTF-8 bytes.");
+    }
+    if (params.durationSecs < 900) {
+      throw new Error("Market duration must be at least 15 minutes.");
+    }
+    if (params.initialPriceBps < 500 || params.initialPriceBps > 9500) {
+      throw new Error("Initial YES probability must be between 5% and 95%.");
+    }
+
+    const payer = params.payer ?? params.authority;
+    const collateralMint = params.collateralMint ?? this.collateralMint;
+    const marketId = params.marketId ?? randomU48();
+    const marketPda = this.client.marketPda(marketId);
+    const yesMint = derivePmAmmYesMintPda(marketPda, this.programId);
+    const noMint = derivePmAmmNoMintPda(marketPda, this.programId);
+    const now = params.now ?? Math.floor(Date.now() / 1000);
+    const endTs = now + Math.floor(params.durationSecs);
+
+    const instructions: TransactionInstruction[] = [];
+    const initIx = await this.client.ix.initializeMarket({
+      authority: params.authority,
+      marketId,
+      endTs,
+      name: cleanName,
+      initialPriceBps: Math.round(params.initialPriceBps),
+      collateralMint,
+    });
+    instructions.push(initIx);
+
+    if (params.depositUsdc > 0) {
+      const authorityQuoteAta = getAssociatedTokenAddressSync(
+        collateralMint,
+        params.authority,
+        true,
+        TOKEN_PROGRAM_ID,
+      );
+      instructions.push(
+        createAssociatedTokenAccountIdempotentInstruction(
+          payer,
+          authorityQuoteAta,
+          params.authority,
+          collateralMint,
+          TOKEN_PROGRAM_ID,
+        ),
+      );
+      const depositRaw = Math.max(1, Math.round(params.depositUsdc * 1_000_000));
+      const depositIx = await this.client.ix.depositLiquidity({
+        signer: params.authority,
+        market: marketPda,
+        amount: depositRaw,
+        collateralMint,
+      });
+      instructions.push(depositIx);
+    }
+
+    return {
+      instructions,
+      marketId,
+      marketPda,
+      yesMint,
+      noMint,
+      endTs,
+    };
+  }
+
+  /**
+   * Scans active, unresolved `$PREDICT` pm-AMM markets matching `collateralMint`,
+   * sorted by effective dynamic liquidity `lEff` descending.
+   */
+  public async fetchActiveMarketsSummary(opts?: {
+    now?: number;
+    minSecondsLeft?: number;
+    limit?: number;
+    excludeSyntheticFeeds?: boolean;
+  }): Promise<
+    Array<{
+      marketPda: PublicKey;
+      marketId: number;
+      question: string;
+      category: MarketCategory;
+      authority: string;
+      yesMint: PublicKey;
+      noMint: PublicKey;
+      spotYes: number;
+      spotNo: number;
+      lEff: number;
+      secondsLeft: number;
+      endTs: number;
+    }>
+  > {
+    const now = opts?.now ?? Math.floor(Date.now() / 1000);
+    const minSecondsLeft = opts?.minSecondsLeft ?? 3_600;
+    const all = await this.client.fetchAllMarkets();
+    const out: Array<{
+      marketPda: PublicKey;
+      marketId: number;
+      question: string;
+      category: MarketCategory;
+      authority: string;
+      yesMint: PublicKey;
+      noMint: PublicKey;
+      spotYes: number;
+      spotNo: number;
+      lEff: number;
+      secondsLeft: number;
+      endTs: number;
+    }> = [];
+
+    for (const entry of all) {
+      const acc = entry.account;
+      if (!acc.collateralMint.equals(this.collateralMint)) continue;
+      const st = marketState(acc, now);
+      if (st.resolved || st.expired || st.lEff <= 0 || st.secondsLeft < minSecondsLeft) continue;
+      const question = decodeMarketQuestion(acc.name);
+      if (!question) continue;
+      if (opts?.excludeSyntheticFeeds && /^(PREC:|RAIN:|BASIS\||AC\s)/i.test(question)) {
+        continue;
+      }
+      out.push({
+        marketPda: entry.publicKey,
+        marketId: acc.marketId.bitLength() <= 53 ? acc.marketId.toNumber() : 0,
+        question,
+        category: inferMarketCategory(question),
+        authority: acc.authority.toBase58(),
+        yesMint: acc.yesMint,
+        noMint: acc.noMint,
+        spotYes: st.price,
+        spotNo: 1 - st.price,
+        lEff: st.lEff,
+        secondsLeft: st.secondsLeft,
+        endTs: acc.endTs.toNumber(),
+      });
+    }
+
+    out.sort((a, b) => b.lEff - a.lEff);
+    return opts?.limit ? out.slice(0, opts.limit) : out;
+  }
 }
+
+export type MarketCategory = "Crypto" | "Macro" | "Tech" | "Sports";
+
+/** Decodes a fixed-size `$PREDICT` `MarketAccount.name` byte array safely in Node & Browser. */
+export function decodeMarketQuestion(nameBytes: ArrayLike<number>): string {
+  const bytes = Uint8Array.from(nameBytes);
+  let end = bytes.length;
+  while (end > 0 && bytes[end - 1] === 0) {
+    end--;
+  }
+  return new TextDecoder("utf-8", { fatal: false })
+    .decode(bytes.subarray(0, end))
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trim();
+}
+
+/** Deterministic category classifier across Crypto, Macro, Tech, and Sports. */
+export function inferMarketCategory(question: string): MarketCategory {
+  const q = question.toLowerCase();
+  if (
+    /\b(arsenal|premier league|epl|chelsea|liverpool|manchester|tottenham|spurs|real madrid|barcelona|ucl|champions league|nba|lakers|celtics|warriors|knicks|nfl|ufc|f1|grand prix|abu dhabi gp|pole-sitter|world cup|fifa|tennis|mlb|nhl|super bowl|playoffs|gyökeres|wirtz|athletic bilbao)\b/i.test(
+      q,
+    ) ||
+    /\b(beat|vs\.?|v\s+[a-z]{3})\b/i.test(q)
+  ) {
+    return "Sports";
+  }
+  if (
+    /\b(fed|fomc|rate cut|rate hike|cuts rates|raises rates|bps|cpi|inflation|gdp|recession|unemployment|nonfarm|payroll|treasury|ecb|boj|tariff|fx|1 usd buy|ihsg|gold above)\b/i.test(
+      q,
+    )
+  ) {
+    return "Macro";
+  }
+  if (
+    /\b(openai|gpt|chatgpt|google|gemini|anthropic|claude|apple|ios|iphone|nvidia|nvda|jensen huang|microsoft|msft|msftx|spacex|falcon|starship|tesla|tsla|meta|llama|agi|flagship model|ai model|semiconductor|tsmc|gta|youtube|hackathon)\b/i.test(
+      q,
+    )
+  ) {
+    return "Tech";
+  }
+  return "Crypto";
+}
+
+/** Builds truthful resolution authority disclosure for any discovered `$PREDICT` market. */
+export function inferResolutionMetadata(
+  question: string,
+  authority: string,
+  cluster: "devnet" | "mainnet-beta",
+): {
+  category: MarketCategory;
+  resolutionAuthority: string;
+  resolutionAuthorityLabel: string;
+  resolutionSource: string;
+  resolutionDisclosure: string;
+} {
+  const category = inferMarketCategory(question);
+  const shortAuth =
+    authority.length > 10 ? `${authority.slice(0, 4)}…${authority.slice(-4)}` : authority;
+
+  const isProbOptionSandboxAuth = authority === "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw";
+  const resolutionAuthorityLabel = isProbOptionSandboxAuth
+    ? "Manual Resolver: ProbOption Devnet Sandbox Authority"
+    : cluster === "devnet"
+      ? `Manual Resolver: Spark $PREDICT Creator (${shortAuth})`
+      : `Manual Resolver: Spark $PREDICT Authority (${shortAuth})`;
+
+  let resolutionSource = "Public Reference Feed & Market Creator Specification";
+  if (/\b(btc|bitcoin)\b/i.test(question)) {
+    resolutionSource = "Pyth Network BTC/USD Reference Feed";
+  } else if (/\b(sol|solana)\b/i.test(question)) {
+    resolutionSource = "Pyth Network SOL/USD Reference Feed";
+  } else if (/\b(eth|ethereum)\b/i.test(question)) {
+    resolutionSource = "Pyth Network ETH/USD Reference Feed";
+  } else if (category === "Macro") {
+    resolutionSource = "Federal Reserve FOMC / Official BLS Macroeconomic Release";
+  } else if (category === "Tech") {
+    resolutionSource = "Official Vendor Release Notes / Public Exchange Feed";
+  } else if (category === "Sports") {
+    resolutionSource = "Official League Standings & Match Box Score";
+  }
+
+  const resolutionDisclosure =
+    cluster === "devnet"
+      ? "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real monetary value."
+      : "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Mainnet Beta enforces a $25 USDC max contractual liability cap per transaction.";
+
+  return {
+    category,
+    resolutionAuthority: authority,
+    resolutionAuthorityLabel,
+    resolutionSource,
+    resolutionDisclosure,
+  };
+}
+

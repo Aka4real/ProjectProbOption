@@ -1,23 +1,31 @@
 #!/usr/bin/env tsx
 /**
- * ProbOption V3.1 — Devnet Multi-Strike Chain Seeder (`35¢`, `50¢`, `65¢`).
+ * ProbOption V3.1 — Devnet 4-Category Multi-Strike Chain Seeder (`35¢`, `50¢`, `65¢`).
  *
- * Idempotently upgrades the 2 live Devnet `$PREDICT` markets so each market has
- * a full 3-strike Call & Put chain (`3500`, `5000`, `6500` bps) with live BVN-priced
- * asks (floored above executable intrinsic value), funds the throwaway Devnet
- * keeper/drip wallet with 1,000 mUSDC from Spark's faucet, and pre-creates the
- * keeper's positionMint ATAs for instant 1-tap Early Take-Profit buybacks.
+ * Idempotently upgrades Devnet `$PREDICT` markets across ALL 4 Market Selector categories
+ * (`Crypto`, `Macro`, `Tech`, `Sports`) so every category pill is alive with a full 3-strike
+ * Call & Put chain (`3500`, `5000`, `6500` bps), live BVN-priced asks (floored above executable
+ * intrinsic value), funded Devnet keeper mUSDC, and pre-created keeper `positionMint` ATAs.
+ *
+ * Usage:
+ *   # Execute against live Devnet (auto-falls back to dry-run inspection if keypair is absent)
+ *   npx tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_devnet_strikes.ts
+ *
+ *   # Optionally create fresh custom Tech/Sports/Macro/Crypto $PREDICT markets first:
+ *   npx tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_devnet_strikes.ts --create-fresh
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { computeAlpha, priceCall, pricePut } from "@prob-option/math";
 import {
   createRpcFailoverFromEnv,
+  decodeMarketQuestion,
   DEVNET_USDC_MINT,
   estimateExecutableIntrinsicUsdc,
+  type MarketCategory,
   marketState,
   PM_AMM_PROGRAM_ID,
   PROB_OPTION_PROGRAM_ID,
@@ -40,18 +48,101 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 
-const TARGET_MARKETS = [
-  "9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE", // BTC > $120k
-  "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D", // SOL > $200
+interface DevnetCategoryTarget {
+  id: string;
+  category: MarketCategory;
+  existingMarketPda: string;
+  fallbackCreateSpec: {
+    name: string;
+    durationSecs: number;
+    initialPriceBps: number;
+    depositUsdc: number;
+  };
+}
+
+/**
+ * Curated real live `$PREDICT` Devnet markets spanning all 4 Market Selector categories:
+ * Crypto (BTC > $120k, SOL > $200, ETH > $4,000), Macro (Fed Dec FOMC), Tech, and Sports.
+ */
+const CATEGORY_TARGETS: DevnetCategoryTarget[] = [
+  {
+    id: "devnet-btc-120k",
+    category: "Crypto",
+    existingMarketPda: "9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE",
+    fallbackCreateSpec: {
+      name: "Will BTC trade above $120k before Dec 15, 2026?",
+      durationSecs: 13 * 86_400,
+      initialPriceBps: 5200,
+      depositUsdc: 120,
+    },
+  },
+  {
+    id: "devnet-sol-200",
+    category: "Crypto",
+    existingMarketPda: "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D",
+    fallbackCreateSpec: {
+      name: "Will SOL close above $200 before Hackathon Judging Ends?",
+      durationSecs: 13 * 86_400,
+      initialPriceBps: 5400,
+      depositUsdc: 120,
+    },
+  },
+  {
+    id: "devnet-eth-4000",
+    category: "Crypto",
+    existingMarketPda: "BnL3uNdGcbcXaCngomtChbfTntK76F7CUFkQqPnZ3T5k",
+    fallbackCreateSpec: {
+      name: "Will ETH trade above $4,000 before Dec 15, 2026?",
+      durationSecs: 13 * 86_400,
+      initialPriceBps: 5600,
+      depositUsdc: 100,
+    },
+  },
+  {
+    id: "devnet-macro-fomc",
+    category: "Macro",
+    existingMarketPda: "AjNF6Ta7M2gVBJSST5RFpR3LPrZepzgFLwQ7fdkQ75oa",
+    fallbackCreateSpec: {
+      name: "Will the Fed cut rates at the December FOMC meeting?",
+      durationSecs: 14 * 86_400,
+      initialPriceBps: 4800,
+      depositUsdc: 100,
+    },
+  },
+  {
+    id: "devnet-tech-ai",
+    category: "Tech",
+    existingMarketPda: "58Bnid8insFVAQrNZe2AAzE44wf7WjjfdcvkxEjg22RB",
+    fallbackCreateSpec: {
+      name: "Will OpenAI or Google ship a flagship AI model by Dec 15?",
+      durationSecs: 12 * 86_400,
+      initialPriceBps: 5000,
+      depositUsdc: 100,
+    },
+  },
+  {
+    id: "devnet-sports-epl",
+    category: "Sports",
+    existingMarketPda: "Gz4fv2TjFDzBrATjYA4PuFN871jyMurbNiJ77beGBeVG",
+    fallbackCreateSpec: {
+      name: "Will Arsenal top the Premier League table on Dec 15?",
+      durationSecs: 12 * 86_400,
+      initialPriceBps: 5500,
+      depositUsdc: 100,
+    },
+  },
 ];
 
 const TARGET_STRIKES_BPS = [3500, 5000, 6500];
-const CALL_ASK_QTY_RAW = 20_000_000n; // 20 contracts
-const PUT_ASK_QTY_RAW = 30_000_000n; // 30 contracts
+const CALL_ASK_QTY_RAW = 15_000_000n; // 15 contracts
+const PUT_ASK_QTY_RAW = 25_000_000n; // 25 contracts
 
-function loadKeypair(filePath: string): Keypair {
+function loadKeypairIfPresent(filePath: string): Keypair | null {
   const resolved = filePath.replace(/^~/, homedir());
-  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(resolved, "utf8")) as number[]));
+  if (!existsSync(resolved)) return null;
+  return Keypair.fromSecretKey(
+    Uint8Array.from(JSON.parse(readFileSync(resolved, "utf8")) as number[]),
+  );
 }
 
 async function sendV0(
@@ -81,17 +172,47 @@ async function sendV0(
   return sig;
 }
 
-async function main() {
-  const deployer = loadKeypair(process.env.ANCHOR_WALLET ?? "~/.config/solana/id.json");
-  const dripPath = path.join(homedir(), ".config/solana/devnet-sol-drip.json");
-  const keeper = loadKeypair(dripPath);
+async function ensureSparkDevnetUsdc(conn: Connection, wallet: PublicKey, minUsdc = 300) {
+  const ata = getAssociatedTokenAddressSync(DEVNET_USDC_MINT, wallet, true, TOKEN_PROGRAM_ID);
+  const current = await conn
+    .getTokenAccountBalance(ata)
+    .then((b) => Number(b.value.uiAmount ?? 0))
+    .catch(() => 0);
 
+  if (current >= minUsdc) {
+    console.log(`Wallet ${wallet.toBase58()} already holds ${current.toFixed(2)} mUSDC.`);
+    return;
+  }
+  console.log(`Requesting Spark Devnet mUSDC faucet top-up for ${wallet.toBase58()}...`);
+  const fRes = await fetch("https://pm-amm-devnet.vercel.app/api/faucet", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ wallet: wallet.toBase58(), role: "creator" }),
+  });
+  const fJson = (await fRes.json()) as { ok?: boolean; signature?: string; amount?: number; error?: string };
+  console.log("  Spark faucet response:", fRes.status, JSON.stringify(fJson));
+  if (fJson.signature) {
+    await conn.confirmTransaction(fJson.signature, "confirmed");
+  }
+}
+
+async function main() {
+  const createFresh = process.argv.includes("--create-fresh");
+  const forceDryRun = process.argv.includes("--dry-run");
+  const deployer = loadKeypairIfPresent(process.env.ANCHOR_WALLET ?? "~/.config/solana/id.json");
+  const dripPath = path.join(homedir(), ".config/solana/devnet-sol-drip.json");
+  const keeper = loadKeypairIfPresent(dripPath) ?? deployer;
+
+  const dryRun = forceDryRun || !deployer;
   const rpc = createRpcFailoverFromEnv(process.env, "devnet");
   const conn = rpc.getSendConnection();
-  const provider = new AnchorProvider(conn, new Wallet(deployer), {
-    commitment: "confirmed",
-    preflightCommitment: "confirmed",
-  });
+  const provider = deployer
+    ? new AnchorProvider(conn, new Wallet(deployer), {
+        commitment: "confirmed",
+        preflightCommitment: "confirmed",
+      })
+    : undefined;
+
   const sdk = new ProbOptionClient({
     connection: conn,
     quoteMint: DEVNET_USDC_MINT,
@@ -100,50 +221,84 @@ async function main() {
     provider,
   });
 
-  // 1. Fund Devnet keeper/drip wallet with 1,000 mUSDC via Spark faucet if needed
-  const keeperUsdcAta = getAssociatedTokenAddressSync(
-    DEVNET_USDC_MINT,
-    keeper.publicKey,
-    true,
-    TOKEN_PROGRAM_ID,
+  console.log("=================================================================");
+  console.log(
+    `ProbOption V3.1 Devnet 4-Category Multi-Strike Seeder (${dryRun ? "DRY-RUN PREVIEW" : "LIVE EXECUTE"})`,
   );
-  const keeperUsdc = await conn
-    .getTokenAccountBalance(keeperUsdcAta)
-    .then((b) => Number(b.value.uiAmount ?? 0))
-    .catch(() => 0);
+  console.log("=================================================================");
 
-  if (keeperUsdc < 250) {
-    console.log(`Funding Devnet keeper ${keeper.publicKey.toBase58()} via Spark mUSDC faucet...`);
-    const fRes = await fetch("https://pm-amm-devnet.vercel.app/api/faucet", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ wallet: keeper.publicKey.toBase58(), role: "player" }),
-    });
-    const fJson = (await fRes.json()) as { ok?: boolean; signature?: string; amount?: number; error?: string };
-    console.log("  Spark faucet response:", fRes.status, JSON.stringify(fJson));
-    if (fJson.signature) {
-      await conn.confirmTransaction(fJson.signature, "confirmed");
+  if (!dryRun && deployer && keeper) {
+    const solBal = (await conn.getBalance(deployer.publicKey, "confirmed")) / 1e9;
+    console.log(`Deployer: ${deployer.publicKey.toBase58()} (${solBal.toFixed(4)} SOL)`);
+    await ensureSparkDevnetUsdc(conn, deployer.publicKey, 400);
+    if (!keeper.publicKey.equals(deployer.publicKey)) {
+      await ensureSparkDevnetUsdc(conn, keeper.publicKey, 250);
     }
   } else {
-    console.log(`Devnet keeper already funded with ${keeperUsdc.toFixed(2)} mUSDC.`);
+    console.log("No local keypair found at ANCHOR_WALLET — verifying all 6 live Devnet markets & BVN chain quotes in dry-run mode.");
   }
 
-  // 2. Seed missing strikes (3500, 5000, 6500 bps) for Call & Put on both markets
   const existingSeries = await sdk.fetchAllSeries();
+  const nowSec = Math.floor(Date.now() / 1000);
+  const manifestMarkets: Array<{
+    name: string;
+    category: MarketCategory;
+    marketId: number;
+    marketPda: string;
+    yesMint: string;
+    seriesPdas: string[];
+    optionExpiryTs: number;
+    eventExpiryTs: number;
+    resolutionAuthority: string;
+  }> = [];
 
-  for (const marketStr of TARGET_MARKETS) {
-    const marketPda = new PublicKey(marketStr);
-    let mAcc = (await sdk.pmAmm.fetchMarket(marketPda))!;
-    const name = Buffer.from(mAcc.name).toString("utf8").replace(/\0+$/, "");
+  for (const target of CATEGORY_TARGETS) {
+    let marketPda = new PublicKey(target.existingMarketPda);
+    let mAcc = await sdk.pmAmm.fetchMarket(marketPda);
+    const stCheck = mAcc ? marketState(mAcc, nowSec) : null;
+    const needsFreshMarket =
+      (createFresh && target.id !== "devnet-btc-120k" && target.id !== "devnet-sol-200") ||
+      !mAcc ||
+      !stCheck ||
+      stCheck.resolved ||
+      stCheck.secondsLeft < 24 * 3_600;
+
+    if (needsFreshMarket) {
+      if (dryRun || !deployer) {
+        console.log(
+          `\n[${target.category}] Would create fresh $PREDICT market: "${target.fallbackCreateSpec.name}"`,
+        );
+        continue;
+      }
+      console.log(
+        `\n[${target.category}] Creating fresh $PREDICT Devnet market: "${target.fallbackCreateSpec.name}"...`,
+      );
+      const created = await sdk.pmAmm.client.send.createMarket(target.fallbackCreateSpec);
+      marketPda = new PublicKey(created.marketPda);
+      mAcc = (await sdk.pmAmm.fetchMarket(marketPda))!;
+      console.log(`  Created Market PDA: ${marketPda.toBase58()} (tx: ${created.signature.slice(0, 12)}...)`);
+    }
+
+    if (!mAcc) continue;
+    const name = decodeMarketQuestion(mAcc.name);
     const eventExpiryTs = mAcc.endTs.toNumber();
+    const st = marketState(mAcc, nowSec);
 
-    // Match optionExpiryTs of existing 5000 bps series on this market so all strikes share clean expiry
     const existingForMarket = existingSeries.filter((s) => s.pmAmmMarket.equals(marketPda));
-    const sharedOptionExpiryTs =
-      existingForMarket[0]?.optionExpiryTs ?? Math.floor(Date.now() / 1000) + 6 * 86_400;
+    const defaultOptionExpiry = Math.max(
+      nowSec + 12 * 3_600,
+      Math.min(nowSec + 7 * 86_400, eventExpiryTs - 6 * 3_600),
+    );
+    const sharedOptionExpiryTs = existingForMarket[0]?.optionExpiryTs ?? defaultOptionExpiry;
 
-    console.log(`\n=== Market: ${name} (${marketStr}) ===`);
-    console.log(`  Shared optionExpiryTs=${sharedOptionExpiryTs} (eventExpiryTs=${eventExpiryTs})`);
+    console.log(
+      `\n=== [${target.category}] ${name} (${marketPda.toBase58()}) ===`,
+    );
+    console.log(
+      `  Spot YES=${(st.price * 100).toFixed(1)}% | Time Left=${(st.secondsLeft / 86_400).toFixed(1)}d | optionExpiryTs=${sharedOptionExpiryTs}`,
+    );
+
+    const seriesPdasForMarket: string[] = [];
 
     for (const strikeBps of TARGET_STRIKES_BPS) {
       for (const side of [SIDE_CALL, SIDE_PUT] as const) {
@@ -151,6 +306,20 @@ async function main() {
         const already = existingForMarket.find(
           (s) => s.side === side && s.strikeBps === strikeBps,
         );
+
+        const alpha = computeAlpha(nowSec, sharedOptionExpiryTs, eventExpiryTs);
+        const k = strikeBps / 10_000;
+        const bvnFair = side === SIDE_CALL ? priceCall(st.price, k, alpha) : pricePut(st.price, k, alpha);
+
+        if (dryRun || !deployer) {
+          console.log(
+            `  [${already ? "LIVE  " : "PLAN  "}] ${sideName.padEnd(4)} ${strikeBps / 100}¢ | BVN Fair=$${bvnFair.toFixed(4)} ${
+              already ? `-> ${already.address.toBase58()}` : "(ready for create_series)"
+            }`,
+          );
+          if (already) seriesPdasForMarket.push(already.address.toBase58());
+          continue;
+        }
 
         let seriesPda: PublicKey;
         if (already) {
@@ -171,6 +340,7 @@ async function main() {
             `  [CREATED] ${sideName} ${strikeBps / 100}¢ -> ${seriesPda.toBase58()} (tx: ${sig.slice(0, 10)}...)`,
           );
         }
+        seriesPdasForMarket.push(seriesPda.toBase58());
 
         // Check active asks on this series; post BVN ask if empty
         const liveSeries = (await sdk.fetchSeries(seriesPda))!;
@@ -179,15 +349,15 @@ async function main() {
         if (!hasActiveAsk) {
           mAcc = (await sdk.pmAmm.fetchMarket(marketPda))!;
           const now = Math.floor(Date.now() / 1000);
-          const st = marketState(mAcc, now);
-          const alpha = computeAlpha(now, liveSeries.optionExpiryTs, liveSeries.eventExpiryTs);
-          const k = strikeBps / 10_000;
-          const bvnFair = side === SIDE_CALL ? priceCall(st.price, k, alpha) : pricePut(st.price, k, alpha);
+          const stNow = marketState(mAcc, now);
+          const alphaNow = computeAlpha(now, liveSeries.optionExpiryTs, liveSeries.eventExpiryTs);
+          const bvnNow =
+            side === SIDE_CALL ? priceCall(stNow.price, k, alphaNow) : pricePut(stNow.price, k, alphaNow);
           const intr = estimateExecutableIntrinsicUsdc(mAcc, side, strikeBps, 1_000_000n, 100, now);
 
           const askPriceRaw = BigInt(
             Math.max(
-              Math.ceil(bvnFair * 1_000_000 * 1.02),
+              Math.ceil(bvnNow * 1_000_000 * 1.02),
               Number(intr.executableIntrinsicUsdcRaw) + 10_000,
               20_000,
             ),
@@ -205,7 +375,7 @@ async function main() {
             });
             const sig = await sendV0(conn, deployer, cc.instructions, 1_400_000);
             console.log(
-              `    Posted Covered Call ask (20 @ $${(Number(askPriceRaw) / 1e6).toFixed(4)}): ${sig.slice(0, 10)}...`,
+              `    Posted Covered Call ask (${Number(CALL_ASK_QTY_RAW) / 1e6} @ $${(Number(askPriceRaw) / 1e6).toFixed(4)}): ${sig.slice(0, 10)}...`,
             );
           } else {
             const cspIxs = await sdk.buildCashSecuredPutWriteIxs({
@@ -216,15 +386,34 @@ async function main() {
             });
             const sig = await sendV0(conn, deployer, cspIxs, 400_000);
             console.log(
-              `    Posted Cash-Secured Put ask (30 @ $${(Number(askPriceRaw) / 1e6).toFixed(4)}): ${sig.slice(0, 10)}...`,
+              `    Posted Cash-Secured Put ask (${Number(PUT_ASK_QTY_RAW) / 1e6} @ $${(Number(askPriceRaw) / 1e6).toFixed(4)}): ${sig.slice(0, 10)}...`,
             );
           }
         }
       }
     }
+
+    manifestMarkets.push({
+      name,
+      category: target.category,
+      marketId: mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : 0,
+      marketPda: marketPda.toBase58(),
+      yesMint: mAcc.yesMint.toBase58(),
+      seriesPdas: seriesPdasForMarket,
+      optionExpiryTs: sharedOptionExpiryTs,
+      eventExpiryTs,
+      resolutionAuthority: mAcc.authority.toBase58(),
+    });
   }
 
-  // 3. Pre-create Keeper positionMint ATAs for ALL Devnet series so Early Take-Profit is 2-ix minimal
+  if (dryRun || !deployer || !keeper) {
+    console.log(
+      `\nDRY-RUN COMPLETE: Verified ${manifestMarkets.length} live Devnet $PREDICT markets across Crypto, Macro, Tech, and Sports.`,
+    );
+    return;
+  }
+
+  // Pre-create Keeper positionMint ATAs for ALL Devnet series so Early Take-Profit is 2-ix minimal
   const allSeriesAfter = await sdk.fetchAllSeries();
   const ataIxs: TransactionInstruction[] = [];
   for (const s of allSeriesAfter) {
@@ -243,7 +432,6 @@ async function main() {
     }
   }
   if (ataIxs.length > 0) {
-    // Batch up to 6 ATAs per tx
     for (let i = 0; i < ataIxs.length; i += 6) {
       const chunk = ataIxs.slice(i, i + 6);
       const sig = await sendV0(conn, deployer, chunk, 400_000);
@@ -251,8 +439,27 @@ async function main() {
     }
   }
 
-  // 4. Verify 4-check solvency across ALL series
-  console.log(`\n=== Final Multi-Strike Solvency Verification (${allSeriesAfter.length} series) ===`);
+  // Save updated Devnet manifest
+  const outDir = path.resolve(process.cwd(), "data");
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(
+    path.join(outDir, "devnet-seed.json"),
+    JSON.stringify(
+      {
+        cluster: "devnet",
+        programId: PROB_OPTION_PROGRAM_ID.toBase58(),
+        pmAmmProgramId: PM_AMM_PROGRAM_ID.toBase58(),
+        usdcMint: DEVNET_USDC_MINT.toBase58(),
+        seededAt: new Date().toISOString(),
+        markets: manifestMarkets,
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+
+  // Verify 4-check solvency across ALL series
+  console.log(`\n=== Final 4-Category Solvency Verification (${allSeriesAfter.length} series) ===`);
   let allSolvent = true;
   for (const s of allSeriesAfter) {
     const sol = await sdk.fetchSeriesSolvency(s.address);
@@ -262,7 +469,7 @@ async function main() {
     );
   }
   if (!allSolvent) throw new Error("Solvency check failed on one or more series!");
-  console.log("ALL 12 DEVNET MULTI-STRIKE SERIES SEEDED & 100% SOLVENT!");
+  console.log(`ALL ${allSeriesAfter.length} DEVNET SERIES ACROSS CRYPTO/MACRO/TECH/SPORTS SEEDED & 100% SOLVENT!`);
 }
 
 main().catch((err) => {

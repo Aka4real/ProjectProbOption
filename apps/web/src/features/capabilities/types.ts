@@ -101,11 +101,51 @@ export interface MarketView {
   noMint: string | null;
   spotYes: number | null;
   spotNo: number | null;
+  lEff?: number | null;
   secondsLeft: number;
   expired: boolean;
   resolved: boolean;
   winner: "yes" | "no" | null;
   series: SeriesView[];
+}
+
+export interface KalshiVenueMarketPreview {
+  id: string;
+  ticker: string;
+  eventTicker: string;
+  question: string;
+  subtitle: string;
+  category: "Crypto" | "Macro" | "Tech" | "Sports";
+  rawCategory: string;
+  spotYes: number;
+  spotNo: number;
+  yesBid: number | null;
+  yesAsk: number | null;
+  volume24h: number;
+  closeTimeUnix: number;
+  secondsLeft: number;
+  indicativeChain: Array<{
+    strikeBps: number;
+    strike: number;
+    bvnCallUsdc: number;
+    bvnPutUsdc: number;
+  }>;
+}
+
+export interface DiscoveredPredictMarketItem {
+  marketPda: string;
+  marketId: number;
+  question: string;
+  category: "Crypto" | "Macro" | "Tech" | "Sports";
+  authority: string;
+  yesMint: string;
+  noMint: string;
+  spotYes: number;
+  spotNo: number;
+  lEff: number;
+  secondsLeft: number;
+  endTs: number;
+  existingSeriesCount: number;
 }
 
 export interface PositionView {

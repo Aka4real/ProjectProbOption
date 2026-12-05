@@ -16,12 +16,12 @@ function naiveBlackScholesCall(p0: number, k: number, sigmaSqrtT: number): numbe
 }
 
 /**
- * "Why $PREDICT pm-AMM?" & BVN Bounded vs Unbounded Black-Scholes SVG Chart
+ * "Why $PREDICT pm-AMM?" & Interactive BVN Bounded vs Unbounded Black-Scholes Explorer
  * (Section 4.4.3 of Master_Design_Specification.md), computed live via @prob-option/math.
  */
 export function BvnComparisonChart() {
   const [strike, setStrike] = useState(0.5);
-  const alpha = 0.72; // √((T_opt - t) / (T_event - t))
+  const [alpha, setAlpha] = useState(0.72); // √((T_opt - t) / (T_event - t))
   const naiveSigmaSqrtT = 1.45;
 
   const chart = useMemo(() => {
@@ -49,7 +49,6 @@ export function BvnComparisonChart() {
         .map((p, i) => `${i === 0 ? "M" : "L"}${toX(p).toFixed(1)},${toY(ys[i]).toFixed(1)}`)
         .join(" ");
 
-    // Highlight violation zone where naive Black-Scholes > superhedging ceiling P0*(1-K)
     const violationPoints = ps
       .map((p, i) => ({ p, bs: bsYs[i], ceil: ceilYs[i] }))
       .filter((pt) => pt.bs > pt.ceil + 1e-4);
@@ -80,17 +79,18 @@ export function BvnComparisonChart() {
       bsPath: buildPath(bsYs),
       violationPoly,
       maxViolation,
+      atmBvn: priceCall(0.5, strike, alpha),
       yTicks: [0, 0.25, 0.5, Math.min(0.75, Math.floor(maxY * 4) / 4)],
     };
-  }, [strike]);
+  }, [alpha, strike]);
 
   return (
     <section className="space-y-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Editorial Math Explanation */}
-        <div className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-4 lg:col-span-5">
+        <div className="editorial-card rounded-2xl p-5 space-y-4 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[#141413]">
+            <h2 className="text-[18px] font-bold tracking-[-0.015em] text-[#141413]">
               Why $PREDICT pm-AMM &amp; BVN?
             </h2>
             <Badge tone="info">GAUSSIAN SCORE DNA</Badge>
@@ -105,7 +105,7 @@ export function BvnComparisonChart() {
           </p>
 
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-2 text-[12px]">
-            <p className="font-semibold text-[#141413]">Bounded-Outcome Superhedging Ceilings</p>
+            <p className="font-bold text-[#141413]">Bounded-Outcome Superhedging Ceilings</p>
             <div className="flex items-center justify-between font-mono text-[#0F766E]">
               <span>Call Ceiling</span>
               <span>C ≤ P₀ · (1 − K)</span>
@@ -113,6 +113,33 @@ export function BvnComparisonChart() {
             <div className="flex items-center justify-between font-mono text-[#0F766E]">
               <span>Put Ceiling</span>
               <span>P ≤ K · (1 − P₀)</span>
+            </div>
+          </div>
+
+          {/* Interactive Alpha Time-Ratio Slider */}
+          <div className="rounded-xl border border-[#E7E5E0] bg-white p-3.5 space-y-2">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-semibold text-[#141413]">
+                Time Ratio α = √((T_opt − t)/(T_ev − t))
+              </span>
+              <span className="font-mono font-bold tabular-nums text-[#0F766E]">
+                {alpha.toFixed(2)}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.2}
+              max={0.95}
+              step={0.05}
+              value={alpha}
+              onChange={(e) => setAlpha(Number(e.target.value))}
+              aria-label="BVN time ratio alpha"
+              className="editorial-range w-full"
+            />
+            <div className="flex justify-between font-mono text-[10px] text-[#8A8680]">
+              <span>0.20 (Near Expiry)</span>
+              <span>P₀=50% Fair: ${chart.atmBvn.toFixed(3)}</span>
+              <span>0.95 (Full Catalyst)</span>
             </div>
           </div>
 
@@ -128,19 +155,19 @@ export function BvnComparisonChart() {
         </div>
 
         {/* Right: Live BVN vs Unbounded Black-Scholes SVG Chart */}
-        <div className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-3 lg:col-span-7">
+        <div className="editorial-card rounded-2xl p-5 space-y-3 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-[15px] font-semibold text-[#141413]">
+              <h3 className="text-[15px] font-bold text-[#141413]">
                 BVN Bounded Call vs. Unbounded Black-Scholes
               </h3>
               <p className="text-[12px] text-[#57534E]">
                 Computed live in-browser with{" "}
-                <span className="font-mono">@prob-option/math</span> (α = {alpha})
+                <span className="font-mono">@prob-option/math</span> (α = {alpha.toFixed(2)})
               </p>
             </div>
-            <div className="inline-flex rounded-full border border-[#E7E5E0] bg-[#F3F2EE] p-0.5">
-              {[0.3, 0.5, 0.7].map((k) => (
+            <div className="editorial-well inline-flex rounded-full border border-[#E7E5E0] p-0.5">
+              {[0.35, 0.5, 0.65].map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -157,7 +184,7 @@ export function BvnComparisonChart() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium text-[#57534E]">
+          <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-[#57534E]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#0F766E]" />
               BVN Bounded Price
@@ -252,9 +279,9 @@ export function BvnComparisonChart() {
       {/* Security & OSS Disclosures Anchor Section */}
       <section
         id="disclosures"
-        className="rounded-2xl border border-[#E7E5E0] bg-white p-5 space-y-2.5 text-[13px] leading-5 text-[#57534E]"
+        className="editorial-card rounded-2xl p-5 space-y-2.5 text-[13px] leading-5 text-[#57534E]"
       >
-        <h3 className="text-[15px] font-semibold text-[#141413]">
+        <h3 className="text-[15px] font-bold text-[#141413]">
           Security &amp; Open-Source Disclosures
         </h3>
         <ul className="list-disc pl-5 space-y-1.5">

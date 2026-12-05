@@ -516,6 +516,83 @@ export class ProbOptionClient {
     return { instruction, pdas };
   }
 
+  /**
+   * Permissionless Multi-Strike Chain Builder (`create_series` for Call & Put across `strikesBps`).
+   * Skips already-initialized series PDAs and chunks instructions into packet-safe batches
+   * (default 2 instructions per v0 tx = ~540 bytes, ~120k CU).
+   */
+  public async buildCreateOptionChainBatches(params: {
+    payer: PublicKey;
+    pmAmmMarket: PublicKey;
+    strikesBps: number[];
+    optionExpiryTs: number;
+    yesMint?: PublicKey;
+    existingSeries?: DecodedOptionSeries[];
+    maxPerBatch?: number;
+  }): Promise<{
+    batches: TransactionInstruction[][];
+    targetSeries: Array<{
+      side: "call" | "put";
+      sideCode: OptionSideCode;
+      strikeBps: number;
+      seriesPda: PublicKey;
+      positionMint: PublicKey;
+      alreadyExists: boolean;
+    }>;
+  }> {
+    const maxPerBatch = Math.max(1, Math.min(3, params.maxPerBatch ?? 2));
+    const existingSet = new Set(
+      (params.existingSeries ?? []).map((s) => s.address.toBase58()),
+    );
+
+    const pendingIxs: TransactionInstruction[] = [];
+    const targetSeries: Array<{
+      side: "call" | "put";
+      sideCode: OptionSideCode;
+      strikeBps: number;
+      seriesPda: PublicKey;
+      positionMint: PublicKey;
+      alreadyExists: boolean;
+    }> = [];
+
+    for (const strikeBps of params.strikesBps) {
+      for (const sideCode of [SIDE_CALL, SIDE_PUT] as const) {
+        const built = await this.buildCreateSeriesIx({
+          payer: params.payer,
+          pmAmmMarket: params.pmAmmMarket,
+          side: sideCode,
+          strikeBps,
+          optionExpiryTs: params.optionExpiryTs,
+          yesMint: params.yesMint,
+        });
+        const pdaStr = built.pdas.series.toBase58();
+        let alreadyExists = existingSet.has(pdaStr);
+        if (!alreadyExists && !params.existingSeries) {
+          const info = await this.connection.getAccountInfo(built.pdas.series, "confirmed");
+          alreadyExists = Boolean(info);
+        }
+        targetSeries.push({
+          side: sideCode === SIDE_CALL ? "call" : "put",
+          sideCode,
+          strikeBps,
+          seriesPda: built.pdas.series,
+          positionMint: built.pdas.positionMint,
+          alreadyExists,
+        });
+        if (!alreadyExists) {
+          pendingIxs.push(built.instruction);
+        }
+      }
+    }
+
+    const batches: TransactionInstruction[][] = [];
+    for (let i = 0; i < pendingIxs.length; i += maxPerBatch) {
+      batches.push(pendingIxs.slice(i, i + maxPerBatch));
+    }
+
+    return { batches, targetSeries };
+  }
+
   public async buildPostAskIxs(params: {
     maker: PublicKey;
     series: DecodedOptionSeries;

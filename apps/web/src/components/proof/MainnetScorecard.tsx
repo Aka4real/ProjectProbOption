@@ -27,7 +27,7 @@ export function MainnetScorecard() {
   const filteredTxs = mainnetScorecard.recentMainnetTxs.filter((tx) => tx.segment === segment);
 
   return (
-    <section className="rounded-2xl border border-[#E7E5E0] bg-white p-4 md:p-6 space-y-5">
+    <section className="editorial-card rounded-2xl p-4 md:p-6 space-y-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">

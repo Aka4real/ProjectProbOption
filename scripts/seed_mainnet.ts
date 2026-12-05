@@ -36,7 +36,9 @@ import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { computeAlpha, priceCall, pricePut } from "@prob-option/math";
 import {
   createRpcFailoverFromEnv,
+  decodeMarketQuestion,
   estimateExecutableIntrinsicUsdc,
+  inferResolutionMetadata,
   MAINNET_USDC_MINT,
   marketState,
   PM_AMM_PROGRAM_ID,
@@ -65,7 +67,7 @@ export const MAINNET_BUYER_FEE_BPS = 50; // 0.50%
 export const MAINNET_MIN_EVENT_HOURS = 12;
 export const MAINNET_MAX_EVENT_HOURS = 96; // Prefer fast-settling 24h-72h window
 export const MAINNET_SETTLEMENT_BUFFER_SECS = 6 * 3_600; // Option expires >= 6h before event
-export const MAINNET_TARGET_MARKET_COUNT = 3;
+export const MAINNET_TARGET_MARKET_COUNT = 4;
 export const MAINNET_INITIAL_ASK_QTY_RAW = 20_000_000n; // 20 contracts ($10 liability at 50c, safely < $25 cap)
 
 export interface FastSettlingMarketSpec {
@@ -78,9 +80,8 @@ export interface FastSettlingMarketSpec {
 }
 
 /**
- * Curated fast-settling (48h–72h) objective Pyth-referenced `$PREDICT` Mainnet market templates,
- * used ONLY when `--create-markets` is explicitly passed and fewer than 2 active fast-settling
- * Spark Mainnet markets exist on-chain.
+ * Curated fast-settling (24h–72h) objective `$PREDICT` Mainnet market templates spanning
+ * Crypto, Macro, Tech, and Sports — used when `--create-markets` is passed alongside `--execute`.
  */
 export const CURATED_FAST_SETTLING_MAINNET_SPECS: FastSettlingMarketSpec[] = [
   {
@@ -92,20 +93,28 @@ export const CURATED_FAST_SETTLING_MAINNET_SPECS: FastSettlingMarketSpec[] = [
     resolutionSource: "Pyth Network SOL/USD Reference Price at event_expiry_ts",
   },
   {
-    name: "Will BTC trade above $105k within 72 hours? (Pyth BTC/USD)",
+    name: "Will US 10Y Treasury yield close <4.50% in 72h?",
     durationSecs: 72 * 3_600,
     initialPriceBps: 5200,
     depositUsdc: 60,
-    category: "Crypto",
-    resolutionSource: "Pyth Network BTC/USD Reference Price at event_expiry_ts",
+    category: "Macro",
+    resolutionSource: "Federal Reserve H.15 Daily Treasury Par Yield Curve",
   },
   {
-    name: "Will ETH outperform SOL over the next 48 hours? (Pyth ETH/SOL)",
+    name: "Will NVDA outperform QQQ over the next 48 hours?",
     durationSecs: 48 * 3_600,
-    initialPriceBps: 4800,
+    initialPriceBps: 5100,
     depositUsdc: 60,
-    category: "Crypto",
-    resolutionSource: "Pyth Network ETH/USD vs SOL/USD 48h percentage change",
+    category: "Tech",
+    resolutionSource: "Pyth Network NVDA/USD vs QQQ/USD 48h Return",
+  },
+  {
+    name: "Will Arsenal win their weekend Premier League fixture?",
+    durationSecs: 72 * 3_600,
+    initialPriceBps: 5800,
+    depositUsdc: 60,
+    category: "Sports",
+    resolutionSource: "Premier League Official Full-Time Match Result",
   },
 ];
 
@@ -362,17 +371,18 @@ async function main() {
       if (st.resolved || st.expired) {
         throw new Error(`Market ${pdaStr} is already resolved or expired.`);
       }
-      const name = Buffer.from(mAcc.name).toString("utf8").replace(/\0+$/, "");
+      const name = decodeMarketQuestion(mAcc.name);
+      const inferred = inferResolutionMetadata(name, mAcc.authority.toBase58(), "mainnet-beta");
       selectedTargets.push({
         marketPda: mPda,
         name,
-        marketId: mAcc.marketId.toNumber(),
+        marketId: mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : 0,
         spotYes: st.price,
         eventExpiryTs: mAcc.endTs.toNumber(),
         yesMint: mAcc.yesMint,
         authority: mAcc.authority.toBase58(),
-        category: "Crypto",
-        resolutionSource: "Public Exchange / Pyth Reference Feed",
+        category: inferred.category,
+        resolutionSource: inferred.resolutionSource,
       });
     }
   } else {
@@ -387,6 +397,7 @@ async function main() {
         (x) =>
           !x.st.resolved &&
           !x.st.expired &&
+          x.st.lEff >= 1_000_000 &&
           x.acc.collateralMint.equals(MAINNET_USDC_MINT) &&
           x.st.secondsLeft >= MAINNET_MIN_EVENT_HOURS * 3_600 &&
           x.st.secondsLeft <= MAINNET_MAX_EVENT_HOURS * 3_600,
@@ -398,29 +409,30 @@ async function main() {
     );
 
     for (const c of candidates.slice(0, MAINNET_TARGET_MARKET_COUNT)) {
-      const name = Buffer.from(c.acc.name).toString("utf8").replace(/\0+$/, "");
+      const name = decodeMarketQuestion(c.acc.name);
+      const inferred = inferResolutionMetadata(name, c.acc.authority.toBase58(), "mainnet-beta");
       selectedTargets.push({
         marketPda: c.pda,
         name,
-        marketId: c.acc.marketId.toNumber(),
+        marketId: c.acc.marketId.bitLength() <= 53 ? c.acc.marketId.toNumber() : 0,
         spotYes: c.st.price,
         eventExpiryTs: c.acc.endTs.toNumber(),
         yesMint: c.acc.yesMint,
         authority: c.acc.authority.toBase58(),
-        category: "Crypto",
-        resolutionSource: "Public Exchange / Pyth Reference Feed",
+        category: inferred.category,
+        resolutionSource: inferred.resolutionSource,
       });
     }
   }
 
-  // Optionally create curated fast-settling markets if fewer than 2 exist on-chain
-  if (selectedTargets.length < 2) {
+  // Optionally create curated fast-settling multi-category markets if fewer than MAINNET_TARGET_MARKET_COUNT exist
+  if (selectedTargets.length < MAINNET_TARGET_MARKET_COUNT) {
     const needed = MAINNET_TARGET_MARKET_COUNT - selectedTargets.length;
     console.log(
       `  Found ${selectedTargets.length} active fast-settling Mainnet market(s). ${
         createMarkets
-          ? `Prepared ${needed} curated 48h–72h fast-settling market(s) for creation.`
-          : "Pass --markets=<pda1>,<pda2> or --create-markets alongside --execute to seed."
+          ? `Prepared ${needed} curated 48h–72h fast-settling multi-category market(s) for creation.`
+          : `Showing ${needed} ready-to-launch 48h–72h Crypto/Macro/Tech/Sports Mainnet template(s) (pass --create-markets alongside --execute to deploy).`
       }`,
     );
 
