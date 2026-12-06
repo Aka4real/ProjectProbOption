@@ -20,7 +20,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Trade", icon: TrendingUp },
   { href: "/perps", label: "Perps", icon: Flame },
   { href: "/earn", label: "Earn", icon: Activity },
-  { href: "/proof", label: "Proof", icon: ShieldCheck },
+  { href: "/proof", label: "Reserves", icon: ShieldCheck },
 ];
 
 export function TopHeader() {
@@ -34,19 +34,17 @@ export function TopHeader() {
     markets,
     positions,
     perpPositions,
-    mainnetScorecard,
     setPositionsOpen,
     setWalletModalOpen,
     openMarketSelector,
   } = useApp();
 
   const totalOpenPositions = positions.length + perpPositions.length;
-  const organicSwaps = mainnetScorecard.segments.external_organic.realPmAmmSwaps;
 
   return (
     <header className="sticky top-0 z-30 h-[58px] border-b border-[#E7E5E0] bg-white/92 backdrop-blur-md md:h-[66px]">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-4 md:px-6 lg:px-8">
-        {/* Left: Geometric Bounded-Curve Brand Mark + Primary Nav */}
+        {/* Left: Brand Mark + Primary Nav */}
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Link
             href="/"
@@ -67,12 +65,7 @@ export function TopHeader() {
                 <circle cx="15" cy="6" r="1.5" fill="currentColor" stroke="none" />
               </svg>
             </span>
-            <span className="flex items-baseline gap-1.5">
-              <span>ProbOption</span>
-              <span className="hidden rounded bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-normal text-[#57534E] sm:inline">
-                V3.1
-              </span>
-            </span>
+            <span>ProbOption</span>
           </Link>
 
           <nav
@@ -100,14 +93,13 @@ export function TopHeader() {
           </nav>
         </div>
 
-        {/* Center/Right: Cmd+K Market Command Pill, + List, Network, Positions, Wallet */}
+        {/* Center/Right: Markets, Add Market, Network, Positions, Wallet */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          {/* Quick Market Explorer Trigger (Cmd+K) */}
           <button
             type="button"
             onClick={() => openMarketSelector("browse")}
             className="hidden min-h-[38px] items-center gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 text-[12px] font-medium text-[#57534E] transition-colors hover:border-[#0F766E] hover:bg-white hover:text-[#141413] xl:inline-flex"
-            title="Open Market Explorer & Multi-Venue Feeds (⌘K)"
+            title="Browse Markets (⌘K)"
           >
             <Search className="h-3.5 w-3.5 text-[#8A8680]" />
             <span>Markets ({markets.length})</span>
@@ -116,32 +108,17 @@ export function TopHeader() {
             </kbd>
           </button>
 
-          {/* Permissionless + List Market Trigger */}
           <button
             type="button"
             onClick={() => openMarketSelector("list")}
             className="hidden min-h-[38px] items-center gap-1 rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] px-2.5 text-[12px] font-semibold text-[#0F766E] transition-colors hover:bg-[#0F766E] hover:text-white lg:inline-flex"
-            title="Permissionlessly deploy Call & Put option chains on any $PREDICT market"
+            title="Add or create a prediction market"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>List Market</span>
+            <span>Add Market</span>
           </button>
 
-          {/* Mainnet Scorecard Pill */}
-          {organicSwaps > 0 ? (
-            <Link
-              href="/proof"
-              className="hidden items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-1.5 text-[12px] font-medium text-[#57534E] transition-colors hover:border-[#0F766E] hover:text-[#141413] 2xl:inline-flex"
-              title="Live Mainnet $PREDICT pm-AMM Scorecard (Devnet excluded)"
-            >
-              <span className="h-2 w-2 rounded-full bg-[#0F766E]" aria-hidden="true" />
-              <span className="font-mono font-semibold tabular-nums text-[#141413]">
-                {organicSwaps} swaps
-              </span>
-            </Link>
-          ) : null}
-
-          {/* Network Switcher: Devnet Sandbox vs Mainnet Beta */}
+          {/* Network Switcher */}
           <div
             className="editorial-well inline-flex shrink-0 rounded-full border border-[#E7E5E0] p-0.5"
             role="group"
@@ -156,7 +133,7 @@ export function TopHeader() {
                   : "text-[#57534E] hover:text-[#141413]"
               }`}
             >
-              Devnet
+              Testnet
             </button>
             <button
               type="button"
@@ -167,7 +144,7 @@ export function TopHeader() {
                   : "text-[#57534E] hover:text-[#141413]"
               }`}
             >
-              Mainnet<span className="hidden sm:inline"> · $25</span>
+              Mainnet
             </button>
           </div>
 
@@ -204,7 +181,7 @@ export function TopHeader() {
                 <span className="hidden text-[#8A8680] sm:inline">·</span>
                 <span>
                   {activeWalletKind === "burner"
-                    ? "Burner"
+                    ? "Demo"
                     : truncatePubkey(activePubkey.toBase58(), 3)}
                 </span>
               </span>

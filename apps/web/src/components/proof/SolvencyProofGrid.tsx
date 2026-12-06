@@ -4,14 +4,9 @@ import { useMemo } from "react";
 import { CheckCircle2, ExternalLink, ShieldCheck, XCircle } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 import { solscanAccountUrl } from "../../lib/constants";
-import { formatRawQty, formatRawUsdc, formatStrikeCents, truncatePubkey } from "../../lib/format";
+import { formatRawQty, formatRawUsdc, formatStrikeCents } from "../../lib/format";
 import { Badge } from "../ui/Primitives";
 
-/**
- * Hero Section of /proof (Section 4.4.1 of Master_Design_Specification.md).
- * NEVER displays a single vague USD percentage. Renders all 4 distinct asset-specific
- * on-chain collateral checks with SOLVENT pills, exact font-mono balances, and Solscan vault links.
- */
 export function SolvencyProofGrid() {
   const { network, markets } = useApp();
 
@@ -100,38 +95,34 @@ export function SolvencyProofGrid() {
       checks: [
         {
           id: "covered-calls",
-          index: "01",
-          title: "Covered Calls",
-          invariant: "Locked YES ≥ Outstanding Calls",
+          title: "Call Reserves",
+          subtitle: "YES shares locked to cover all open Calls",
           actual: `${formatRawQty(callLockedYes)} YES`,
           required: `${formatRawQty(callRequiredYes)} YES`,
           solvent: callAllSolvent,
         },
         {
           id: "cash-secured-puts",
-          index: "02",
-          title: "Cash-Secured Puts",
-          invariant: "Locked USDC ≥ Outstanding Puts × K",
+          title: "Put Reserves",
+          subtitle: "USDC locked to guarantee all Put floors",
           actual: `${formatRawUsdc(putLockedUsdc)} USDC`,
           required: `${formatRawUsdc(putRequiredUsdc)} USDC`,
           solvent: putAllSolvent,
         },
         {
           id: "assigned-calls",
-          index: "03",
-          title: "Assigned Call Proceeds",
-          invariant: "Settlement USDC ≥ Assigned Calls × K",
+          title: "Call Settlement Ready",
+          subtitle: "USDC ready for Call sellers to claim",
           actual: `${formatRawUsdc(callSettlementUsdc)} USDC`,
-          required: `${formatRawQty(callAssignedContracts)} assigned`,
+          required: `${formatRawQty(callAssignedContracts)} exercised`,
           solvent: callSettlementSolvent,
         },
         {
           id: "assigned-puts",
-          index: "04",
-          title: "Assigned Put Proceeds",
-          invariant: "Settlement YES ≥ Assigned Puts",
+          title: "Put Settlement Ready",
+          subtitle: "YES shares ready for Put sellers to claim",
           actual: `${formatRawQty(putSettlementYes)} YES`,
-          required: `${formatRawQty(putAssignedContracts)} assigned`,
+          required: `${formatRawQty(putAssignedContracts)} exercised`,
           solvent: putSettlementSolvent,
         },
       ],
@@ -146,29 +137,28 @@ export function SolvencyProofGrid() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#141413]">
-            4-Check Asset-Specific Collateral Proof
+            Options Reserves
           </h2>
           <p className="text-[13px] text-[#57534E]">
-            Verified directly from SPL token vaults on Solana — exact underlying asset parity, never
-            a single blended USD ratio.
+            Live balances held on Solana backing every active Call and Put option.
           </p>
         </div>
         <Badge tone={!hasSeries ? "muted" : allFourPass ? "brand" : "danger"}>
           {!hasSeries ? (
-            "LOADING VAULTS..."
+            "LOADING RESERVES..."
           ) : allFourPass ? (
             <>
-              <ShieldCheck className="h-3.5 w-3.5" /> ALL 4 CHECKS SOLVENT
+              <ShieldCheck className="h-3.5 w-3.5" /> 100% BACKED
             </>
           ) : (
             <>
-              <XCircle className="h-3.5 w-3.5" /> CHECK FAILED
+              <XCircle className="h-3.5 w-3.5" /> ATTENTION NEEDED
             </>
           )}
         </Badge>
       </div>
 
-      {/* 4 Distinct Asset-Specific Solvency Cards */}
+      {/* 4 Clean Reserve Cards */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {summary.checks.map((c) => (
           <div
@@ -176,13 +166,11 @@ export function SolvencyProofGrid() {
             className="editorial-card rounded-2xl p-4 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-semibold text-[#8A8680]">
-                CHECK {c.index}
-              </span>
+              <h3 className="text-[14px] font-semibold text-[#141413]">{c.title}</h3>
               <Badge tone={c.solvent ? "brand" : "danger"}>
                 {c.solvent ? (
                   <>
-                    <CheckCircle2 className="h-3 w-3" /> SOLVENT
+                    <CheckCircle2 className="h-3 w-3" /> BACKED
                   </>
                 ) : (
                   "ALERT"
@@ -190,14 +178,11 @@ export function SolvencyProofGrid() {
               </Badge>
             </div>
 
-            <div>
-              <h3 className="text-[15px] font-semibold text-[#141413]">{c.title}</h3>
-              <p className="mt-0.5 font-mono text-[11px] text-[#57534E]">{c.invariant}</p>
-            </div>
+            <p className="text-[12px] leading-4 text-[#57534E]">{c.subtitle}</p>
 
             <div className="space-y-1 border-t border-[#E7E5E0] pt-2.5 text-[12px]">
               <div className="flex items-center justify-between">
-                <span className="text-[#8A8680]">Vault Balance</span>
+                <span className="text-[#8A8680]">Locked</span>
                 <span className="font-mono font-semibold tabular-nums text-[#0F766E]">
                   {c.actual}
                 </span>
@@ -211,21 +196,21 @@ export function SolvencyProofGrid() {
         ))}
       </div>
 
-      {/* Per-Series Vault Solscan Proof Table */}
+      {/* Per-Option Reserve Accounts Table */}
       {summary.rows.length > 0 ? (
         <div className="editorial-card rounded-2xl p-4 md:p-5">
           <h3 className="text-[14px] font-semibold text-[#141413] mb-3">
-            Per-Series On-Chain Vault Addresses
+            Reserve Balances by Option
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-[#E7E5E0] text-[#8A8680]">
-                  <th className="py-2 pr-3 font-medium">Series</th>
+                  <th className="py-2 pr-3 font-medium">Option</th>
                   <th className="py-2 px-3 font-medium">Locked / Required</th>
-                  <th className="py-2 px-3 font-medium">Settlement Vault</th>
+                  <th className="py-2 px-3 font-medium">Ready to Claim</th>
                   <th className="py-2 px-3 font-medium">Status</th>
-                  <th className="py-2 pl-3 text-right font-medium">Solscan Vaults</th>
+                  <th className="py-2 pl-3 text-right font-medium">Verify</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E5E0]/70">
@@ -250,30 +235,19 @@ export function SolvencyProofGrid() {
                     </td>
                     <td className="py-2.5 px-3">
                       <Badge tone={r.allSolvent ? "brand" : "danger"}>
-                        {r.allSolvent ? "SOLVENT" : "CHECK"}
+                        {r.allSolvent ? "BACKED" : "CHECK"}
                       </Badge>
                     </td>
                     <td className="py-2.5 pl-3 text-right">
-                      <div className="inline-flex items-center gap-2 font-mono text-[11px]">
-                        <a
-                          href={solscanAccountUrl(r.collateralVault, network)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-0.5 text-[#0F766E] hover:underline"
-                        >
-                          Collat ({truncatePubkey(r.collateralVault, 3)})
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                        <a
-                          href={solscanAccountUrl(r.settlementVault, network)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-0.5 text-[#425F9B] hover:underline"
-                        >
-                          Settle ({truncatePubkey(r.settlementVault, 3)})
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
+                      <a
+                        href={solscanAccountUrl(r.collateralVault, network)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline"
+                      >
+                        Solscan
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     </td>
                   </tr>
                 ))}

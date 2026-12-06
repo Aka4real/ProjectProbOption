@@ -1,24 +1,17 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
-import { BvnComparisonChart } from "../../components/proof/BvnComparisonChart";
-import { MainnetScorecard } from "../../components/proof/MainnetScorecard";
-import { MultiVenueArchitecture } from "../../components/proof/MultiVenueArchitecture";
+import { ExternalLink, Lock, ShieldCheck, Wallet } from "lucide-react";
 import { PerpSolvencyAndFundingProof } from "../../components/proof/PerpSolvencyAndFundingProof";
 import { SolvencyProofGrid } from "../../components/proof/SolvencyProofGrid";
 import { Badge } from "../../components/ui/Primitives";
 import { useApp } from "../../features/capabilities/AppContext";
 import {
-  PM_AMM_PROGRAM_ID_STR,
+  GITHUB_REPO_URL,
   PROB_OPTION_PROGRAM_ID_STR,
   PROB_PERPS_PROGRAM_ID_STR,
   solscanAccountUrl,
 } from "../../lib/constants";
-import { truncatePubkey } from "../../lib/format";
 
-/**
- * View 3: Proof & Traction (/proof) — Scannable in 15 seconds on mobile or desktop.
- */
 export default function ProofPage() {
   const { network, markets } = useApp();
   const totalSeries = markets.reduce((sum, m) => sum + m.series.length, 0);
@@ -29,59 +22,104 @@ export default function ProofPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-[#141413] md:text-[28px] md:leading-[34px]">
-              On-Chain Proof, Perps Solvency &amp; Traction
+              Reserves &amp; Security
             </h1>
             <Badge tone={network === "mainnet" ? "brand" : "warning"}>
-              {network === "mainnet" ? "MAINNET BETA · $25 CAP" : "DEVNET SANDBOX"}
+              {network === "mainnet" ? "MAINNET" : "TESTNET"}
             </Badge>
           </div>
           <p className="max-w-2xl text-[14px] leading-5 text-[#57534E]">
-            Radical mathematical honesty: inspect live SPL collateral vaults for both Options and
-            Resolution-Aware Event Perps, multi-venue outcome adapters, segmented Mainnet $PREDICT
-            traction, and bounded BVN + Gaussian-score proofs.
+            Every option and perpetual payout is backed 1:1 by reserves held on Solana. Verify live
+            balances and contracts directly on Solscan at any time.
           </p>
         </div>
 
-        {/* Live Protocol Verification Strip */}
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
+        {/* Clean Verification Links */}
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
           <a
             href={solscanAccountUrl(PROB_OPTION_PROGRAM_ID_STR, network)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-semibold text-[#0F766E] hover:border-[#0F766E]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-semibold text-[#0F766E] hover:border-[#0F766E]"
           >
-            prob_option ({truncatePubkey(PROB_OPTION_PROGRAM_ID_STR, 4)}){" "}
-            <ExternalLink className="h-3 w-3" />
+            Options Contract
+            <ExternalLink className="h-3.5 w-3.5" />
           </a>
           <a
             href={solscanAccountUrl(PROB_PERPS_PROGRAM_ID_STR, network)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-semibold text-[#0F766E] hover:border-[#0F766E]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-semibold text-[#0F766E] hover:border-[#0F766E]"
           >
-            prob_perps ({truncatePubkey(PROB_PERPS_PROGRAM_ID_STR, 4)}){" "}
-            <ExternalLink className="h-3 w-3" />
+            Perpetuals Contract
+            <ExternalLink className="h-3.5 w-3.5" />
           </a>
-          <a
-            href={solscanAccountUrl(PM_AMM_PROGRAM_ID_STR, network)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-semibold text-[#425F9B] hover:border-[#425F9B]"
-          >
-            $PREDICT ({truncatePubkey(PM_AMM_PROGRAM_ID_STR, 4)}){" "}
-            <ExternalLink className="h-3 w-3" />
-          </a>
-          <span className="rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-semibold text-[#141413]">
-            {markets.length} Markets · {totalSeries} Series
+          <span className="rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 font-mono text-[11.5px] font-semibold tabular-nums text-[#141413]">
+            {markets.length} Markets · {totalSeries} Options
           </span>
         </div>
       </div>
 
       <SolvencyProofGrid />
       <PerpSolvencyAndFundingProof />
-      <MultiVenueArchitecture />
-      <MainnetScorecard />
-      <BvnComparisonChart />
+
+      {/* Consumer Safety & Risk Disclosures */}
+      <section id="disclosures" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#141413]">
+              Safety &amp; Risk Notice
+            </h2>
+            <p className="text-[13px] text-[#57534E]">
+              How your funds are protected and what to keep in mind before trading.
+            </p>
+          </div>
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 py-2 text-[12px] font-semibold text-[#141413] hover:border-[#0F766E] hover:text-[#0F766E]"
+          >
+            View Open-Source Code
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+          <div className="editorial-card rounded-2xl p-4 space-y-2">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0FDFA] text-[#0F766E]">
+              <Wallet className="h-4 w-4" />
+            </div>
+            <h3 className="text-[15px] font-semibold text-[#141413]">Non-Custodial</h3>
+            <p className="text-[13px] leading-5 text-[#57534E]">
+              Your funds remain in your own wallet or locked in transparent on-chain reserve
+              accounts. ProbOption cannot withdraw user collateral.
+            </p>
+          </div>
+
+          <div className="editorial-card rounded-2xl p-4 space-y-2">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0FDFA] text-[#0F766E]">
+              <Lock className="h-4 w-4" />
+            </div>
+            <h3 className="text-[15px] font-semibold text-[#141413]">Always Open to Exit</h3>
+            <p className="text-[13px] leading-5 text-[#57534E]">
+              Closing open positions, exercising options, cancelling offers, and withdrawing
+              available liquidity remain accessible at all times.
+            </p>
+          </div>
+
+          <div className="editorial-card rounded-2xl p-4 space-y-2">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0FDFA] text-[#0F766E]">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <h3 className="text-[15px] font-semibold text-[#141413]">Defined Risk</h3>
+            <p className="text-[13px] leading-5 text-[#57534E]">
+              Options and protected bets cap your maximum loss at what you pay upfront. Perpetuals
+              use isolated margin with a $25 per-trade limit on Mainnet.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

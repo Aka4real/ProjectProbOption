@@ -20,9 +20,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ProbOption — Bounded Probability Options on Solana",
+  title: "ProbOption — Prediction Options & Perpetuals",
   description:
-    "Know your max loss before you tap. Execute 1-click protected bets or leveraged probability options on Spark $PREDICT pm-AMM with zero margin liquidations and verifiable on-chain collateral.",
+    "Know your max loss before you trade. Protected bets, options, and leveraged perpetuals on live prediction markets with 100% backed on-chain payouts.",
 };
 
 export const viewport: Viewport = {

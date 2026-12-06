@@ -54,16 +54,16 @@ export function OptionChainMatrix({
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-[#0F766E]" />
             <h2 className="text-[15px] font-bold text-[#141413]">
-              Probability Option Chain (Unlisted Market)
+              Option Chain
             </h2>
           </div>
-          <Badge tone="warning">0 SERIES ON-CHAIN</Badge>
+          <Badge tone="warning">NOT ACTIVE YET</Badge>
         </div>
 
         <p className="text-[13px] leading-5 text-[#57534E]">
           {network === "mainnet" && !programExecutable
-            ? "This live Spark $PREDICT Mainnet market is tracked directly from Solana Mainnet. ProbOption's V3.1 program is queued for Mainnet Go/No-Go deployment ($25 Beta cap) — switch to Devnet Sandbox to deploy and trade live option chains right now."
-            : "ProbOption's create_series instruction is 100% permissionless. Deploy a full 35¢ / 50¢ / 65¢ Call & Put chain on this $PREDICT market in one click."}
+            ? "Options on Mainnet are opening soon. Switch to Testnet to try live Call & Put chains with free play funds."
+            : "Enable 35¢ / 50¢ / 65¢ Call and Put options on this market in one click."}
         </p>
 
         {deployLifecycle.phase !== "idle" ? (
@@ -120,7 +120,7 @@ export function OptionChainMatrix({
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {isDeploying ? deployLifecycle.label : "Deploy 35¢ / 50¢ / 65¢ Chain + Initial Asks"}
+              {isDeploying ? deployLifecycle.label : "Enable 35¢ / 50¢ / 65¢ Options"}
             </button>
 
             <button
@@ -128,7 +128,7 @@ export function OptionChainMatrix({
               onClick={() => openMarketSelector("list")}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3.5 text-[13px] font-semibold text-[#141413] hover:border-[#0F766E]"
             >
-              Customize Strikes
+              Choose Strikes
             </button>
           </div>
         ) : null}
@@ -145,7 +145,7 @@ export function OptionChainMatrix({
         <div className="flex items-center gap-2.5">
           <span className="h-[1px] flex-1 bg-[#0F766E]/35" />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0F766E]/30 bg-white px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#0F766E]">
-            LIVE SPOT YES {(spot * 100).toFixed(1)}% ({(spot * 100).toFixed(1)}¢)
+            CURRENT YES {(spot * 100).toFixed(1)}¢
           </span>
           <span className="h-[1px] flex-1 bg-[#0F766E]/35" />
         </div>
@@ -158,18 +158,18 @@ export function OptionChainMatrix({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
-            Live Probability Option Chain
+            Option Chain
           </h2>
           <p className="text-[12px] text-[#57534E]">
-            Tap any Call or Put quote to load into the order ticket · Shaded rows indicate ITM strikes
+            Tap any Call or Put price to trade · Shaded strikes are currently in the money
           </p>
         </div>
         <div className="flex items-center gap-1.5">
           <Badge tone="brand" className="font-mono tabular-nums">
-            SPOT {(spot * 100).toFixed(1)}¢
+            YES {(spot * 100).toFixed(1)}¢
           </Badge>
           <Badge tone="muted" className="font-mono tabular-nums">
-            {market.series.length} SERIES
+            {market.series.length} OPTIONS
           </Badge>
         </div>
       </div>
@@ -179,11 +179,11 @@ export function OptionChainMatrix({
           <thead>
             <tr className="border-b border-[#E7E5E0] text-[10.5px] font-semibold uppercase tracking-[0.03em] text-[#8A8680]">
               <th className="py-2 pr-2 text-left text-[#0F766E]">Calls (YES Up)</th>
-              <th className="py-2 px-2 text-right">BVN / TP Bid</th>
-              <th className="py-2 px-2 text-right">Best Ask</th>
-              <th className="py-2 px-3 text-center text-[#141413]">Strike K</th>
-              <th className="py-2 px-2 text-left">Best Ask</th>
-              <th className="py-2 px-2 text-left">BVN / TP Bid</th>
+              <th className="py-2 px-2 text-right">Est. / Sell</th>
+              <th className="py-2 px-2 text-right">Buy Price</th>
+              <th className="py-2 px-3 text-center text-[#141413]">Strike</th>
+              <th className="py-2 px-2 text-left">Buy Price</th>
+              <th className="py-2 px-2 text-left">Est. / Sell</th>
               <th className="py-2 pl-2 text-right text-[#B91C1C]">Puts (Floor)</th>
             </tr>
           </thead>
@@ -211,7 +211,7 @@ export function OptionChainMatrix({
 
               const rowEl = (
                 <tr key={r.strikeBps} className="group transition-colors hover:bg-[#FAF9F6]/80">
-                  {/* Call Delta + Depth */}
+                  {/* Call Status + Available */}
                   <td className={`py-2 pr-2 pl-1.5 text-left ${callItm ? "bg-[#F0FDFA]/45" : ""}`}>
                     {r.call ? (
                       <button
@@ -219,13 +219,12 @@ export function OptionChainMatrix({
                         onClick={() => onSelectLeg("call", r.call!.seriesPda)}
                         className="flex flex-col items-start text-left"
                       >
-                        <span className="text-[11px] font-semibold text-[#141413]">
-                          Δ {r.call.greeks ? r.call.greeks.deltaCall.toFixed(2) : "—"}
+                        <span className="font-sans text-[11px] font-semibold text-[#141413]">
                           {callItm ? (
-                            <span className="ml-1 font-sans text-[9px] font-bold text-[#0F766E]">
-                              ITM
-                            </span>
-                          ) : null}
+                            <span className="text-[#0F766E]">In the Money</span>
+                          ) : (
+                            <span className="text-[#57534E]">Max {formatCents(1 - k, 0)}</span>
+                          )}
                         </span>
                         <span className="text-[10px] text-[#8A8680]">
                           {callDepth > 0 ? `${callDepth.toFixed(0)} avail` : "0 avail"}
@@ -236,19 +235,19 @@ export function OptionChainMatrix({
                     )}
                   </td>
 
-                  {/* Call BVN Fair + Instant TP Bid */}
+                  {/* Call Fair Value + Early Sell */}
                   <td className={`py-2 px-2 text-right ${callItm ? "bg-[#F0FDFA]/45" : ""}`}>
                     <div className="text-[#141413]">
                       {r.call?.bvnFairUsdc != null ? formatCents(r.call.bvnFairUsdc, 1) : "—"}
                     </div>
                     <div className="text-[10px] text-[#8A8680]">
                       {r.call?.earlyTakeProfitBidUsdc != null
-                        ? `Bid ${formatCents(r.call.earlyTakeProfitBidUsdc, 1)}`
+                        ? `Sell ${formatCents(r.call.earlyTakeProfitBidUsdc, 1)}`
                         : "—"}
                     </div>
                   </td>
 
-                  {/* Call Best Ask Pill */}
+                  {/* Call Buy Price Pill */}
                   <td className={`py-2 px-2 text-right ${callItm ? "bg-[#F0FDFA]/45" : ""}`}>
                     {r.call ? (
                       <button
@@ -273,13 +272,13 @@ export function OptionChainMatrix({
                       </span>
                       {isAtm ? (
                         <span className="font-sans text-[9px] font-bold uppercase tracking-[0.04em] text-[#0F766E]">
-                          ATM
+                          NEAR
                         </span>
                       ) : null}
                     </div>
                   </td>
 
-                  {/* Put Best Ask Pill */}
+                  {/* Put Buy Price Pill */}
                   <td className={`py-2 px-2 text-left ${putItm ? "bg-[#FEF2F2]/40" : ""}`}>
                     {r.put ? (
                       <button
@@ -296,19 +295,19 @@ export function OptionChainMatrix({
                     ) : null}
                   </td>
 
-                  {/* Put BVN Fair + Instant TP Bid */}
+                  {/* Put Fair Value + Early Sell */}
                   <td className={`py-2 px-2 text-left ${putItm ? "bg-[#FEF2F2]/40" : ""}`}>
                     <div className="text-[#141413]">
                       {r.put?.bvnFairUsdc != null ? formatCents(r.put.bvnFairUsdc, 1) : "—"}
                     </div>
                     <div className="text-[10px] text-[#8A8680]">
                       {r.put?.earlyTakeProfitBidUsdc != null
-                        ? `Bid ${formatCents(r.put.earlyTakeProfitBidUsdc, 1)}`
+                        ? `Sell ${formatCents(r.put.earlyTakeProfitBidUsdc, 1)}`
                         : "—"}
                     </div>
                   </td>
 
-                  {/* Put Delta + Depth */}
+                  {/* Put Status + Available */}
                   <td className={`py-2 pl-2 pr-1.5 text-right ${putItm ? "bg-[#FEF2F2]/40" : ""}`}>
                     {r.put ? (
                       <button
@@ -316,13 +315,12 @@ export function OptionChainMatrix({
                         onClick={() => onSelectLeg("put", r.put!.seriesPda)}
                         className="ml-auto flex flex-col items-end text-right"
                       >
-                        <span className="text-[11px] font-semibold text-[#141413]">
+                        <span className="font-sans text-[11px] font-semibold text-[#141413]">
                           {putItm ? (
-                            <span className="mr-1 font-sans text-[9px] font-bold text-[#B91C1C]">
-                              ITM
-                            </span>
-                          ) : null}
-                          Δ {r.put.greeks ? r.put.greeks.deltaPut.toFixed(2) : "—"}
+                            <span className="text-[#B91C1C]">In the Money</span>
+                          ) : (
+                            <span className="text-[#57534E]">Max {formatCents(k, 0)}</span>
+                          )}
                         </span>
                         <span className="text-[10px] text-[#8A8680]">
                           {putDepth > 0 ? `${putDepth.toFixed(0)} avail` : "0 avail"}

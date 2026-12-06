@@ -109,13 +109,13 @@ export function PayoffChart({
     }
 
     if (model.mode === "protected-bet") {
-      secondaryLabel = "Unhedged Spot YES";
+      secondaryLabel = "Unprotected YES";
       if (model.qty > 0) {
         const be = model.budgetUsdc / model.qty;
         breakevenProb = be >= 0 && be <= 1 ? be : null;
       }
     } else {
-      secondaryLabel = timeShiftPct === 0 ? "Live BVN Mark" : `BVN Mark (+${timeShiftPct}% time)`;
+      secondaryLabel = timeShiftPct === 0 ? "Est. Value Today" : `Est. Value (+${timeShiftPct}% time)`;
       if (model.qty > 0) {
         const costPerUnit = model.upfrontCostUsdc / model.qty;
         const be =
@@ -194,7 +194,7 @@ export function PayoffChart({
     return (
       <div className="editorial-card rounded-2xl p-5">
         <p className="text-[13px] font-medium text-[#57534E]">
-          Select an active option strike and enter a size to inspect your bounded payoff curve.
+          Choose a strike and amount to preview your potential profit and loss.
         </p>
       </div>
     );
@@ -225,13 +225,13 @@ export function PayoffChart({
         <div>
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
             {model.mode === "protected-bet"
-              ? "Protected Bet Payoff vs. Unhedged Spot"
-              : `${model.side === "call" ? "Call" : "Put"} Option Payoff & BVN Scenario Simulator`}
+              ? "Protected Bet vs. Unprotected YES"
+              : `${model.side === "call" ? "Call" : "Put"} Payoff Preview`}
           </h2>
           <p className="inline-flex items-center gap-1.5 text-[12px] text-[#57534E]">
             <Crosshair className="h-3.5 w-3.5 text-[#8A8680]" />
-            Drag or hover across <span className="font-mono tabular-nums">[0%, 100%]</span> to
-            inspect any outcome scenario
+            Hover or drag across <span className="font-mono tabular-nums">0%–100%</span> to
+            preview outcomes
           </p>
         </div>
 
@@ -241,7 +241,7 @@ export function PayoffChart({
               className="h-2.5 w-2.5 rounded-full"
               style={{ backgroundColor: accentColor }}
             />
-            Expiry PnL
+            At Expiry
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3.5 border-t-2 border-dashed border-[#425F9B]" />
@@ -250,11 +250,11 @@ export function PayoffChart({
         </div>
       </div>
 
-      {/* Deribit-inspired In-Terminal Time-Shift Simulator (Options Mode) */}
+      {/* Time-Shift Preview (Options Mode) */}
       {model.mode === "option" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-[12px]">
           <label htmlFor={`${idPrefix}-timeshift-slider`} className="font-semibold text-[#141413]">
-            Time-Decay Simulator
+            Time Preview
           </label>
           <div className="flex flex-1 items-center gap-2.5 min-w-[180px]">
             <span className="font-mono text-[10.5px] text-[#8A8680]">Now</span>
@@ -271,7 +271,7 @@ export function PayoffChart({
             <span className="font-mono text-[10.5px] text-[#8A8680]">Expiry</span>
           </div>
           <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#425F9B]">
-            {timeShiftPct === 0 ? "Live Now" : timeShiftPct >= 99 ? "At Expiry" : `+${timeShiftPct}% elapsed`}
+            {timeShiftPct === 0 ? "Today" : timeShiftPct >= 99 ? "At Expiry" : `+${timeShiftPct}% elapsed`}
           </span>
         </div>
       ) : null}
@@ -280,7 +280,7 @@ export function PayoffChart({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3.5 py-2 text-[12px]">
         <div className="flex items-center gap-2">
           <span className="text-[#57534E]">
-            {hoverProb != null ? "Scenario YES =" : "At Spot YES ="}
+            {hoverProb != null ? "If YES is" : "Current YES"}
           </span>
           <span className="font-mono font-bold tabular-nums text-[#141413]">
             {formatProbPct(activeProb, 1)}
@@ -289,7 +289,7 @@ export function PayoffChart({
 
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
           <span>
-            <span className="font-sans text-[#8A8680]">Expiry PnL: </span>
+            <span className="font-sans text-[#8A8680]">At Expiry: </span>
             <span
               className={`font-bold ${
                 inspected.primary >= 0 ? "text-[#0F766E]" : "text-[#B91C1C]"
@@ -321,7 +321,7 @@ export function PayoffChart({
           }}
           className="h-auto w-full cursor-crosshair select-none touch-pan-y"
           role="img"
-          aria-label="Interactive probability option payoff chart"
+          aria-label="Interactive option payoff preview chart"
         >
           {/* Horizontal grid + Y labels */}
           {chart.yTicks.map((val, idx) => {
@@ -350,11 +350,11 @@ export function PayoffChart({
             );
           })}
 
-          {/* Shaded profit & bounded loss regions */}
+          {/* Shaded profit & loss regions */}
           <polygon points={chart.profitPolygonPoints} fill="#0F766E" fillOpacity={0.09} />
           <polygon points={chart.lossPolygonPoints} fill="#B91C1C" fillOpacity={0.045} />
 
-          {/* Spot P0 vertical marker */}
+          {/* Current YES vertical marker */}
           <line
             x1={chart.spotX}
             x2={chart.spotX}
@@ -369,10 +369,10 @@ export function PayoffChart({
             y={chart.padT + 11}
             className="fill-[#425F9B] font-mono text-[10px] font-semibold"
           >
-            Spot {formatProbPct(model.spotYes, 0)}
+            Now {formatProbPct(model.spotYes, 0)}
           </text>
 
-          {/* Strike K vertical marker */}
+          {/* Strike vertical marker */}
           <line
             x1={chart.strikeX}
             x2={chart.strikeX}
@@ -383,14 +383,14 @@ export function PayoffChart({
             strokeDasharray="2 3"
           />
           <text
-            x={Math.min(chart.W - 50, Math.max(chart.padL + 4, chart.strikeX + 4))}
+            x={Math.min(chart.W - 62, Math.max(chart.padL + 4, chart.strikeX + 4))}
             y={chart.H - chart.padB - 6}
             className="fill-[#B45309] font-mono text-[10px] font-semibold"
           >
-            K={formatCents(model.strike, 0)}
+            Strike {formatCents(model.strike, 0)}
           </text>
 
-          {/* Secondary curve (Unhedged YES or Live BVN value) */}
+          {/* Secondary curve */}
           <path
             d={chart.secondaryPath}
             fill="none"
@@ -409,7 +409,7 @@ export function PayoffChart({
             strokeLinejoin="round"
           />
 
-          {/* Breakeven dot */}
+          {/* Break-even dot */}
           {chart.breakevenX != null ? (
             <circle
               cx={chart.breakevenX}
@@ -471,21 +471,21 @@ export function PayoffChart({
       <div className="grid grid-cols-3 gap-2 border-t border-[#E7E5E0] pt-3 text-[12px]">
         <div>
           <p className="text-[#8A8680]">
-            {model.mode === "protected-bet" ? "Floor Strike K" : "Strike K"}
+            {model.mode === "protected-bet" ? "Protection Floor" : "Strike"}
           </p>
           <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#141413]">
             {formatCents(model.strike, 0)}
           </p>
         </div>
         <div>
-          <p className="text-[#8A8680]">Breakeven YES</p>
+          <p className="text-[#8A8680]">Break-Even YES</p>
           <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#141413]">
             {chart.breakevenProb != null ? formatProbPct(chart.breakevenProb, 1) : "—"}
           </p>
         </div>
         <div className="text-right">
           <p className="text-[#8A8680]">
-            {model.mode === "protected-bet" ? "Guaranteed Floor" : "Max Upfront Loss"}
+            {model.mode === "protected-bet" ? "Guaranteed Floor" : "Max Loss"}
           </p>
           <p
             className={`mt-0.5 font-mono font-semibold tabular-nums ${

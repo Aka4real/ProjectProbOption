@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, Sparkles } from "lucide-react";
+import { CheckCircle2, ExternalLink, Loader2, Sparkles } from "lucide-react";
 import { PublicKey } from "@solana/web3.js";
-import { callCeiling, putCeiling } from "@prob-option/math";
 import { useApp } from "../../features/capabilities/AppContext";
 import type { MarketView, SeriesView, TxLifecycleState } from "../../features/capabilities/types";
 import {
@@ -66,7 +65,6 @@ export function OptionsTicket({
     sideSeries[0]?.seriesPda ?? "",
   );
   const [qtyStr, setQtyStr] = useState("10");
-  const [showGreeks, setShowGreeks] = useState(false);
   const [lifecycle, setLifecycle] = useState<TxLifecycleState>({ phase: "idle", label: "" });
   const [deployBusy, setDeployBusy] = useState(false);
 
@@ -172,19 +170,19 @@ export function OptionsTicket({
   const validationError = useMemo(() => {
     if (!qtyStr) return null;
     if (!Number.isFinite(qty) || qty <= 0) return "Enter a valid contract quantity.";
-    if (!selectedSeries) return "No series available for this side.";
-    if (selectedSeries.asks.length === 0) return "No open asks at this strike.";
+    if (!selectedSeries) return "No options available for this side.";
+    if (selectedSeries.asks.length === 0) return "No offers available at this strike.";
     if (preview?.insufficientDepth) {
-      return `Only ${preview.filled.toFixed(2)} contracts available on the orderbook.`;
+      return `Only ${preview.filled.toFixed(2)} contracts currently available.`;
     }
     if (maxNotional != null && preview && preview.maxPayout > maxNotional) {
-      return `Worst-case contractual liability ($${preview.maxPayout.toFixed(2)}) exceeds $${maxNotional} Mainnet Beta cap.`;
+      return `Max payout ($${preview.maxPayout.toFixed(2)}) exceeds the $${maxNotional} Mainnet trade limit.`;
     }
     if (balances && preview && preview.totalCost > balances.usdc) {
-      return `Insufficient ${capabilities.isDevnetSandbox ? "devUSDC" : "USDC"} (${formatUsdc(balances.usdc)} available).`;
+      return `Insufficient balance (${formatUsdc(balances.usdc)} available).`;
     }
     return null;
-  }, [balances, capabilities.isDevnetSandbox, maxNotional, preview, qty, qtyStr, selectedSeries]);
+  }, [balances, maxNotional, preview, qty, qtyStr, selectedSeries]);
 
   const isBusy =
     lifecycle.phase === "requesting_quote" ||
@@ -240,7 +238,7 @@ export function OptionsTicket({
     };
 
     try {
-      setLifecycle({ phase: "simulating", label: "Simulating CU & Slippage..." });
+      setLifecycle({ phase: "simulating", label: "Preparing order..." });
 
       if (apiOnline) {
         const res = await fetch(`${API_BASE_URL}/api/tx/buy-option`, {
@@ -254,7 +252,7 @@ export function OptionsTicket({
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Option quote failed");
+        if (!res.ok) throw new Error(data.error ?? "Unable to prepare order");
 
         await executeSignedV0Base64({
           label: `Buy ${selectedSeries.side === "call" ? "Call" : "Put"}`,
@@ -274,7 +272,7 @@ export function OptionsTicket({
           sdk.fetchProtocolConfig(),
           sdk.fetchSeries(new PublicKey(selectedSeries.seriesPda)),
         ]);
-        if (!config || !series) throw new Error("OptionSeries not found on-chain");
+        if (!config || !series) throw new Error("This option is currently unavailable");
         const built = await sdk.buildBuyOptionIxs({
           buyer: activePubkey,
           series,
@@ -297,22 +295,15 @@ export function OptionsTicket({
     } catch (err) {
       if (!executionHandled) {
         const msg = err instanceof Error ? err.message : String(err);
-        setLifecycle({ phase: "tx_failed", label: "Execution failed", error: msg });
+        setLifecycle({ phase: "tx_failed", label: "Order failed", error: msg });
         pushToast({ tone: "danger", title: "Buy Option Failed", description: msg });
       }
     }
   };
 
-  const ceilingVal =
-    selectedSeries && market.spotYes != null
-      ? selectedSeries.side === "call"
-        ? callCeiling(market.spotYes, selectedSeries.strike)
-        : putCeiling(market.spotYes, selectedSeries.strike)
-      : null;
-
   return (
     <div className="space-y-4">
-      {/* Side Toggle: Buy Call (Emerald) | Buy Put (Terracotta) */}
+      {/* Side Toggle: Buy Call | Buy Put */}
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Option side">
         <button
           type="button"
@@ -342,11 +333,10 @@ export function OptionsTicket({
       {sideSeries.length === 0 ? (
         <div className="rounded-2xl border border-[#B45309]/25 bg-[#FFFBEB] p-4 space-y-2.5 text-[13px]">
           <p className="font-bold text-[#141413]">
-            No {side === "call" ? "Call" : "Put"} Series Listed Yet
+            No {side === "call" ? "Call" : "Put"} Options Listed Yet
           </p>
           <p className="text-[12px] text-[#57534E]">
-            Deploy a permissionless 35¢ / 50¢ / 65¢ Call &amp; Put chain on this $PREDICT market in
-            one click.
+            Enable 35¢ / 50¢ / 65¢ Call and Put options on this market in one click.
           </p>
           {network === "devnet" || programExecutable ? (
             <button
@@ -360,7 +350,7 @@ export function OptionsTicket({
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              {deployBusy ? lifecycle.label || "Deploying Chain..." : "1-Click Deploy Option Chain"}
+              {deployBusy ? lifecycle.label || "Enabling Options..." : "Enable Options (1-Click)"}
             </button>
           ) : null}
         </div>
@@ -368,9 +358,9 @@ export function OptionsTicket({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-semibold text-[#57534E]">
-              Strike (K) &amp; Live Ask
+              Strike &amp; Price
             </span>
-            <span className="text-[11px] font-medium text-[#8A8680]">BVN-quoted P2P book</span>
+            <span className="text-[11px] font-medium text-[#8A8680]">Live offers</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {sideSeries.map((s) => {
@@ -396,7 +386,7 @@ export function OptionsTicket({
                     {formatStrikeCents(s.strikeBps)} {side === "call" ? "Call" : "Put"}
                   </span>
                   <span className="font-mono text-[11px] tabular-nums text-[#57534E]">
-                    {bestAsk != null ? `Ask ${formatCents(bestAsk, 1)}` : "No asks"}
+                    {bestAsk != null ? formatCents(bestAsk, 1) : "Unavailable"}
                   </span>
                 </button>
               );
@@ -408,11 +398,11 @@ export function OptionsTicket({
       {/* Quantity Input */}
       <NumericInput
         id="option-qty-input"
-        label="Contract Quantity"
+        label="Contracts"
         value={qtyStr}
         onChange={setQtyStr}
         suffix="CONTRACTS"
-        helper={balances ? `Bal: ${formatUsdc(balances.usdc)}` : undefined}
+        helper={balances ? `Balance: ${formatUsdc(balances.usdc)}` : undefined}
         error={validationError}
         chips={[
           { label: "5", value: "5" },
@@ -426,17 +416,17 @@ export function OptionsTicket({
       {preview && selectedSeries ? (
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Upfront Cost (Max Loss)</p>
+            <p className="text-[11px] font-medium text-[#8A8680]">Total Cost (Max Loss)</p>
             <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#B91C1C]">
               {formatUsdc(preview.totalCost)}
             </p>
             <p className="font-mono text-[10px] tabular-nums text-[#8A8680]">
-              incl. {formatUsdc(preview.protocolFee, 3)} fee (0.5%)
+              incl. {formatUsdc(preview.protocolFee, 3)} fee
             </p>
           </div>
 
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Breakeven YES</p>
+            <p className="text-[11px] font-medium text-[#8A8680]">Break-Even YES</p>
             <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
               {formatProbPct(Math.min(1, Math.max(0, preview.breakeven)), 1)}
             </p>
@@ -446,16 +436,14 @@ export function OptionsTicket({
           </div>
 
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">
-              Max Payout ({side === "call" ? "$1 − K" : "K"})
-            </p>
+            <p className="text-[11px] font-medium text-[#8A8680]">Max Payout</p>
             <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#0F766E]">
               {formatUsdc(preview.maxPayout)}
             </p>
           </div>
 
           <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Effective Leverage</p>
+            <p className="text-[11px] font-medium text-[#8A8680]">Max Return</p>
             <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
               {preview.leverage.toFixed(2)}x
             </p>
@@ -463,11 +451,11 @@ export function OptionsTicket({
         </div>
       ) : null}
 
-      {/* Robinhood-inspired Plain-English Consequence Summary */}
+      {/* Plain-English Outcome Summary */}
       {preview && selectedSeries ? (
         <div className="rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2.5 text-[12px] leading-5 text-[#57534E]">
           <p className="text-[11px] font-bold uppercase tracking-[0.03em] text-[#8A8680]">
-            Plain-English Outcome
+            Outcome Summary
           </p>
           <p className="mt-1">
             Pay{" "}
@@ -489,7 +477,7 @@ export function OptionsTicket({
                 <strong className="font-mono text-[#141413]">
                   {formatStrikeCents(selectedSeries.strikeBps)}
                 </strong>{" "}
-                at expiry, loss is strictly capped at{" "}
+                at expiry, your loss is capped at{" "}
                 <strong className="font-mono text-[#B91C1C]">
                   {formatUsdc(preview.totalCost)}
                 </strong>
@@ -509,7 +497,7 @@ export function OptionsTicket({
                 <strong className="font-mono text-[#141413]">
                   {formatStrikeCents(selectedSeries.strikeBps)}
                 </strong>{" "}
-                at expiry, loss is strictly capped at{" "}
+                at expiry, your loss is capped at{" "}
                 <strong className="font-mono text-[#B91C1C]">
                   {formatUsdc(preview.totalCost)}
                 </strong>
@@ -517,56 +505,6 @@ export function OptionsTicket({
               </>
             )}
           </p>
-        </div>
-      ) : null}
-
-      {/* Progressive Disclosure: BVN Fair Value & Greeks */}
-      {selectedSeries?.greeks ? (
-        <div className="rounded-xl border border-[#E7E5E0] bg-white">
-          <button
-            type="button"
-            onClick={() => setShowGreeks((v) => !v)}
-            className="flex min-h-[42px] w-full items-center justify-between px-3.5 text-[12px] font-semibold text-[#57534E] hover:text-[#141413]"
-          >
-            <span>BVN Fair Value &amp; Greeks</span>
-            <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[#141413]">
-              {selectedSeries.bvnFairUsdc != null
-                ? `Fair ${formatCents(selectedSeries.bvnFairUsdc, 2)}`
-                : ""}
-              {showGreeks ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </span>
-          </button>
-          {showGreeks ? (
-            <div className="grid grid-cols-2 gap-2 border-t border-[#E7E5E0] px-3.5 py-3 text-[12px]">
-              <div className="flex justify-between">
-                <span className="text-[#8A8680]">Delta (Δ)</span>
-                <span className="font-mono tabular-nums text-[#141413]">
-                  {(side === "call"
-                    ? selectedSeries.greeks.deltaCall
-                    : selectedSeries.greeks.deltaPut
-                  ).toFixed(3)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8A8680]">Catalyst-Vega</span>
-                <span className="font-mono tabular-nums text-[#141413]">
-                  {selectedSeries.greeks.catalystVega.toFixed(3)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8A8680]">Gamma (Γ)</span>
-                <span className="font-mono tabular-nums text-[#141413]">
-                  {selectedSeries.greeks.gamma.toFixed(3)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8A8680]">No-Arb Ceiling</span>
-                <span className="font-mono tabular-nums text-[#0F766E]">
-                  {ceilingVal != null ? formatCents(ceilingVal, 2) : "—"}
-                </span>
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
@@ -616,14 +554,14 @@ export function OptionsTicket({
         {!activePubkey
           ? "Connect Wallet to Trade"
           : capabilities.isPaused
-            ? "New Entries Paused"
+            ? "New Orders Paused"
             : isQuoteStale
-              ? "Refreshing Live Quote..."
+              ? "Updating Prices..."
               : isBusy
                 ? lifecycle.label
                 : preview
                   ? `Buy ${side === "call" ? "Call" : "Put"} · ${formatUsdc(preview.totalCost)}`
-                  : "Enter Quantity"}
+                  : "Enter Contracts"}
       </button>
     </div>
   );

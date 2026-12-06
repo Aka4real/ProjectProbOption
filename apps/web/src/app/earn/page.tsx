@@ -22,21 +22,20 @@ export default function EarnPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-[#141413] md:text-[28px] md:leading-[34px]">
-              Earn via Direct Underwriting &amp; Perp LP Pools
+              Earn Premiums &amp; Pool Fees
             </h1>
-            <Badge tone="brand">UPFRONT USDC · ZERO FAKE APY</Badge>
+            <Badge tone="brand">100% BACKED</Badge>
           </div>
           <p className="max-w-2xl text-[14px] leading-5 text-[#57534E]">
-            Write 100% collateralized Covered Calls &amp; Cash-Secured Puts directly onto the Solana
-            orderbook, or supply USDC to Event Perp <span className="font-mono">pLP</span> vaults to
-            earn real BVN jump-risk spreads and Gaussian funding skew.
+            Sell fully backed Call and Put options to earn upfront USDC, or supply USDC to
+            perpetual liquidity pools to earn a share of trading fees.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {capabilities.maxNotionalUsdc != null ? (
             <Badge tone="warning" className="font-mono tabular-nums">
-              Mainnet Beta Cap: ${capabilities.maxNotionalUsdc} / tx
+              Mainnet Limit: ${capabilities.maxNotionalUsdc} / trade
             </Badge>
           ) : null}
           <button
@@ -45,16 +44,16 @@ export default function EarnPage() {
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F766E] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58]"
           >
             <Plus className="h-3.5 w-3.5" />
-            List &amp; Underwrite New Market
+            Add New Market
           </button>
         </div>
       </div>
 
-      {/* Mode Switcher: Options P2P Underwriting vs Event Perp LP Pools (pLP) */}
+      {/* Mode Switcher: Sell Options vs Liquidity Pools */}
       <div
         className="editorial-well inline-grid w-full max-w-lg grid-cols-2 gap-1 rounded-xl p-1"
         role="tablist"
-        aria-label="Earn venue selector"
+        aria-label="Earn mode selector"
       >
         <button
           id="earn-tab-options"
@@ -69,7 +68,7 @@ export default function EarnPage() {
           }`}
         >
           <ShieldCheck className="h-4 w-4 text-[#0F766E]" />
-          Options Underwriting (P2P)
+          Sell Options
         </button>
         <button
           id="earn-tab-plp"
@@ -84,46 +83,46 @@ export default function EarnPage() {
           }`}
         >
           <Flame className="h-4 w-4 text-[#0F766E]" />
-          Event Perp LP Pools (pLP)
+          Liquidity Pools
         </button>
       </div>
 
       {earnTab === "options" ? (
         <>
-          {/* 3-Step Honest Underwriting Mechanics Strip */}
+          {/* 3-Step How It Works Strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="editorial-card rounded-2xl p-3.5">
-              <p className="font-mono text-[11px] font-bold text-[#0F766E]">STEP 01 · LOCK 1:1</p>
+              <p className="font-mono text-[11px] font-bold text-[#0F766E]">STEP 1 · FULLY BACKED</p>
               <p className="mt-1 text-[13px] font-bold text-[#141413]">
-                Physical SPL Collateral Only
+                No Leverage or Margin Calls
               </p>
               <p className="mt-0.5 text-[12px] text-[#57534E]">
-                Calls lock YES tokens (1-tx swap + ask); Puts lock Strike × Qty USDC. Zero leverage
-                or margin calls.
+                Calls are backed by YES shares and Puts are backed by USDC. Your worst-case cost is
+                always fixed upfront.
               </p>
             </div>
             <div className="editorial-card rounded-2xl p-3.5">
               <p className="font-mono text-[11px] font-bold text-[#0F766E]">
-                STEP 02 · COLLECT INSTANTLY
+                STEP 2 · PAID UPFRONT
               </p>
               <p className="mt-1 text-[13px] font-bold text-[#141413]">
-                Direct Wallet-to-Wallet Premium
+                Instant Premium to Your Wallet
               </p>
               <p className="mt-0.5 text-[12px] text-[#57534E]">
-                When a trader buys your ask, USDC premium routes directly to your wallet ATA in the
-                same transaction.
+                As soon as a buyer takes your offer, the full USDC premium goes straight to your
+                wallet.
               </p>
             </div>
             <div className="editorial-card rounded-2xl p-3.5">
               <p className="font-mono text-[11px] font-bold text-[#0F766E]">
-                STEP 03 · UNPAUSABLE EXIT
+                STEP 3 · FULL CONTROL
               </p>
               <p className="mt-1 text-[13px] font-bold text-[#141413]">
-                Cancel Unfilled or Settle Expired
+                Cancel or Claim Anytime
               </p>
               <p className="mt-0.5 text-[12px] text-[#57534E]">
-                Cancel unfilled asks anytime, or claim physical settlement proceeds after assignment
-                or expiry.
+                Cancel unfilled offers anytime to unlock funds, or claim your proceeds after expiry
+                or exercise.
               </p>
             </div>
           </div>
@@ -140,12 +139,6 @@ export default function EarnPage() {
       ) : (
         <PerpLpPoolPanel />
       )}
-
-      {capabilities.canUseYield ? (
-        <section className="editorial-card rounded-2xl p-5">
-          <h2 className="text-[16px] font-semibold text-[#141413]">Collateral Yield Vault</h2>
-        </section>
-      ) : null}
     </div>
   );
 }

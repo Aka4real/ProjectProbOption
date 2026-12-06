@@ -117,7 +117,7 @@ export function HonestExerciseDrawer({
           throw new Error(data.error ?? "Failed to build exercise transaction");
         }
         await executeSignedV0Base64({
-          label: mode === "atomic" ? "Atomic Exercise" : "Physical Exercise",
+          label: mode === "atomic" ? "Exercise to USDC" : "Exercise to YES",
           txBase64: data.transactionBase64,
           blockhash: data.blockhash,
           lastValidBlockHeight: data.lastValidBlockHeight,
@@ -132,7 +132,7 @@ export function HonestExerciseDrawer({
         });
       } else {
         const series = await sdk.fetchSeries(new PublicKey(position.seriesPda));
-        if (!series) throw new Error("OptionSeries not found on-chain");
+        if (!series) throw new Error("This option is currently unavailable");
         let instructions;
         let feeRaw = "0";
         let netRaw = "0";
@@ -144,7 +144,7 @@ export function HonestExerciseDrawer({
           });
         } else {
           const mAcc = await sdk.pmAmm.fetchMarket(series.pmAmmMarket);
-          if (!mAcc) throw new Error("Underlying pm-AMM market not found on-chain");
+          if (!mAcc) throw new Error("Market is currently unavailable");
           const built = await sdk.buildAtomicExerciseIxs({
             exerciser: activePubkey,
             marketPda: series.pmAmmMarket,
@@ -158,7 +158,7 @@ export function HonestExerciseDrawer({
           netRaw = built.expectedNetUsdcRaw.toString();
         }
         await executeInstructionsDirect({
-          label: mode === "atomic" ? "Atomic Exercise" : "Physical Exercise",
+          label: mode === "atomic" ? "Exercise to USDC" : "Exercise to YES",
           instructions,
           quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
           txType: mode === "atomic" ? "exercise_atomic" : "exercise_physical",
@@ -183,7 +183,7 @@ export function HonestExerciseDrawer({
     <BottomSheet
       open={Boolean(position)}
       onClose={onClose}
-      title="Honest Exercise Breakdown"
+      title="Exercise Option"
       subtitle={`${isCall ? "CALL" : "PUT"} ${strikeLabel} · Expires in ${formatCountdown(position.optionExpiryTs)}`}
     >
       <div className="space-y-4">
@@ -202,11 +202,11 @@ export function HonestExerciseDrawer({
           </p>
         </div>
 
-        {/* Mode Toggle: Atomic Exercise vs Standalone Physical Exercise */}
+        {/* Mode Toggle: Settle to USDC vs Settle to YES */}
         <div
           className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3F2EE] p-1"
           role="group"
-          aria-label="Exercise mode"
+          aria-label="Settlement currency"
         >
           <button
             type="button"
@@ -219,9 +219,9 @@ export function HonestExerciseDrawer({
           >
             <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
               <ArrowRightLeft className="h-3.5 w-3.5 text-[#0F766E]" />
-              Atomic to USDC
+              Settle to USDC
             </span>
-            <span className="text-[11px] text-[#8A8680]">1 tx · Bundles $PREDICT swap</span>
+            <span className="text-[11px] text-[#8A8680]">Instant USDC payout</span>
           </button>
           <button
             type="button"
@@ -234,7 +234,7 @@ export function HonestExerciseDrawer({
           >
             <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
               <Layers className="h-3.5 w-3.5 text-[#425F9B]" />
-              Physical YES
+              Settle to YES
             </span>
             <span className="text-[11px] text-[#8A8680]">
               {isCall ? "Pay strike, receive YES" : "Deliver YES, receive strike"}
@@ -258,22 +258,16 @@ export function HonestExerciseDrawer({
           ]}
         />
 
-        {/* Radical Honesty Breakdown Table */}
+        {/* Payout Breakdown */}
         <div className="editorial-card rounded-2xl p-4 space-y-2.5 text-[13px]">
           <div className="flex items-center justify-between">
-            <span className="text-[#57534E]">Acquisition Cost</span>
-            <span className="font-mono tabular-nums text-[#8A8680]">
-              Not tracked on SPL mint
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[#57534E]">Current BVN Fair Value</span>
+            <span className="text-[#57534E]">Estimated Market Value</span>
             <span className="font-mono font-medium tabular-nums text-[#141413]">
               {formatUsdc(breakdown.bvnUsdc, 4)}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[#57534E]">Executable Intrinsic Value</span>
+            <span className="text-[#57534E]">Exercise Value</span>
             <span className="font-mono font-medium tabular-nums text-[#141413]">
               {formatUsdc(breakdown.grossIntrinsicUsdc, 4)}
             </span>
@@ -283,7 +277,7 @@ export function HonestExerciseDrawer({
             <div className="flex items-center justify-between rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#B91C1C]">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                Forfeited Time Value
+                Time Value Given Up
               </span>
               <span className="font-mono font-semibold tabular-nums text-[#B91C1C]">
                 -{formatUsdc(breakdown.forfeitedUsdc, 4)}
@@ -291,14 +285,14 @@ export function HonestExerciseDrawer({
             </div>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">Forfeited Time Value</span>
+              <span className="text-[#57534E]">Time Value Given Up</span>
               <span className="font-mono tabular-nums text-[#0F766E]">$0.0000</span>
             </div>
           )}
 
           {mode === "atomic" ? (
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">$PREDICT 2% USDC-Leg Fee &amp; Slippage</span>
+              <span className="text-[#57534E]">Estimated Conversion Fee</span>
               <span className="font-mono tabular-nums text-[#57534E]">
                 -{formatUsdc(breakdown.feeUsdc, 4)}
               </span>
@@ -306,7 +300,7 @@ export function HonestExerciseDrawer({
           ) : (
             <div className="flex items-center justify-between">
               <span className="text-[#57534E]">
-                {isCall ? "Strike Payment Required" : "YES Tokens Delivered"}
+                {isCall ? "Strike Cost" : "YES Shares Delivered"}
               </span>
               <span className="font-mono font-medium tabular-nums text-[#141413]">
                 {isCall
@@ -318,7 +312,7 @@ export function HonestExerciseDrawer({
 
           <div className="border-t border-[#E7E5E0] pt-2.5 flex items-center justify-between">
             <span className="font-semibold text-[#141413]">
-              {mode === "atomic" ? "Est. Net Proceeds (USDC)" : "Physical Settlement Output"}
+              {mode === "atomic" ? "Est. Payout (USDC)" : "You Receive"}
             </span>
             <span className="font-mono text-[16px] font-semibold tabular-nums text-[#0F766E]">
               {mode === "atomic"
@@ -330,15 +324,15 @@ export function HonestExerciseDrawer({
           </div>
         </div>
 
-        {/* Honest Recommendation when Take-Profit beats Exercise */}
+        {/* Recommendation when Instant Sell beats Exercise */}
         {breakdown.forfeitedUsdc > 0.001 && breakdown.tpUsdc > breakdown.netAtomicUsdc && onSwitchToTakeProfit ? (
           <div className="rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] p-3 text-[12px] leading-5 text-[#141413]">
             <p className="font-semibold text-[#0F766E]">
-              Instant Take-Profit pays {formatUsdc(breakdown.tpUsdc, 4)} USDC (preserves time value)
+              Instant Sell pays {formatUsdc(breakdown.tpUsdc, 4)} USDC (keeps remaining time value)
             </p>
             <p className="mt-0.5 text-[#57534E]">
-              Exercising early destroys remaining time value before option expiry. Consider selling
-              back to the BVN keeper instead.
+              Exercising early gives up remaining time value before expiry. Selling your option
+              instead returns more.
             </p>
             <button
               type="button"
@@ -348,16 +342,16 @@ export function HonestExerciseDrawer({
               }}
               className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#0F766E] px-3 text-[12px] font-semibold text-white hover:bg-[#0D5E58]"
             >
-              Use Instant Take-Profit Instead
+              Use Instant Sell Instead
             </button>
           </div>
         ) : null}
 
-        {/* Physical Exercise Risk Disclosure */}
+        {/* Settlement Notice */}
         <p className="text-[12px] leading-4 text-[#57534E]">
           {mode === "physical"
-            ? "Physical exercise creates a separate position in the underlying YES token (or consumes YES tokens from your wallet for Put settlement). Exercise remains 100% live even if new protocol entries are paused."
-            : "Atomic Exercise bundles physical exercise with a $PREDICT pm-AMM swap (2% USDC-leg fee) in 1 Solana transaction. No flash loans required; reverts safely if slippage exceeds tolerance."}
+            ? "Settling to YES delivers the underlying YES shares (or exchanges your YES shares for USDC on a Put)."
+            : "Converts your option directly into USDC in a single confirmation. Reverts automatically if prices move past your limit."}
         </p>
 
         {/* Lifecycle Status Feedback */}
@@ -401,10 +395,10 @@ export function HonestExerciseDrawer({
           {isBusy
             ? lifecycle.label
             : blockedByStaleQuote
-              ? "Waiting for Fresh Quote..."
+              ? "Updating Prices..."
               : mode === "atomic"
-                ? `Atomic Exercise · Est. ${formatUsdc(breakdown.netAtomicUsdc, 2)}`
-                : `Confirm Physical Exercise (${Number.isFinite(parsedQty) ? parsedQty.toFixed(2) : "0"})`}
+                ? `Exercise to USDC · Est. ${formatUsdc(breakdown.netAtomicUsdc, 2)}`
+                : `Confirm Exercise (${Number.isFinite(parsedQty) ? parsedQty.toFixed(2) : "0"})`}
         </button>
       </div>
     </BottomSheet>

@@ -25,15 +25,12 @@ export function Footer() {
         <div className="space-y-2">
           <p className="text-[13px] font-semibold text-[#141413]">ProbOption</p>
           <p className="max-w-md">
-            The open derivatives layer for Solana prediction markets. Fully collateralized Calls,
-            Puts &amp; Resolution-Aware Event Perps on any{" "}
-            <span className="font-mono">$PREDICT</span> outcome, priced in closed form via Bivariate
-            Normal (BVN) integration.
+            Protected bets, options, and perpetuals on live prediction markets. Every position is
+            non-custodial and backed 100% on Solana.
           </p>
           <p className="text-[#78716C]">
-            V3.1 Beta · Unaudited smart contracts ·{" "}
-            <span className="font-mono tabular-nums">$25</span> max notional per transaction on
-            Mainnet · Upgrade authority active during beta.
+            Trading involves risk. Know your maximum loss before confirming any order. Mainnet
+            orders are capped at <span className="font-mono tabular-nums">$25</span> per trade.
           </p>
         </div>
 
@@ -44,17 +41,17 @@ export function Footer() {
           <ul className="space-y-1.5 font-medium">
             <li>
               <Link href="/" className={linkCls}>
-                Trade options &amp; protected bets
+                Protected bets &amp; options
               </Link>
             </li>
             <li>
               <Link href="/perps" className={linkCls}>
-                Trade Event Perps (1x–5x)
+                Perpetuals (up to 5x)
               </Link>
             </li>
             <li>
               <Link href="/earn" className={linkCls}>
-                Underwrite options &amp; pLP pools
+                Sell options &amp; liquidity pools
               </Link>
             </li>
             <li>
@@ -64,7 +61,7 @@ export function Footer() {
                 onClick={() => openMarketSelector("list")}
                 className={linkCls}
               >
-                List any $PREDICT market
+                Add a prediction market
               </button>
             </li>
           </ul>
@@ -72,17 +69,17 @@ export function Footer() {
 
         <div className="space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
-            Verify
+            Transparency
           </p>
           <ul className="space-y-1.5 font-medium">
             <li>
               <Link href="/proof" className={linkCls}>
-                Solvency proof (Options &amp; Perps)
+                Reserves &amp; backing
               </Link>
             </li>
             <li>
               <Link href="/proof#disclosures" className={linkCls}>
-                Security &amp; OSS disclosures
+                Safety &amp; risk notice
               </Link>
             </li>
             <li>
@@ -92,7 +89,7 @@ export function Footer() {
                 rel="noreferrer"
                 className={linkCls}
               >
-                prob_option on Solscan
+                Options contract on Solscan
                 <ExternalLink className="h-3 w-3" />
               </a>
             </li>
@@ -103,13 +100,13 @@ export function Footer() {
                 rel="noreferrer"
                 className={linkCls}
               >
-                prob_perps on Solscan
+                Perpetuals contract on Solscan
                 <ExternalLink className="h-3 w-3" />
               </a>
             </li>
             <li>
               <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" className={linkCls}>
-                GitHub
+                Open Source (GitHub)
                 <ExternalLink className="h-3 w-3" />
               </a>
             </li>

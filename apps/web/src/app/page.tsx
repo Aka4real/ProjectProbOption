@@ -25,7 +25,7 @@ import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 import { Badge, ProbabilityMeter } from "../components/ui/Primitives";
 import { useApp } from "../features/capabilities/AppContext";
 import { solscanAccountUrl } from "../lib/constants";
-import { formatCountdown, formatProbPct, truncatePubkey } from "../lib/format";
+import { formatCountdown, formatProbPct } from "../lib/format";
 
 const RIBBON_CATEGORIES = ["All", "Crypto", "Macro", "Tech", "Sports"] as const;
 
@@ -116,17 +116,17 @@ export default function TradePage() {
     return (
       <div className="editorial-card mx-auto max-w-xl rounded-2xl p-6 text-center space-y-4">
         <Badge tone={network === "mainnet" ? "brand" : "warning"}>
-          {network === "mainnet" ? "MAINNET BETA · $25 CAP" : "DEVNET SANDBOX"}
+          {network === "mainnet" ? "MAINNET" : "TESTNET"}
         </Badge>
         <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#141413]">
           {network === "mainnet"
-            ? "Mainnet Beta Markets Pending Launch"
+            ? "Mainnet Markets Coming Soon"
             : "No Active Markets Loaded"}
         </h1>
         <p className="text-[14px] leading-6 text-[#57534E]">
           {network === "mainnet"
-            ? "ProbOption refuses to fabricate prices or mock markets. Switch to the live Devnet Sandbox to test 1-click Protected Bets, BVN-priced Calls & Puts, and permissionless market listing right now."
-            : "Unable to fetch active Devnet markets from RPC. Check your network connection or refresh."}
+            ? "Mainnet markets are opening soon. Switch to Testnet to try protected bets, options, and perpetuals with free play funds."
+            : "Unable to load live markets right now. Check your connection and try refreshing."}
         </p>
         {network === "mainnet" ? (
           <button
@@ -134,7 +134,7 @@ export default function TradePage() {
             onClick={() => setNetwork("devnet")}
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0F766E] px-5 text-[14px] font-semibold text-white hover:bg-[#0D5E58]"
           >
-            Switch to Live Devnet Sandbox
+            Switch to Testnet
           </button>
         ) : null}
       </div>
@@ -147,7 +147,7 @@ export default function TradePage() {
   );
   const totalOpenAsks = selectedMarket.series.reduce((sum, s) => sum + s.asks.length, 0);
   const sourceLabel =
-    selectedMarket.source === "predict-pm-amm" ? "PREDICT · pm-AMM" : "DFlow · Kalshi";
+    selectedMarket.source === "predict-pm-amm" ? "Predict" : "Kalshi";
 
   return (
     <div className="space-y-5">
@@ -182,7 +182,7 @@ export default function TradePage() {
             })}
           </div>
 
-          {/* Multi-Venue Explorer + Permissionless "+ List Market" Actions */}
+          {/* Market Explorer + Add Market Actions */}
           <div className="flex items-center gap-2">
             {/* Compact Mobile Positions Drawer Trigger */}
             <button
@@ -202,7 +202,7 @@ export default function TradePage() {
                 className="hidden min-h-[34px] items-center gap-1.5 rounded-full border border-[#425F9B]/25 bg-[#EAF0FA]/70 px-3 text-[11px] font-semibold text-[#425F9B] transition-colors hover:bg-[#EAF0FA] md:inline-flex"
               >
                 <Globe className="h-3.5 w-3.5" />
-                DFlow · Kalshi ({kalshiMarkets.length})
+                Kalshi ({kalshiMarkets.length})
               </button>
             ) : null}
 
@@ -222,12 +222,12 @@ export default function TradePage() {
               className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#0F766E] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58]"
             >
               <Plus className="h-3.5 w-3.5" />
-              List Market
+              Add Market
             </button>
           </div>
         </div>
 
-        {/* Horizontal Tactile Market Switcher Cards with Inline Probability Bars */}
+        {/* Horizontal Market Switcher Cards with Inline Probability Bars */}
         <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
           {ribbonMarkets.map((m) => {
             const active = m.id === selectedMarketId;
@@ -251,7 +251,7 @@ export default function TradePage() {
                       hasSeries ? "text-[#0F766E]" : "text-[#B45309]"
                     }`}
                   >
-                    {hasSeries ? `${m.series.length} SERIES` : "UNLISTED"}
+                    {hasSeries ? `${m.series.length} OPTIONS` : "ADD OPTIONS"}
                   </span>
                 </div>
 
@@ -259,7 +259,6 @@ export default function TradePage() {
                   {m.question}
                 </p>
 
-                {/* Polymarket-inspired Inline Visual Probability Split */}
                 <div className="mt-2.5 space-y-1.5 border-t border-[#E7E5E0]/80 pt-2">
                   <div className="flex items-center justify-between font-mono text-[11.5px] tabular-nums">
                     <span className="font-bold text-[#0F766E]">
@@ -282,7 +281,7 @@ export default function TradePage() {
             );
           })}
 
-          {/* "+ List Any of 756+ $PREDICT Markets" Discovery Card */}
+          {/* "+ Add Any Market" Discovery Card */}
           <button
             type="button"
             onClick={() => openMarketSelector("list")}
@@ -292,20 +291,20 @@ export default function TradePage() {
               <Plus className="h-4 w-4" />
             </span>
             <div className="mt-2">
-              <p className="text-[13px] font-bold text-[#141413]">+ List Any $PREDICT Market</p>
+              <p className="text-[13px] font-bold text-[#141413]">+ Add Any Market</p>
               <p className="mt-0.5 text-[11px] leading-4 text-[#57534E]">
-                Paste any of 756+ live PDAs or launch a new market in 1 click
+                Import a live prediction market or create a new one in one click
               </p>
             </div>
           </button>
         </div>
       </section>
 
-      {/* 2. ASYMMETRIC 12-COL INSTITUTIONAL WORKSPACE (7 LEFT / 5 STICKY TICKET RIGHT) */}
+      {/* 2. ASYMMETRIC 12-COL WORKSPACE (7 LEFT / 5 STICKY TICKET RIGHT) */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
-        {/* LEFT COLUMN (7 cols on Desktop): Event Hero, Interactive Payoff Chart, Option Chain Matrix, Positions */}
+        {/* LEFT COLUMN (7 cols on Desktop) */}
         <div className="space-y-5 lg:col-span-7">
-          {/* A. Event Hero, Dual-Format Rolling Probability & Unified 3-Instrument Decision Strip */}
+          {/* A. Event Hero, Rolling Probability & 3-Instrument Decision Strip */}
           <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -314,9 +313,9 @@ export default function TradePage() {
                 {selectedMarket.resolved ? (
                   <Badge tone="warning">RESOLVED</Badge>
                 ) : selectedMarket.series.length > 0 ? (
-                  <Badge tone="brand">LIVE OPTIONS</Badge>
+                  <Badge tone="brand">LIVE</Badge>
                 ) : (
-                  <Badge tone="warning">READY FOR SERIES</Badge>
+                  <Badge tone="warning">NEW MARKET</Badge>
                 )}
               </div>
 
@@ -338,7 +337,7 @@ export default function TradePage() {
               </span>
             </button>
 
-            {/* Robinhood-inspired Dual-Format Rolling Probability Bar (% chance + ¢ contract price) */}
+            {/* Dual-Format Probability Bar (% chance + ¢ contract price) */}
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2">
@@ -374,7 +373,7 @@ export default function TradePage() {
               <ProbabilityMeter spotYes={selectedMarket.spotYes} hideLabels />
             </div>
 
-            {/* Unified 3-Instrument Decision Strip (Protected Bet · 10x Options · Event Perps) */}
+            {/* Unified 3-Instrument Decision Strip */}
             <UnifiedStrategyStrip
               active={mode}
               market={selectedMarket}
@@ -382,37 +381,37 @@ export default function TradePage() {
               onSelectTradeMode={setMode}
             />
 
-            {/* 4-Metric Institutional Telemetry Row */}
+            {/* 4-Metric Summary Row */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">Spot YES (P₀)</p>
+                <p className="text-[11px] font-medium text-[#8A8680]">YES Price</p>
                 <p className="mt-0.5 text-[16px] font-bold text-[#0F766E]">
                   <AnimatedNumber
                     value={selectedMarket.spotYes != null ? selectedMarket.spotYes * 100 : null}
-                    format={(n) => `${n.toFixed(1)}%`}
+                    format={(n) => `${n.toFixed(1)}¢`}
                   />
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">Spot NO (1 − P₀)</p>
+                <p className="text-[11px] font-medium text-[#8A8680]">NO Price</p>
                 <p className="mt-0.5 text-[16px] font-bold text-[#425F9B]">
                   <AnimatedNumber
                     value={selectedMarket.spotNo != null ? selectedMarket.spotNo * 100 : null}
-                    format={(n) => `${n.toFixed(1)}%`}
+                    format={(n) => `${n.toFixed(1)}¢`}
                   />
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
-                  <Layers className="h-3 w-3" /> Chain Depth
+                  <Layers className="h-3 w-3" /> Active Options
                 </p>
                 <p className="mt-0.5 font-mono text-[16px] font-bold tabular-nums text-[#141413]">
-                  {selectedMarket.series.length} series · {totalOpenAsks} asks
+                  {totalOpenAsks > 0 ? `${totalOpenAsks} live` : `${selectedMarket.series.length} listed`}
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
-                  <Clock className="h-3 w-3" /> Option Expiry
+                  <Clock className="h-3 w-3" /> Expires In
                 </p>
                 <p className="mt-0.5 font-mono text-[16px] font-bold tabular-nums text-[#141413]">
                   {nextOptionExpiry > 0
@@ -424,7 +423,7 @@ export default function TradePage() {
               </div>
             </div>
 
-            {/* Mandatory Expandable Resolution Authority Badge */}
+            {/* Expandable Resolution Details */}
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6]/70">
               <button
                 type="button"
@@ -434,7 +433,7 @@ export default function TradePage() {
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-[#57534E]">
                   <Info className="h-3.5 w-3.5 shrink-0 text-[#425F9B]" />
                   <span className="truncate font-semibold text-[#141413]">
-                    {selectedMarket.resolutionAuthorityLabel}
+                    Resolution Rules
                   </span>
                   <span className="hidden text-[#8A8680] sm:inline">
                     · {selectedMarket.resolutionSource}
@@ -450,19 +449,15 @@ export default function TradePage() {
               {resolutionExpanded ? (
                 <div className="space-y-2 border-t border-[#E7E5E0] px-3 py-2.5 text-[12px] leading-5 text-[#57534E]">
                   <p>{selectedMarket.resolutionDisclosure}</p>
-                  <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[11px]">
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
                     <span>Source: {selectedMarket.resolutionSource}</span>
-                    <span>
-                      Authority: {truncatePubkey(selectedMarket.resolutionAuthority, 5)}
-                    </span>
                     <a
                       href={solscanAccountUrl(selectedMarket.marketPda, network)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 font-semibold text-[#0F766E] underline"
                     >
-                      Market PDA ({truncatePubkey(selectedMarket.marketPda, 4)}){" "}
-                      <ExternalLink className="h-3 w-3" />
+                      Verify on Solscan <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
                 </div>

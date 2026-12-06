@@ -126,16 +126,16 @@ export function UnderwritingTicket() {
     if (!qtyStr || !askPriceStr) return null;
     if (!Number.isFinite(qty) || qty <= 0) return "Enter a valid contract quantity.";
     if (!Number.isFinite(askPrice) || askPrice <= 0 || askPrice >= 1) {
-      return "Ask price must be strictly between $0.0001 and $0.9999.";
+      return "Price must be between $0.0001 and $0.9999.";
     }
     if (maxNotional != null && preview && preview.maxLiabilityUsdc > maxNotional) {
-      return `Worst-case contractual liability (${formatUsdc(preview.maxLiabilityUsdc)}) exceeds $${maxNotional} Mainnet Beta cap.`;
+      return `Max collateral (${formatUsdc(preview.maxLiabilityUsdc)}) exceeds the $${maxNotional} Mainnet trade limit.`;
     }
     if (balances && preview && preview.estUsdcRequired > balances.usdc) {
-      return `Insufficient ${capabilities.isDevnetSandbox ? "devUSDC" : "USDC"} (${formatUsdc(balances.usdc)} available).`;
+      return `Insufficient balance (${formatUsdc(balances.usdc)} available).`;
     }
     return null;
-  }, [askPrice, askPriceStr, balances, capabilities.isDevnetSandbox, maxNotional, preview, qty, qtyStr]);
+  }, [askPrice, askPriceStr, balances, maxNotional, preview, qty, qtyStr]);
 
   const isBusy =
     lifecycle.phase === "requesting_quote" ||
@@ -175,7 +175,7 @@ export function UnderwritingTicket() {
     };
 
     try {
-      setLifecycle({ phase: "simulating", label: "Simulating CU & Collateral Lock..." });
+      setLifecycle({ phase: "simulating", label: "Preparing offer..." });
 
       if (apiOnline) {
         const res = await fetch(`${API_BASE_URL}/api/tx/earn-write`, {
@@ -190,10 +190,10 @@ export function UnderwritingTicket() {
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Underwriting build failed");
+        if (!res.ok) throw new Error(data.error ?? "Unable to prepare offer");
 
         await executeSignedV0Base64({
-          label: strategy === "covered_call" ? "Covered Call Ask" : "Cash-Secured Put Ask",
+          label: strategy === "covered_call" ? "Sell Covered Call" : "Sell Cash-Secured Put",
           txBase64: data.transactionBase64,
           blockhash: data.blockhash,
           lastValidBlockHeight: data.lastValidBlockHeight,
@@ -209,13 +209,13 @@ export function UnderwritingTicket() {
         });
       } else {
         const series = await sdk.fetchSeries(new PublicKey(selectedSeries.seriesPda));
-        if (!series) throw new Error("OptionSeries not found on-chain");
+        if (!series) throw new Error("This option is currently unavailable");
         let instructions;
         let swapVol = "0";
         let swapFee = "0";
         if (strategy === "covered_call") {
           const mAcc = await sdk.pmAmm.fetchMarket(series.pmAmmMarket);
-          if (!mAcc) throw new Error("Underlying pm-AMM market not found");
+          if (!mAcc) throw new Error("Market is currently unavailable");
           const cc = await sdk.buildCoveredCallWriteIxs({
             maker: activePubkey,
             marketPda: series.pmAmmMarket,
@@ -238,7 +238,7 @@ export function UnderwritingTicket() {
         }
 
         await executeInstructionsDirect({
-          label: strategy === "covered_call" ? "Covered Call Ask" : "Cash-Secured Put Ask",
+          label: strategy === "covered_call" ? "Sell Covered Call" : "Sell Cash-Secured Put",
           instructions,
           quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
           txType,
@@ -254,8 +254,8 @@ export function UnderwritingTicket() {
     } catch (err) {
       if (!executionHandled) {
         const msg = err instanceof Error ? err.message : String(err);
-        setLifecycle({ phase: "tx_failed", label: "Underwriting failed", error: msg });
-        pushToast({ tone: "danger", title: "Post Ask Failed", description: msg });
+        setLifecycle({ phase: "tx_failed", label: "Offer failed", error: msg });
+        pushToast({ tone: "danger", title: "Offer Failed", description: msg });
       }
     }
   };
@@ -265,10 +265,10 @@ export function UnderwritingTicket() {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[#141413]">
-            1-Click P2P Underwriting
+            Sell Options
           </h2>
           <p className="text-[12px] text-[#57534E]">
-            Post a fully-collateralized ask on-chain. Premium settles immediately on fill.
+            Post a fully backed option offer. You receive USDC upfront when a buyer fills it.
           </p>
         </div>
         <Badge tone="brand">100% BACKED</Badge>
@@ -278,7 +278,7 @@ export function UnderwritingTicket() {
       <div
         className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3F2EE] p-1"
         role="tablist"
-        aria-label="Underwriting strategy"
+        aria-label="Option selling strategy"
       >
         <button
           type="button"
@@ -292,7 +292,7 @@ export function UnderwritingTicket() {
           }`}
         >
           <span className="text-[13px] font-semibold">Covered Call</span>
-          <span className="text-[11px] text-[#0F766E]">1 tx · Swap YES + Ask</span>
+          <span className="text-[11px] text-[#0F766E]">Backed by YES shares</span>
         </button>
 
         <button
@@ -307,7 +307,7 @@ export function UnderwritingTicket() {
           }`}
         >
           <span className="text-[13px] font-semibold">Cash-Secured Put</span>
-          <span className="text-[11px] text-[#57534E]">Lock USDC at Strike K</span>
+          <span className="text-[11px] text-[#57534E]">Backed by USDC</span>
         </button>
       </div>
 
@@ -315,7 +315,7 @@ export function UnderwritingTicket() {
       {markets.length > 0 ? (
         <div className="space-y-1.5">
           <label htmlFor="earn-market-select" className="text-[13px] font-semibold text-[#57534E]">
-            Underlying Prediction Market
+            Prediction Market
           </label>
           <select
             id="earn-market-select"
@@ -326,7 +326,7 @@ export function UnderwritingTicket() {
             {markets.map((m) => (
               <option key={m.id} value={m.id}>
                 [{m.category}] {m.question} (YES{" "}
-                {m.spotYes != null ? formatProbPct(m.spotYes, 0) : "--"} · {m.series.length} series)
+                {m.spotYes != null ? formatProbPct(m.spotYes, 0) : "--"})
               </option>
             ))}
           </select>
@@ -335,15 +335,14 @@ export function UnderwritingTicket() {
 
       {/* Strike Selector */}
       <div className="space-y-2">
-        <span className="text-[13px] font-semibold text-[#57534E]">Strike (K)</span>
+        <span className="text-[13px] font-semibold text-[#57534E]">Strike</span>
         {matchingSeries.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#B45309]/35 bg-[#FFFBEB] p-3.5 space-y-2 text-[12px] text-[#57534E]">
             <p className="font-semibold text-[#141413]">
-              No {targetSide === "call" ? "Call" : "Put"} series deployed on this market yet.
+              No {targetSide === "call" ? "Call" : "Put"} options enabled on this market yet.
             </p>
             <p>
-              Use <strong>List &amp; Underwrite New Market</strong> above to deploy a permissionless
-              35¢ / 50¢ / 65¢ chain on this $PREDICT market first.
+              Use <strong>Add New Market</strong> above to enable 35¢ / 50¢ / 65¢ options first.
             </p>
           </div>
         ) : (
@@ -365,7 +364,7 @@ export function UnderwritingTicket() {
                     {formatStrikeCents(s.strikeBps)} {targetSide === "call" ? "Call" : "Put"}
                   </span>
                   <span className="font-mono text-[11px] tabular-nums text-[#57534E]">
-                    BVN {s.bvnFairUsdc != null ? formatCents(s.bvnFairUsdc, 1) : "—"}
+                    Est. {s.bvnFairUsdc != null ? formatCents(s.bvnFairUsdc, 1) : "—"}
                   </span>
                 </button>
               );
@@ -374,11 +373,11 @@ export function UnderwritingTicket() {
         )}
       </div>
 
-      {/* Quantity & Ask Price Inputs */}
+      {/* Quantity & Price Inputs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <NumericInput
           id="earn-qty-input"
-          label="Contracts to Write"
+          label="Contracts to Sell"
           value={qtyStr}
           onChange={setQtyStr}
           suffix="QTY"
@@ -392,11 +391,11 @@ export function UnderwritingTicket() {
         <div className="space-y-1.5">
           <NumericInput
             id="earn-ask-price"
-            label="Ask Price / Unit"
+            label="Offer Price / Contract"
             value={askPriceStr}
             onChange={setAskPriceStr}
             suffix="USDC"
-            helper={suggestedAsk != null ? `BVN+2%: ${suggestedAsk.toFixed(4)}` : undefined}
+            helper={suggestedAsk != null ? `Suggested: $${suggestedAsk.toFixed(4)}` : undefined}
           />
           {suggestedAsk != null ? (
             <button
@@ -404,7 +403,7 @@ export function UnderwritingTicket() {
               onClick={() => setAskPriceStr(suggestedAsk.toFixed(4))}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E] hover:underline"
             >
-              <RefreshCw className="h-3 w-3" /> Reset to BVN Fair + 2%
+              <RefreshCw className="h-3 w-3" /> Use suggested price
             </button>
           ) : null}
         </div>
@@ -416,36 +415,36 @@ export function UnderwritingTicket() {
         </p>
       ) : null}
 
-      {/* Honest Upfront Premium Display — NEVER FABRICATED APY */}
+      {/* Upfront Premium Summary */}
       {preview && selectedSeries ? (
         <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA] p-4 space-y-2.5 text-[13px]">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#0F766E]">Upfront Premium Earned</span>
+            <span className="font-semibold text-[#0F766E]">Upfront Premium</span>
             <span className="font-mono text-[18px] font-semibold tabular-nums text-[#0F766E]">
               +{formatUsdc(preview.upfrontPremiumUsdc, 2)} USDC
             </span>
           </div>
           <p className="text-[11px] text-[#57534E]">
-            Paid immediately to your wallet when a buyer fills your ask. No fabricated APY.
+            Paid directly to your wallet as soon as a buyer takes your offer.
           </p>
 
           <div className="border-t border-[#0F766E]/15 pt-2.5 space-y-1.5 text-[12px]">
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">Collateral Locked On-Chain</span>
+              <span className="text-[#57534E]">Collateral Locked</span>
               <span className="font-mono font-semibold tabular-nums text-[#141413]">
                 {preview.collateralLabel}
               </span>
             </div>
             {strategy === "covered_call" ? (
               <div className="flex items-center justify-between">
-                <span className="text-[#57534E]">Atomic $PREDICT Swap (incl. 2% fee)</span>
+                <span className="text-[#57534E]">Estimated Entry Cost (incl. fee)</span>
                 <span className="font-mono tabular-nums text-[#141413]">
                   ~{formatUsdc(preview.estUsdcRequired, 2)} USDC
                 </span>
               </div>
             ) : null}
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">If Assigned (Physical Settlement)</span>
+              <span className="text-[#57534E]">If Exercised</span>
               <span className="font-mono tabular-nums text-[#141413]">
                 Receive {preview.assignedSettlement}
               </span>
@@ -454,12 +453,12 @@ export function UnderwritingTicket() {
         </div>
       ) : null}
 
-      {/* Mandatory Paid-Risk Disclosure (Section 4.3.A) */}
+      {/* Risk Disclosure */}
       <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] px-3.5 py-2.5 text-[12px] leading-4 text-[#57534E]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
         <p>
-          You are paid upfront to take directional/assignment risk. If assigned, your collateral
-          settles physically at strike K.
+          You earn upfront premium in exchange for taking assignment risk. If exercised, your
+          collateral settles at the chosen strike price.
         </p>
       </div>
 
@@ -500,16 +499,16 @@ export function UnderwritingTicket() {
         className="flex h-[52px] w-full items-center justify-center rounded-xl bg-[#0F766E] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
       >
         {!activePubkey
-          ? "Connect Wallet to Underwrite"
+          ? "Connect Wallet to Sell Options"
           : capabilities.isPaused
-            ? "New Asks Paused"
+            ? "New Offers Paused"
             : isQuoteStale
-              ? "Refreshing Live Quote..."
+              ? "Updating Prices..."
               : isBusy
                 ? lifecycle.label
                 : strategy === "covered_call"
-                  ? "Write Covered Call (1 Tx)"
-                  : "Write Cash-Secured Put"}
+                  ? "Sell Covered Call"
+                  : "Sell Cash-Secured Put"}
       </button>
     </section>
   );

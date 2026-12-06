@@ -45,7 +45,7 @@ export function PerpLpPoolPanel() {
   if (!activeMarket) {
     return (
       <div className="editorial-card rounded-2xl p-6 text-center text-[13px] text-[#57534E]">
-        Loading live Event Perp LP vaults from Solana RPC...
+        Loading live liquidity pools...
       </div>
     );
   }
@@ -97,24 +97,24 @@ export function PerpLpPoolPanel() {
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-12">
-      {/* Left: Deposit / Withdraw pLP Ticket */}
+      {/* Left: Deposit / Withdraw Liquidity Ticket */}
       <div className="editorial-card rounded-2xl p-5 space-y-4 md:col-span-6">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-bold text-[#141413]">Perp Liquidity Pool (pLP)</h2>
+            <h2 className="text-[16px] font-bold text-[#141413]">Perpetual Liquidity Pool</h2>
             <p className="text-[12px] text-[#57534E]">
-              Back Event Perps with USDC · Earn BVN jump-risk spreads + net funding skew
+              Supply USDC to back perpetual markets and earn a share of trading fees.
             </p>
           </div>
           <Badge tone="brand" className="shrink-0 whitespace-nowrap">
-            ZERO FABRICATED APY
+            REAL FEES
           </Badge>
         </div>
 
         {/* Market Picker */}
         <div className="space-y-1.5">
           <label htmlFor="plp-market-select" className="text-[12px] font-semibold text-[#141413]">
-            Event Perp Market Vault
+            Select Market Pool
           </label>
           <select
             id="plp-market-select"
@@ -125,7 +125,7 @@ export function PerpLpPoolPanel() {
             {perpMarkets.map((m) => (
               <option key={m.perpMarketPda} value={m.perpMarketPda}>
                 [{m.category}] {m.question} (
-                {m.deployedOnChain ? `pLP ${formatRawUsdc(m.lpEquityUsdcRaw)}` : "Unlisted"})
+                {m.deployedOnChain ? `Pool ${formatRawUsdc(m.lpEquityUsdcRaw)}` : "Coming Soon"})
               </option>
             ))}
           </select>
@@ -153,26 +153,22 @@ export function PerpLpPoolPanel() {
             }`}
           >
             <ArrowUpFromLine className="h-4 w-4" />
-            Withdraw pLP
+            Withdraw
           </button>
         </div>
 
         {/* Amount Input */}
         <NumericInput
           id="plp-amount-input"
-          label={
-            action === "deposit"
-              ? `Deposit (${capabilities.isDevnetSandbox ? "devUSDC" : "USDC"})`
-              : "Burn pLP Shares"
-          }
+          label={action === "deposit" ? "Deposit Amount" : "Pool Shares to Withdraw"}
           helper={
             action === "deposit"
-              ? `Wallet: ${balances ? formatUsdc(balances.usdc) : "--"}`
-              : `Your pLP: ${userShares.toFixed(2)} (~${formatUsdc(userValueUsdc)})`
+              ? `Balance: ${balances ? formatUsdc(balances.usdc) : "--"}`
+              : `Your shares: ${userShares.toFixed(2)} (~${formatUsdc(userValueUsdc)})`
           }
           value={amountStr}
           onChange={setAmountStr}
-          suffix={action === "deposit" ? (capabilities.isDevnetSandbox ? "devUSDC" : "USDC") : "pLP"}
+          suffix={action === "deposit" ? "USDC" : "SHARES"}
           placeholder="50"
           chips={
             action === "deposit"
@@ -186,22 +182,22 @@ export function PerpLpPoolPanel() {
           }
         />
 
-        {/* Transparent Share & Withdrawal Telemetry */}
+        {/* Pool Summary */}
         <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-1.5 text-[12px]">
           <div className="flex justify-between">
-            <span className="text-[#57534E]">pLP Share Price</span>
+            <span className="text-[#57534E]">Pool Share Price</span>
             <span className="font-mono font-semibold tabular-nums text-[#141413]">
-              ${sharePrice.toFixed(4)} / pLP
+              ${sharePrice.toFixed(4)}
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-[#57534E]">Free Unreserved Liquidity</span>
+            <span className="text-[#57534E]">Available to Withdraw</span>
             <span className="font-mono font-semibold tabular-nums text-[#0F766E]">
               {formatUsdc(freeUsdc)}
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-[#57534E]">Realized LP Fees Earned</span>
+            <span className="text-[#57534E]">Fees Earned by Pool</span>
             <span className="font-mono font-semibold tabular-nums text-[#141413]">
               {formatRawUsdc(activeMarket.cumulativeFeesToLpRaw)}
             </span>
@@ -257,26 +253,26 @@ export function PerpLpPoolPanel() {
           className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
         >
           {!activePubkey
-            ? "Connect Wallet to Provide pLP"
+            ? "Connect Wallet to Provide Liquidity"
             : !perpProgramExecutable
-              ? `prob_perps Pending ${network === "mainnet" ? "Mainnet" : "Devnet"} Deploy`
+              ? "Liquidity Pools Opening Soon"
               : isBusy
                 ? lifecycle.label
                 : !activeMarket.deployedOnChain
-                  ? `Initialize Perp Market & Seed ${formatUsdc(numAmt)}`
+                  ? `Activate Pool with ${formatUsdc(numAmt)}`
                   : action === "deposit"
-                    ? `Deposit ${formatUsdc(numAmt)} into pLP Vault`
-                    : `Withdraw ${numAmt.toFixed(2)} pLP (Unpausable)`}
+                    ? `Deposit ${formatUsdc(numAmt)}`
+                    : `Withdraw ${numAmt.toFixed(2)} Shares`}
         </button>
       </div>
 
-      {/* Right: Live Pool Health, Delta-Hedge Telemetry & Solvency Card */}
+      {/* Right: Live Pool Health Card */}
       <div className="space-y-4 md:col-span-6">
         <div className="editorial-card rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#141413]">
               <ShieldCheck className="h-4 w-4 text-[#0F766E]" />
-              Vault Utilization &amp; $PREDICT Delta-Hedge State
+              Pool Health &amp; Reserves
             </span>
             {activeMarket.deployedOnChain ? (
               <a
@@ -285,30 +281,30 @@ export function PerpLpPoolPanel() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#0F766E] hover:underline"
               >
-                Vault <ExternalLink className="h-3 w-3" />
+                Verify on Solscan <ExternalLink className="h-3 w-3" />
               </a>
             ) : (
-              <Badge tone="warning">UNLISTED</Badge>
+              <Badge tone="warning">COMING SOON</Badge>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-              <p className="font-sans text-[11px] text-[#8A8680]">Total pLP Equity</p>
+              <p className="font-sans text-[11px] text-[#8A8680]">Total Pool Liquidity</p>
               <p className="mt-0.5 text-[16px] font-bold text-[#141413]">{formatUsdc(lpEquity)}</p>
             </div>
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-              <p className="font-sans text-[11px] text-[#8A8680]">Reserved Max Payout</p>
+              <p className="font-sans text-[11px] text-[#8A8680]">Reserved for Trades</p>
               <p className="mt-0.5 text-[16px] font-bold text-[#425F9B]">{formatUsdc(reqReserve)}</p>
             </div>
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-              <p className="font-sans text-[11px] text-[#8A8680]">Reserve Utilization</p>
+              <p className="font-sans text-[11px] text-[#8A8680]">Pool Utilization</p>
               <p className="mt-0.5 text-[16px] font-bold text-[#0F766E]">
                 {activeMarket.solvency.utilizationPct.toFixed(1)}%
               </p>
             </div>
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-              <p className="font-sans text-[11px] text-[#8A8680]">Net OI Skew (pm-AMM Hedge)</p>
+              <p className="font-sans text-[11px] text-[#8A8680]">Net Open Interest</p>
               <p className="mt-0.5 text-[16px] font-bold text-[#141413]">
                 {netOiSkew >= 0 ? "+" : ""}
                 {netOiSkew.toFixed(1)} YES
@@ -317,11 +313,8 @@ export function PerpLpPoolPanel() {
           </div>
 
           <p className="text-[12px] leading-5 text-[#57534E]">
-            When net OI skew exceeds the keeper delta threshold, the off-chain delta-hedger
-            executes live offsetting swaps directly through Spark&apos;s{" "}
-            <span className="font-mono">$PREDICT</span> pm-AMM — neutralizing directional inventory
-            while preserving 100% pure USDC backing inside the on-chain{" "}
-            <span className="font-mono">usdc_vault</span>.
+            Your USDC stays locked on Solana to back open trades and automatically earns a pro-rata
+            share of trading and liquidity fees. Unreserved liquidity can be withdrawn at any time.
           </p>
         </div>
       </div>

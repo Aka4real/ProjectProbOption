@@ -155,21 +155,21 @@ export function ProtectedBetTicket({
 
   const validationError = useMemo(() => {
     if (!budgetStr) return null;
-    if (!Number.isFinite(budgetUsdc) || budgetUsdc <= 0) return "Enter a valid USDC budget.";
+    if (!Number.isFinite(budgetUsdc) || budgetUsdc <= 0) return "Enter a valid amount.";
     if (maxNotional != null && budgetUsdc > maxNotional) {
-      return `Mainnet Beta cap: max $${maxNotional.toFixed(0)} USDC per transaction.`;
+      return `Mainnet limit: max $${maxNotional.toFixed(0)} per trade.`;
     }
     if (maxNotional != null && preview && preview.putLiabilityUsdc > maxNotional) {
-      return `Put notional liability ($${preview.putLiabilityUsdc.toFixed(2)}) exceeds $${maxNotional} Mainnet Beta cap.`;
+      return `Protected payout ($${preview.putLiabilityUsdc.toFixed(2)}) exceeds the $${maxNotional} Mainnet trade limit.`;
     }
     if (balances && budgetUsdc > balances.usdc) {
-      return `Insufficient ${capabilities.isDevnetSandbox ? "devUSDC" : "USDC"} balance (${formatUsdc(balances.usdc)} available).`;
+      return `Insufficient balance (${formatUsdc(balances.usdc)} available).`;
     }
     if (selectedPut && !selectedPut.bestAskPriceRaw) {
-      return "No active Put asks at this strike. Try another floor or underwrite on Earn.";
+      return "No protection available at this level right now. Try another floor.";
     }
     return null;
-  }, [balances, budgetStr, budgetUsdc, capabilities.isDevnetSandbox, maxNotional, preview, selectedPut]);
+  }, [balances, budgetStr, budgetUsdc, maxNotional, preview, selectedPut]);
 
   const isBusy =
     lifecycle.phase === "requesting_quote" ||
@@ -240,7 +240,7 @@ export function ProtectedBetTicket({
     };
 
     try {
-      setLifecycle({ phase: "simulating", label: "Simulating CU & Slippage..." });
+      setLifecycle({ phase: "simulating", label: "Preparing order..." });
 
       if (apiOnline) {
         const res = await fetch(`${API_BASE_URL}/api/tx/protected-bet`, {
@@ -256,7 +256,7 @@ export function ProtectedBetTicket({
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Protected Bet quote failed");
+        if (!res.ok) throw new Error(data.error ?? "Unable to prepare Protected Bet");
 
         await executeSignedV0Base64({
           label: "Protected Bet",
@@ -280,7 +280,7 @@ export function ProtectedBetTicket({
           sdk.pmAmm.fetchMarket(new PublicKey(market.marketPda)),
         ]);
         if (!config || !putSeries || !mAcc) {
-          throw new Error("On-chain market or Put series unavailable");
+          throw new Error("This market is currently unavailable");
         }
         const built = await sdk.buildProtectedBetIxs({
           buyer: activePubkey,
@@ -309,7 +309,7 @@ export function ProtectedBetTicket({
     } catch (err) {
       if (!executionHandled) {
         const msg = err instanceof Error ? err.message : String(err);
-        setLifecycle({ phase: "tx_failed", label: "Execution failed", error: msg });
+        setLifecycle({ phase: "tx_failed", label: "Order failed", error: msg });
         pushToast({ tone: "danger", title: "Protected Bet Failed", description: msg });
       }
     }
@@ -321,13 +321,13 @@ export function ProtectedBetTicket({
         <div className="rounded-2xl border border-[#B45309]/25 bg-[#FFFBEB] p-4 space-y-2.5 text-[13px]">
           <p className="font-bold text-[#141413]">
             {network === "mainnet" && !programExecutable
-              ? "Mainnet Option Chains Queued for Go/No-Go Launch"
-              : "No Option Chain Deployed on This Market Yet"}
+              ? "Mainnet Options Opening Soon"
+              : "Options Not Enabled on This Market Yet"}
           </p>
           <p className="text-[12px] leading-5 text-[#57534E]">
             {network === "mainnet" && !programExecutable
-              ? "Live Spark $PREDICT Mainnet probability is shown on the left. Switch to Devnet Sandbox to execute 1-click Protected Bets today."
-              : "Deploy a permissionless 35¢ / 50¢ / 65¢ Call & Put option chain on this $PREDICT market via create_series to unlock 1-Click Protected Bets."}
+              ? "Switch to Testnet to try Protected Bets with free play funds."
+              : "Enable 35¢ / 50¢ / 65¢ options on this market in one click to unlock Protected Bets."}
           </p>
           {network === "devnet" || programExecutable ? (
             <button
@@ -341,7 +341,7 @@ export function ProtectedBetTicket({
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              {deployBusy ? lifecycle.label || "Deploying Chain..." : "1-Click Deploy Option Chain"}
+              {deployBusy ? lifecycle.label || "Enabling Options..." : "Enable Options (1-Click)"}
             </button>
           ) : null}
         </div>
@@ -355,21 +355,21 @@ export function ProtectedBetTicket({
       {/* Budget Input */}
       <NumericInput
         id="protected-bet-budget"
-        label="Budget (USDC)"
+        label="Amount"
         value={budgetStr}
         onChange={setBudgetStr}
-        suffix={capabilities.isDevnetSandbox ? "devUSDC" : "USDC"}
-        helper={balances ? `Bal: ${formatUsdc(balances.usdc)}` : undefined}
+        suffix="USDC"
+        helper={balances ? `Balance: ${formatUsdc(balances.usdc)}` : undefined}
         error={validationError}
         chips={chips}
       />
 
-      {/* Floor Strike Selector */}
+      {/* Protection Floor Selector */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[13px] font-semibold text-[#57534E]">Floor Strike (K)</span>
+          <span className="text-[13px] font-semibold text-[#57534E]">Protection Floor</span>
           <span className="text-[11px] font-medium text-[#8A8680]">
-            Backed 1:1 by Cash-Secured Put
+            Backed 1:1 by Put protection
           </span>
         </div>
 
@@ -392,7 +392,7 @@ export function ProtectedBetTicket({
                   {formatStrikeCents(s.strikeBps)} Floor
                 </span>
                 <span className="font-mono text-[11px] tabular-nums text-[#57534E]">
-                  {askPrice != null ? `Put ${formatCents(askPrice, 1)}` : "No asks"}
+                  {askPrice != null ? `Put ${formatCents(askPrice, 1)}` : "Unavailable"}
                 </span>
               </button>
             );
@@ -400,7 +400,7 @@ export function ProtectedBetTicket({
         </div>
       </div>
 
-      {/* Outcome Preview Box (#F0FDFA border #0F766E/20) */}
+      {/* Outcome Preview Box */}
       {preview && selectedPut ? (
         <div className="rounded-2xl border border-[#0F766E]/25 bg-[#F0FDFA] p-4 space-y-3 text-[13px]">
           <div className="flex items-center justify-between">
@@ -422,63 +422,62 @@ export function ProtectedBetTicket({
               />
             </div>
             <div className="flex justify-between font-mono text-[11px] tabular-nums text-[#57534E]">
-              <span>{preview.floorRetentionPct.toFixed(0)}% capital floor if YES → 0¢</span>
-              <span>Unhedged spot → $0.00</span>
+              <span>{preview.floorRetentionPct.toFixed(0)}% protected if YES drops to 0¢</span>
+              <span>Unprotected → $0.00</span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-white/90 p-2.5 border border-[#0F766E]/15">
             <div>
-              <span className="text-[11px] font-medium text-[#8A8680]">Max Loss (Known)</span>
+              <span className="text-[11px] font-medium text-[#8A8680]">Max Loss</span>
               <p className="font-mono text-[14px] font-bold tabular-nums text-[#B91C1C]">
                 -{formatUsdc(preview.maxLossUsdc)}
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[11px] font-medium text-[#8A8680]">Net Profit if YES = $1</span>
+              <span className="text-[11px] font-medium text-[#8A8680]">Profit if YES Wins</span>
               <p className="font-mono text-[14px] font-bold tabular-nums text-[#0F766E]">
                 +{formatUsdc(preview.maxUpsideUsdc)} (+{preview.upsidePct.toFixed(0)}%)
               </p>
             </div>
           </div>
 
-          {/* Plain-English Outcome Clarity */}
+          {/* Plain-English Outcome Summary */}
           <p className="rounded-lg bg-white/80 px-2.5 py-2 text-[11.5px] leading-4 text-[#57534E] border border-[#0F766E]/10">
             Spend <strong className="font-mono text-[#141413]">{formatUsdc(preview.effectiveSpend)}</strong> →
-            If YES resolves <strong className="font-mono text-[#0F766E]">$1</strong>, collect{" "}
+            If YES wins, collect{" "}
             <strong className="font-mono text-[#0F766E]">
               {formatUsdc(preview.effectiveSpend + preview.maxUpsideUsdc)}
             </strong>
-            . Even if YES crashes to <strong className="font-mono text-[#B91C1C]">0¢</strong>, your Put
-            guarantees <strong className="font-mono text-[#0F766E]">{formatUsdc(preview.guaranteedFloorUsdc)}</strong> back.
+            . Even if YES falls to <strong className="font-mono text-[#B91C1C]">0¢</strong>, your
+            protection returns at least{" "}
+            <strong className="font-mono text-[#0F766E]">{formatUsdc(preview.guaranteedFloorUsdc)}</strong>.
           </p>
 
           <div className="border-t border-[#0F766E]/15 pt-2.5 space-y-1 text-[11px] text-[#57534E]">
             <div className="flex items-center justify-between gap-2">
-              <span>Atomic v0 Bundle</span>
+              <span>You Receive</span>
               <span className="font-mono font-semibold text-[#141413]">
                 {preview.qty.toFixed(2)} YES + {preview.qty.toFixed(2)} Put
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span>Fees ($PREDICT 2% + Protocol 0.5%)</span>
+              <span>Estimated Fees</span>
               <span className="font-mono tabular-nums text-[#57534E]">
                 {formatUsdc(preview.pmAmmFeeUsdc + preview.protocolFeeUsdc, 3)}
               </span>
             </div>
             {preview.depthLimited ? (
               <p className="font-medium text-[#B45309]">
-                Capped by available Put ask depth ({preview.qty.toFixed(2)} contracts).
+                Limited by available liquidity ({preview.qty.toFixed(2)} contracts).
               </p>
             ) : null}
           </div>
         </div>
       ) : null}
 
-      {/* Mandatory Risk Disclosure */}
       <RiskDisclosure />
 
-      {/* Deterministic Lifecycle Banner */}
       {lifecycle.phase !== "idle" ? (
         <div
           className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
@@ -509,7 +508,6 @@ export function ProtectedBetTicket({
         </div>
       ) : null}
 
-      {/* Primary Mobile/Desktop Execute CTA */}
       <button
         type="button"
         id="execute-protected-bet-btn"
@@ -520,14 +518,14 @@ export function ProtectedBetTicket({
         {!activePubkey
           ? "Connect Wallet to Trade"
           : capabilities.isPaused
-            ? "New Entries Paused"
+            ? "New Orders Paused"
             : isQuoteStale
-              ? "Refreshing Live Quote..."
+              ? "Updating Prices..."
               : isBusy
                 ? lifecycle.label
                 : preview
                   ? `Buy Protected Bet · ${formatUsdc(preview.effectiveSpend)}`
-                  : "Enter Budget"}
+                  : "Enter Amount"}
       </button>
     </div>
   );

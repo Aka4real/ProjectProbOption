@@ -200,8 +200,8 @@ export function WalletConnectSheet() {
       title={activePubkey ? "Wallet & Network" : "Connect Wallet"}
       subtitle={
         capabilities.isDevnetSandbox
-          ? "Devnet Sandbox · Play mUSDC only"
-          : "Mainnet Beta · $25 max notional per transaction"
+          ? "Testnet · Free play funds"
+          : "Mainnet · $25 max per trade"
       }
     >
       <div className="space-y-4">
@@ -213,7 +213,7 @@ export function WalletConnectSheet() {
                 <span className="text-[14px] font-semibold text-[#141413]">{activeWalletName}</span>
               </div>
               <Badge tone={activeWalletKind === "burner" ? "warning" : "brand"}>
-                {activeWalletKind === "burner" ? "DEVNET BURNER" : "CONNECTED"}
+                {activeWalletKind === "burner" ? "PRACTICE WALLET" : "CONNECTED"}
               </Badge>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -232,14 +232,14 @@ export function WalletConnectSheet() {
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div className="rounded-xl border border-[#E7E5E0] bg-white p-2.5">
                 <p className="text-[11px] font-medium text-[#8A8680]">
-                  {capabilities.isDevnetSandbox ? "devUSDC Balance" : "USDC Balance"}
+                  {capabilities.isDevnetSandbox ? "Play Balance" : "USDC Balance"}
                 </p>
                 <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-[#141413]">
                   {balances ? formatUsdc(balances.usdc) : "--"}
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0] bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">SOL (Fees)</p>
+                <p className="text-[11px] font-medium text-[#8A8680]">SOL (Network Fees)</p>
                 <p
                   className={`mt-0.5 font-mono text-[15px] font-semibold tabular-nums ${
                     balances && balances.sol < 0.002 ? "text-[#B91C1C]" : "text-[#141413]"
@@ -336,13 +336,13 @@ export function WalletConnectSheet() {
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#141413]">
                 <Flame className="h-4 w-4 text-[#B45309]" />
-                1-Tap Devnet Judge Sandbox
+                Instant Practice Wallet
               </span>
-              <Badge tone="warning">DEVNET ONLY</Badge>
+              <Badge tone="warning">TESTNET ONLY</Badge>
             </div>
             <p className="text-[12px] leading-4 text-[#57534E]">
-              Creates a browser keypair funded with devUSDC + test SOL for instant Devnet testing.
-              Never used on Mainnet.
+              Creates a temporary browser wallet loaded with free play funds so you can try trading
+              immediately.
             </p>
             <button
               id="wallet-activate-burner"
@@ -352,8 +352,8 @@ export function WalletConnectSheet() {
               className="flex h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:opacity-60"
             >
               {burnerStatus === "funding"
-                ? "Funding Burner..."
-                : "Use Browser Burner Wallet"}
+                ? "Setting up wallet..."
+                : "Use Practice Wallet"}
             </button>
           </div>
         ) : null}

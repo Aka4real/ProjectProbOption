@@ -456,7 +456,7 @@ function InnerAppProvider({
     activeWalletKind === "adapter"
       ? walletAdapter.wallet?.adapter.name ?? "Wallet"
       : activeWalletKind === "burner"
-        ? "Devnet Burner"
+        ? "Practice Wallet"
         : null;
 
   const pushToast = useCallback((toast: Omit<ToastMessage, "id">) => {
@@ -660,7 +660,7 @@ function InnerAppProvider({
       const authorityStr =
         curated?.resolutionAuthority ||
         mAcc?.authority.toBase58() ||
-        "Spark $PREDICT Market Creator Authority";
+        "Market Creator";
       const inferred = inferResolutionMetadata(question, authorityStr, clusterLabel);
 
       const seriesViews: SeriesView[] = matchingSeries.map((s) => {
@@ -779,9 +779,13 @@ function InnerAppProvider({
         category: custom?.category ?? curated?.category ?? inferred.category,
         resolutionAuthority: curated?.resolutionAuthority ?? inferred.resolutionAuthority,
         resolutionAuthorityLabel:
-          curated?.resolutionAuthorityLabel ?? inferred.resolutionAuthorityLabel,
+          curated?.resolutionAuthorityLabel ?? "Resolved by Market Creator",
         resolutionSource: curated?.resolutionSource ?? inferred.resolutionSource,
-        resolutionDisclosure: curated?.resolutionDisclosure ?? inferred.resolutionDisclosure,
+        resolutionDisclosure:
+          curated?.resolutionDisclosure ??
+          (network === "mainnet"
+            ? "Settled after the event deadline using the listed reference source. Mainnet orders are capped at $25 per trade."
+            : "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value."),
         yesMint: mAcc?.yesMint.toBase58() ?? null,
         noMint: mAcc?.noMint.toBase58() ?? null,
         spotYes: st?.price ?? null,
@@ -1346,25 +1350,25 @@ function InnerAppProvider({
       setWalletModalOpen(false);
 
       if (finalBal.sol < 0.002) {
-        setBurnerError(solRes?.reason ?? "Burner needs Devnet SOL for gas fees.");
+        setBurnerError(solRes?.reason ?? "Practice wallet needs a small amount of test SOL for network fees.");
         pushToast({
           tone: "warning",
-          title: "Burner Ready — Needs Devnet SOL",
-          description: `Balance: ${finalBal.usdc.toFixed(0)} devUSDC · 0.000 SOL. ${solRes?.reason ?? "Use the SOL faucet bar above to claim free Devnet SOL."}`,
+          title: "Practice Wallet Ready — Needs Test SOL",
+          description: `Balance: $${finalBal.usdc.toFixed(0)} play funds · 0.000 SOL. Use the top bar to get free test SOL.`,
         });
       } else if (fund && fund.funded) {
         pushToast({
           tone: "brand",
-          title: "Devnet Burner Wallet Funded",
-          description: `Balance: ${finalBal.usdc.toFixed(2)} devUSDC · ${finalBal.sol.toFixed(3)} SOL. Ready for 1-tap sandbox trades.`,
+          title: "Practice Wallet Funded",
+          description: `Balance: $${finalBal.usdc.toFixed(2)} play funds · ${finalBal.sol.toFixed(3)} SOL. Ready to trade.`,
           signature: fund.signature,
           network: "devnet",
         });
       } else {
         pushToast({
           tone: "brand",
-          title: "Devnet Burner Connected",
-          description: `Balance: ${finalBal.usdc.toFixed(2)} devUSDC · ${finalBal.sol.toFixed(3)} SOL.`,
+          title: "Practice Wallet Connected",
+          description: `Balance: $${finalBal.usdc.toFixed(2)} play funds · ${finalBal.sol.toFixed(3)} SOL.`,
         });
       }
     } catch (err) {
@@ -1395,15 +1399,15 @@ function InnerAppProvider({
     if (usdcRes.funded || solRes?.funded) {
       pushToast({
         tone: "brand",
-        title: "Burner Topped Up",
-        description: `Balance: ${b.usdc.toFixed(2)} devUSDC · ${b.sol.toFixed(3)} SOL`,
+        title: "Play Funds Added",
+        description: `Balance: $${b.usdc.toFixed(2)} play funds · ${b.sol.toFixed(3)} SOL`,
         signature: solRes?.signature ?? (usdcRes.funded ? usdcRes.signature : undefined),
         network: "devnet",
       });
     } else {
-      const reason = solRes?.reason || (!usdcRes.funded ? usdcRes.reason : "Faucet rate-limited");
+      const reason = solRes?.reason || (!usdcRes.funded ? usdcRes.reason : "Please try again shortly");
       setBurnerError(reason);
-      pushToast({ tone: "warning", title: "Faucet Notice", description: reason });
+      pushToast({ tone: "warning", title: "Top-Up Notice", description: reason });
     }
   }, [burnerKeypair, connection, network, pushToast, requestDevnetSolDrip]);
 
@@ -1416,8 +1420,8 @@ function InnerAppProvider({
     setBalances(null);
     pushToast({
       tone: "info",
-      title: "Burner Wallet Reset",
-      description: "Cleared local sandbox key. Tap 'Use Burner' to generate a fresh wallet.",
+      title: "Practice Wallet Reset",
+      description: "Cleared your temporary practice wallet. Tap 'Try with $1,000 Play Funds' to start fresh.",
     });
   }, [network, pushToast]);
 
@@ -1501,17 +1505,17 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect Solflare, Phantom, Backpack, or Devnet Burner to execute.");
+        throw new Error("Connect a wallet to continue.");
       }
 
       if (Date.now() > params.quoteExpiresAtMs) {
         params.onLifecycle?.({
           phase: "quote_expired",
-          label: "Quote expired (>15s). Refreshing...",
-          error: "Quote expired",
+          label: "Prices updated. Refreshing...",
+          error: "Price expired",
         });
         void refreshAll();
-        throw new Error("Quote expired (>15s stale). Please refresh quote before signing.");
+        throw new Error("Prices updated while waiting. Please try again.");
       }
 
       const rawBytes = Uint8Array.from(atob(params.txBase64), (c) => c.charCodeAt(0));
@@ -1521,7 +1525,7 @@ function InnerAppProvider({
         phase: "awaiting_signature",
         label:
           activeWalletKind === "burner"
-            ? "Signing with Devnet Burner..."
+            ? "Confirming with Practice Wallet..."
             : `Confirm in ${activeWalletName ?? "Wallet"}...`,
       });
 
@@ -1531,12 +1535,12 @@ function InnerAppProvider({
         } else if (walletAdapter.signTransaction) {
           tx = await walletAdapter.signTransaction(tx);
         } else {
-          throw new Error("Connected wallet does not support VersionedTransaction signing.");
+          throw new Error("Your wallet does not support signing this transaction.");
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        params.onLifecycle?.({ phase: "wallet_rejected", label: "Signature cancelled", error: msg });
-        pushToast({ tone: "warning", title: "Signature Cancelled", description: msg });
+        params.onLifecycle?.({ phase: "wallet_rejected", label: "Cancelled", error: msg });
+        pushToast({ tone: "warning", title: "Approval Cancelled", description: msg });
         throw err;
       }
 
@@ -1565,30 +1569,30 @@ function InnerAppProvider({
           "confirmed",
         );
         if (conf.value.err) {
-          throw new Error(`On-chain execution error: ${JSON.stringify(conf.value.err)}`);
+          throw new Error("Transaction could not be completed on Solana.");
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (/timeout|expired/i.test(msg)) {
           params.onLifecycle?.({
             phase: "confirmation_timeout",
-            label: "Confirmation timed out — check Solscan",
+            label: "Still confirming — check Solscan",
             signature,
             error: msg,
           });
           pushToast({
             tone: "warning",
             title: "Confirmation Pending",
-            description: "Check transaction status directly on Solscan.",
+            description: "Check transaction status on Solscan.",
             signature,
             network,
           });
           throw err;
         }
-        params.onLifecycle?.({ phase: "tx_failed", label: "Transaction reverted", signature, error: msg });
+        params.onLifecycle?.({ phase: "tx_failed", label: "Transaction did not go through", signature, error: msg });
         pushToast({
           tone: "danger",
-          title: `${params.label} Reverted`,
+          title: `${params.label} Failed`,
           description: msg,
           signature,
           network,
@@ -1596,11 +1600,11 @@ function InnerAppProvider({
         throw err;
       }
 
-      params.onLifecycle?.({ phase: "finalized", label: "Confirmed on Solana", signature });
+      params.onLifecycle?.({ phase: "finalized", label: "Confirmed", signature });
       pushToast({
         tone: "brand",
         title: `${params.label} Confirmed`,
-        description: "Settled atomically on Solana.",
+        description: "Completed on Solana.",
         signature,
         network,
       });
@@ -1646,22 +1650,22 @@ function InnerAppProvider({
       if (lamports !== null && lamports < 500_000) {
         const msg =
           network === "devnet"
-            ? "Insufficient SOL (0.000 SOL) for Solana gas fees & ATA rent. Tap 'Fund' or claim free Devnet SOL at faucet.solana.com."
-            : "Insufficient SOL for Solana transaction fees & account rent.";
+            ? "Not enough test SOL for network fees. Tap 'Top Up' or get free test SOL from the Solana faucet."
+            : "Not enough SOL in your wallet for Solana network fees.";
         params.onLifecycle?.({
           phase: "simulation_failed",
-          label: "Insufficient SOL for fees",
+          label: "Not enough SOL for network fees",
           error: msg,
         });
         pushToast({
           tone: "danger",
-          title: "Insufficient SOL for Gas Fees",
+          title: "Not Enough SOL",
           description: msg,
         });
         throw new Error(msg);
       }
 
-      params.onLifecycle?.({ phase: "simulating", label: "Simulating CU & Slippage..." });
+      params.onLifecycle?.({ phase: "simulating", label: "Preparing order..." });
       const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
       const allIxs = [
         ComputeBudgetProgram.setComputeUnitLimit({ units: 1_200_000 }),
@@ -1683,20 +1687,19 @@ function InnerAppProvider({
       if (sim.value.err) {
         const nonEmptyLogs = (sim.value.logs ?? []).filter((line) => line.trim().length > 0);
         const errCode = JSON.stringify(sim.value.err);
-        const logSummary =
-          nonEmptyLogs.length > 0
-            ? nonEmptyLogs.slice(-3).join(" | ")
-            : errCode.includes("AccountNotFound")
-              ? "Wallet has 0 SOL for Solana fees & account rent. Fund Devnet SOL first."
-              : `Transaction simulation error: ${errCode}`;
+        const logSummary = errCode.includes("AccountNotFound")
+          ? "Your wallet needs a small amount of SOL for network fees."
+          : nonEmptyLogs.some((l) => /insufficient/i.test(l))
+            ? "Insufficient funds to complete this order."
+            : "Unable to complete order. Please check your balance and try again.";
         params.onLifecycle?.({
           phase: "simulation_failed",
-          label: "Simulation failed",
+          label: "Order check failed",
           error: logSummary,
         });
         pushToast({
           tone: "danger",
-          title: "Simulation Failed",
+          title: "Unable to Place Order",
           description: logSummary,
         });
         throw new Error(logSummary);
@@ -1817,7 +1820,7 @@ function InnerAppProvider({
       if (shouldTryDevnetSponsor) {
         params.onLifecycle?.({
           phase: "simulating",
-          label: "Deploying option chain on Devnet...",
+          label: "Listing market options...",
         });
         const sponsorRes = await fetch("/api/devnet/list-market", {
           method: "POST",
@@ -1835,8 +1838,8 @@ function InnerAppProvider({
         if (sponsorRes && sponsorRes.status !== 503) {
           const sponsorJson = await sponsorRes.json();
           if (!sponsorRes.ok) {
-            const errMsg = sponsorJson.error ?? "Devnet option chain deployment failed";
-            params.onLifecycle?.({ phase: "tx_failed", label: "Deployment failed", error: errMsg });
+            const errMsg = sponsorJson.error ?? "Could not list options for this market";
+            params.onLifecycle?.({ phase: "tx_failed", label: "Listing failed", error: errMsg });
             throw new Error(errMsg);
           }
 
@@ -1853,13 +1856,13 @@ function InnerAppProvider({
           setSelectedMarketId(`${network}-mkt-${finalPda.slice(0, 8)}`);
           params.onLifecycle?.({
             phase: "finalized",
-            label: "Option chain live on Solana!",
+            label: "Market options are live!",
             signature: sponsorJson.signatures?.[0],
           });
           pushToast({
             tone: "brand",
-            title: "Option Chain Deployed On-Chain",
-            description: `${sponsorJson.totalSeriesCount} Call & Put series live on "${sponsorJson.question}".`,
+            title: "Market Listed",
+            description: `${sponsorJson.totalSeriesCount} Call & Put options live on "${sponsorJson.question}".`,
             signature: sponsorJson.signatures?.[0],
             network: "devnet",
           });
@@ -1867,31 +1870,31 @@ function InnerAppProvider({
         }
       }
 
-      // Path B: Direct 100% Permissionless Client Wallet Execution (Solflare / Phantom / Backpack / Funded Burner)
+      // Path B: Direct permissionless client wallet execution
       if (!activePubkey) {
         setWalletModalOpen(true);
         throw new Error(
           network === "devnet"
-            ? "Connect Solflare, Phantom, Backpack, or a SOL-funded Burner Wallet to deploy option series."
-            : "Connect Solflare, Phantom, or Backpack to deploy option series on Mainnet.",
+            ? "Connect a wallet or enable your Practice Wallet to add options."
+            : "Connect Solflare, Phantom, or Backpack to add options.",
         );
       }
 
       if (!programExecutable) {
         throw new Error(
-          `ProbOption V3.1 program (${PROB_OPTION_PROGRAM_ID_STR.slice(0, 6)}…) is not yet deployed on Mainnet-beta. Switch to Devnet Sandbox to deploy live option chains today.`,
+          "Options listing is not live on Mainnet yet. Switch to Testnet to add markets right now.",
         );
       }
 
       const walletLamports = await connection.getBalance(activePubkey, "confirmed").catch(() => 0);
       if (walletLamports < Math.floor(estRentSol * LAMPORTS_PER_SOL * 0.9)) {
-        const msg = `Deploying ${estSeriesCount} zero-copy OptionSeries vaults requires ~${estRentSol.toFixed(2)} SOL rent (wallet has ${(walletLamports / LAMPORTS_PER_SOL).toFixed(3)} SOL).${
+        const msg = `Listing ${estSeriesCount} options needs ~${estRentSol.toFixed(2)} SOL for Solana account setup (your wallet has ${(walletLamports / LAMPORTS_PER_SOL).toFixed(3)} SOL).${
           network === "devnet"
-            ? " Switch to 'ATM Pair (2 Series · ~0.08 SOL)' or top up free Devnet SOL at faucet.solana.com."
+            ? " Try a smaller strike preset or top up free Testnet SOL at faucet.solana.com."
             : ""
         }`;
-        params.onLifecycle?.({ phase: "simulation_failed", label: "Insufficient SOL for vault rent", error: msg });
-        pushToast({ tone: "warning", title: "Insufficient SOL for Series Rent", description: msg });
+        params.onLifecycle?.({ phase: "simulation_failed", label: "Not enough SOL", error: msg });
+        pushToast({ tone: "warning", title: "More SOL Needed", description: msg });
         throw new Error(msg);
       }
 
@@ -1907,7 +1910,7 @@ function InnerAppProvider({
           depositUsdc: params.createNewMarket.depositUsdc,
         });
         const createSig = await executeInstructionsDirect({
-          label: "Create $PREDICT Market",
+          label: "Create Market",
           instructions: builtMarket.instructions,
           quoteExpiresAtMs: Date.now() + 60_000,
           txType: "create_market",
@@ -1920,17 +1923,17 @@ function InnerAppProvider({
       } else if (params.marketPda) {
         targetMarketPda = new PublicKey(params.marketPda.trim());
       } else {
-        throw new Error("Provide a $PREDICT Market PDA or new market specification.");
+        throw new Error("Enter an existing market address or create a new market.");
       }
 
       let mAcc = await sdk.pmAmm.fetchMarket(targetMarketPda);
       if (!mAcc) {
-        throw new Error("$PREDICT market account was not found on this cluster.");
+        throw new Error("Market was not found on this network.");
       }
       const nowSec = Math.floor(Date.now() / 1000);
       const st = marketState(mAcc, nowSec);
       if (st.resolved || st.expired) {
-        throw new Error("Cannot list options on a resolved or expired $PREDICT market.");
+        throw new Error("Cannot add options to a market that has already ended.");
       }
 
       const existingSeries = await sdk.fetchAllSeries().catch(() => []);
@@ -1965,8 +1968,8 @@ function InnerAppProvider({
         const sig = await executeInstructionsDirect({
           label:
             chainPlan.batches.length > 1
-              ? `Deploy Option Chain (${i + 1}/${chainPlan.batches.length})`
-              : "Deploy Call & Put Series",
+              ? `List Options (${i + 1}/${chainPlan.batches.length})`
+              : "List Call & Put Options",
           instructions: chainPlan.batches[i],
           quoteExpiresAtMs: Date.now() + 60_000,
           txType: "create_series",
@@ -1976,7 +1979,7 @@ function InnerAppProvider({
         signatures.push(sig);
       }
 
-      // Optional initial BVN ask seeding from connected wallet
+      // Optional initial offer seeding from connected wallet
       if (params.seedInitialAsks && st.lEff > 0) {
         for (const target of chainPlan.targetSeries) {
           const liveSeries = await sdk.fetchSeries(target.seriesPda);
@@ -2021,7 +2024,7 @@ function InnerAppProvider({
               now,
             });
             const sig = await executeInstructionsDirect({
-              label: `Seed ${target.strikeBps / 100}¢ Call Ask`,
+              label: `List ${target.strikeBps / 100}¢ Call Offer`,
               instructions: cc.instructions,
               quoteExpiresAtMs: Date.now() + 60_000,
               txType: "earn_covered_call",
@@ -2041,7 +2044,7 @@ function InnerAppProvider({
               pricePerUnitRaw: askPriceRaw,
             });
             const sig = await executeInstructionsDirect({
-              label: `Seed ${target.strikeBps / 100}¢ Put Ask`,
+              label: `List ${target.strikeBps / 100}¢ Put Offer`,
               instructions: csp,
               quoteExpiresAtMs: Date.now() + 60_000,
               txType: "earn_cash_secured_put",
@@ -2072,7 +2075,7 @@ function InnerAppProvider({
 
       params.onLifecycle?.({
         phase: "finalized",
-        label: "Option chain deployed!",
+        label: "Market options listed!",
         signature: signatures[signatures.length - 1],
       });
       return { marketPda: finalPdaStr, signatures };
@@ -2110,14 +2113,11 @@ function InnerAppProvider({
         });
         if (res.status !== 503) {
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error ?? "Shock failed");
+          if (!res.ok) throw new Error(data.error ?? "Price move failed");
           pushToast({
             tone: "warning",
-            title:
-              direction === "pump_yes"
-                ? "Breaking News Shock: YES Surged"
-                : "Breaking News Shock: YES Crashed",
-            description: `Spot moved ${(data.spotBefore * 100).toFixed(1)}% → ${(data.spotAfter * 100).toFixed(1)}% (Devnet Sandbox only).`,
+            title: direction === "pump_yes" ? "YES Odds Moved Up" : "YES Odds Moved Down",
+            description: `Market odds moved ${(data.spotBefore * 100).toFixed(1)}% → ${(data.spotAfter * 100).toFixed(1)}%.`,
             signature: data.signature,
             network: "devnet",
           });
@@ -2128,14 +2128,14 @@ function InnerAppProvider({
         if (!burnerKeypair) {
           pushToast({
             tone: "warning",
-            title: "Activate Burner or Start Shock Worker",
-            description: "Tap '1-Tap Burner Wallet' first to simulate a live Devnet Breaking News Shock directly on-chain.",
+            title: "Enable Practice Wallet First",
+            description: "Activate your Practice Wallet to place a testnet market move.",
           });
           return;
         }
         const marketPda = new PublicKey(selectedMarket.marketPda);
         const mAcc = await sdk.pmAmm.fetchMarket(marketPda);
-        if (!mAcc) throw new Error("Devnet market not found");
+        if (!mAcc) throw new Error("Market not found");
         const swapDir = direction === "pump_yes" ? "usdcToYes" : "usdcToNo";
         const built = await sdk.pmAmm.buildSwapIxs({
           signer: burnerKeypair.publicKey,
@@ -2146,7 +2146,7 @@ function InnerAppProvider({
           slippageBps: 500,
         });
         await executeInstructionsDirect({
-          label: "Devnet Breaking News Shock",
+          label: "Market Trade",
           instructions: built.instructions,
           quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
           txType: "devnet_shock",
@@ -2155,7 +2155,7 @@ function InnerAppProvider({
       } catch (err) {
         pushToast({
           tone: "danger",
-          title: "Shock Simulation Failed",
+          title: "Action Failed",
           description: err instanceof Error ? err.message : String(err),
         });
       } finally {
@@ -2165,7 +2165,7 @@ function InnerAppProvider({
     [apiOnline, burnerKeypair, executeInstructionsDirect, network, pushToast, refreshAll, sdk, selectedMarket],
   );
 
-  // ---- Resolution-Aware Event Perpetuals Client Wallet Actions (prob_perps) ----
+  // ---- Perpetual Markets Client Wallet Actions ----
 
   const deployPerpMarketWithLp = useCallback(
     async (params: {
@@ -2176,12 +2176,10 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect a wallet first to deploy an Event Perp market.");
+        throw new Error("Connect a wallet first to activate this perpetual market.");
       }
       if (!perpProgramExecutable) {
-        throw new Error(
-          `prob_perps program (${PROB_PERPS_PROGRAM_ID_STR.slice(0, 6)}…) is not yet deployed on ${network}.`,
-        );
+        throw new Error("Perpetuals are not live on this network yet.");
       }
       const pmAmmMarket = new PublicKey(params.pmAmmMarketPda);
       const yesMint = new PublicKey(params.yesMint);
@@ -2201,7 +2199,7 @@ function InnerAppProvider({
         ixs.push(...depIxs);
       }
       return executeInstructionsDirect({
-        label: "Deploy Event Perp + Seed pLP",
+        label: "Activate Perpetual Market",
         instructions: ixs,
         quoteExpiresAtMs: Date.now() + 60_000,
         txType: "perp_create_market",
@@ -2210,7 +2208,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, network, perpProgramExecutable, perpsSdk],
+    [activePubkey, executeInstructionsDirect, perpProgramExecutable, perpsSdk],
   );
 
   const depositPerpLp = useCallback(
@@ -2221,7 +2219,7 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect a wallet first to deposit pLP liquidity.");
+        throw new Error("Connect a wallet first to deposit liquidity.");
       }
       const usdcRaw = BigInt(Math.max(1, Math.round(params.usdcAmount * 1_000_000)));
       const ixs = await perpsSdk.buildDepositLpIxs({
@@ -2230,7 +2228,7 @@ function InnerAppProvider({
         usdcAmountRaw: usdcRaw,
       });
       return executeInstructionsDirect({
-        label: "Deposit Perp pLP",
+        label: "Deposit Pool Liquidity",
         instructions: ixs,
         quoteExpiresAtMs: Date.now() + 60_000,
         txType: "perp_deposit_lp",
@@ -2250,7 +2248,7 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect a wallet first to withdraw pLP shares.");
+        throw new Error("Connect a wallet first to withdraw liquidity.");
       }
       const sharesRaw = BigInt(Math.max(1, Math.round(params.sharesAmount * 1_000_000)));
       const ix = await perpsSdk.buildWithdrawLpIx({
@@ -2259,7 +2257,7 @@ function InnerAppProvider({
         sharesToBurnRaw: sharesRaw,
       });
       return executeInstructionsDirect({
-        label: "Withdraw Perp pLP",
+        label: "Withdraw Pool Liquidity",
         instructions: [ix],
         quoteExpiresAtMs: Date.now() + 60_000,
         txType: "perp_withdraw_lp",
@@ -2283,11 +2281,11 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect a wallet first to open an Event Perp position.");
+        throw new Error("Connect a wallet first to open a perpetual trade.");
       }
       const cfg = await perpsSdk.fetchPerpConfig();
       if (!cfg) {
-        throw new Error("PerpConfig is not initialized on this cluster yet.");
+        throw new Error("Perpetual markets are not active on this network yet.");
       }
       const sideCode = params.side === "long" ? PERP_SIDE_LONG : PERP_SIDE_SHORT;
       const qtyRaw = BigInt(Math.max(1, Math.round(params.qtyContracts * 1_000_000)));
@@ -2310,7 +2308,7 @@ function InnerAppProvider({
         limitPriceBps,
       });
       return executeInstructionsDirect({
-        label: params.side === "long" ? "Open Long YES Perp" : "Open Short YES Perp",
+        label: params.side === "long" ? "Open Long YES Trade" : "Open Short YES Trade",
         instructions: ixs,
         quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
         txType: "perp_open_position",
@@ -2341,7 +2339,7 @@ function InnerAppProvider({
         amountUsdcRaw: amountRaw,
       });
       return executeInstructionsDirect({
-        label: "Add Isolated Perp Margin",
+        label: "Add Position Margin",
         instructions: [ix],
         quoteExpiresAtMs: Date.now() + 60_000,
         txType: "perp_add_margin",
@@ -2364,7 +2362,7 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect a wallet first to close your Event Perp position.");
+        throw new Error("Connect a wallet first to close your trade.");
       }
       const limitPriceBps =
         params.side === "long"
@@ -2379,7 +2377,7 @@ function InnerAppProvider({
         limitPriceBps,
       });
       return executeInstructionsDirect({
-        label: "Close Event Perp Position",
+        label: "Close Perpetual Trade",
         instructions: [ix],
         quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
         txType: "perp_close_position",
@@ -2401,7 +2399,7 @@ function InnerAppProvider({
     }): Promise<string> => {
       if (!activePubkey) {
         setWalletModalOpen(true);
-        throw new Error("Connect a wallet first to settle this Event Perp position.");
+        throw new Error("Connect a wallet first to settle this trade.");
       }
       const ixs = await perpsSdk.buildLiquidateOrSettleIxs({
         keeper: activePubkey,
@@ -2411,7 +2409,7 @@ function InnerAppProvider({
         side: params.side === "long" ? PERP_SIDE_LONG : PERP_SIDE_SHORT,
       });
       return executeInstructionsDirect({
-        label: "Settle Event Perp Position",
+        label: "Settle Perpetual Trade",
         instructions: ixs,
         quoteExpiresAtMs: Date.now() + 60_000,
         txType: "perp_cutoff_settle",

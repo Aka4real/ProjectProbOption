@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  computeBvnJumpRiskPremium,
   computeLiquidationPrice,
   computeMaxLeverage,
   DEFAULT_RAMP_SECS,
@@ -22,7 +21,7 @@ import {
 import { useApp } from "../../features/capabilities/AppContext";
 import type { PerpMarketView, TxLifecycleState } from "../../features/capabilities/types";
 import { solscanTxUrl } from "../../lib/constants";
-import { formatCents, formatProbPct, formatUsdc } from "../../lib/format";
+import { formatProbPct, formatUsdc } from "../../lib/format";
 import { Badge, NumericInput } from "../ui/Primitives";
 import type { PerpPayoffPreviewModel } from "./PerpPayoffAndEnvelopeChart";
 
@@ -62,7 +61,6 @@ export function PerpOrderTicket({
     [market.baseMaxLeverage, market.markPrice, market.rampSecs, market.secsToCutoff],
   );
 
-  // Auto-clamp slider to dynamic L_max(P, tau)
   const effectiveLev = Math.min(levBreakdown.maxLeverage, Math.max(1.0, requestedLev));
 
   useEffect(() => {
@@ -80,20 +78,11 @@ export function PerpOrderTicket({
       : qtyContracts * market.markPrice;
   const liqPrice = computeLiquidationPrice(side, market.markPrice, effectiveLev);
 
-  // On-chain deterministic jump-risk fee + exact BVN gap-through-liquidation Put/Call valuation
   const excessLev = Math.max(0, effectiveLev - 1);
   const onChainJumpFeeBps = Math.min(150, 4 * excessLev * excessLev);
   const cost1xUsdc = qtyContracts * unitCost1x;
   const jumpRiskFeeUsdc = (cost1xUsdc * onChainJumpFeeBps) / 10_000;
-  const bvnIndicativeJumpUsdc =
-    qtyContracts *
-    computeBvnJumpRiskPremium(
-      side,
-      market.indexPrice,
-      liqPrice,
-      Math.max(300, market.eventExpiryTs - Math.floor(Date.now() / 1000)),
-    );
-  const takerFeeUsdc = (cost1xUsdc * 10) / 10_000; // 10 bps default taker fee
+  const takerFeeUsdc = (cost1xUsdc * 10) / 10_000;
   const totalRequiredUsdc = marginUsdc + jumpRiskFeeUsdc + takerFeeUsdc;
 
   const freeLpUsdc = Number(market.solvency.freeLpUsdcRaw) / 1_000_000;
@@ -177,7 +166,7 @@ export function PerpOrderTicket({
       <div
         className="editorial-well grid grid-cols-2 gap-1 rounded-xl p-1"
         role="tablist"
-        aria-label="Event Perp direction"
+        aria-label="Perpetual trade direction"
       >
         <button
           id="perp-side-long"
@@ -196,7 +185,7 @@ export function PerpOrderTicket({
             Long YES
           </span>
           <span className="font-mono text-[11px] tabular-nums opacity-85">
-            Mark {formatProbPct(market.markPrice, 1)}
+            YES {formatProbPct(market.markPrice, 1)}
           </span>
         </button>
 
@@ -222,23 +211,23 @@ export function PerpOrderTicket({
         </button>
       </div>
 
-      {/* Isolated Margin Input */}
+      {/* Margin Input */}
       <NumericInput
         id="perp-margin-input"
-        label={`Isolated Margin (${capabilities.isDevnetSandbox ? "devUSDC" : "USDC"})`}
-        helper={balances ? `Avail: ${formatUsdc(balances.usdc)}` : undefined}
+        label="Margin"
+        helper={balances ? `Balance: ${formatUsdc(balances.usdc)}` : undefined}
         value={marginStr}
         onChange={setMarginStr}
-        suffix={capabilities.isDevnetSandbox ? "devUSDC" : "USDC"}
+        suffix="USDC"
         placeholder="10"
         chips={MARGIN_PRESETS.map((preset) => ({ label: `$${preset}`, value: preset }))}
       />
 
-      {/* Dynamic Resolution-Aware Leverage Slider (1.0x -> L_max(P, tau)) */}
+      {/* Leverage Slider */}
       <div className="space-y-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="perp-leverage-slider" className="text-[12px] font-semibold text-[#141413]">
-            Dynamic Leverage
+            Leverage
           </label>
           <div className="flex items-center gap-1.5 font-mono tabular-nums">
             <span className="text-[15px] font-bold text-[#0F766E]">
@@ -260,27 +249,24 @@ export function PerpOrderTicket({
         />
         <div className="flex items-center justify-between font-mono text-[10.5px] tabular-nums text-[#8A8680]">
           <span>1.0x (No Liq)</span>
-          <span>
-            Boundary {(levBreakdown.boundaryFactor * 100).toFixed(0)}% · Time{" "}
-            {(levBreakdown.timeFactor * 100).toFixed(0)}%
-          </span>
+          <span className="font-sans">Scales automatically near close</span>
           <span>{levBreakdown.maxLeverage.toFixed(1)}x</span>
         </div>
       </div>
 
-      {/* Hero Zero-Bad-Debt Summary Well + Visual Knockout Safety Gauge */}
+      {/* Payout & Liquidation Safety Gauge */}
       <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA]/55 p-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#0F766E]">
             <ShieldCheck className="h-4 w-4" />
-            100% Reserved Max Payout (Zero ADL)
+            Max Profit (100% Backed)
           </span>
           <span className="font-mono text-[14px] font-bold tabular-nums text-[#0F766E]">
             +{formatUsdc(maxProfitUsdc)}
           </span>
         </div>
 
-        {/* Hyperliquid/Drift-inspired Visual Probability Cushion & Knockout Gauge */}
+        {/* Visual Probability Cushion & Liquidation Gauge */}
         {(() => {
           const entryPct = Math.round(market.markPrice * 1000) / 10;
           const liqPct = Math.round(liqPrice * 1000) / 10;
@@ -298,7 +284,7 @@ export function PerpOrderTicket({
           return (
             <div className="rounded-xl border border-[#E7E5E0]/90 bg-white p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-[#57534E]">Knockout Safety Gauge</span>
+                <span className="font-semibold text-[#57534E]">Liquidation Cushion</span>
                 <span
                   className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${healthTone.color}`}
                 >
@@ -308,7 +294,6 @@ export function PerpOrderTicket({
                 </span>
               </div>
               <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#F3F2EE]">
-                {/* Knockout danger zone */}
                 {effectiveLev > 1.001 ? (
                   <div
                     className="absolute top-0 bottom-0 bg-[#B91C1C]/25"
@@ -319,7 +304,6 @@ export function PerpOrderTicket({
                     }
                   />
                 ) : null}
-                {/* Safe cushion band between knockout and entry */}
                 {effectiveLev > 1.001 ? (
                   <div
                     className="absolute top-0 bottom-0 bg-[#0F766E]/30"
@@ -330,14 +314,12 @@ export function PerpOrderTicket({
                     }
                   />
                 ) : null}
-                {/* Knockout marker tick */}
                 {effectiveLev > 1.001 ? (
                   <div
                     className="absolute top-0 bottom-0 w-[2.5px] bg-[#B91C1C]"
                     style={{ left: `${Math.min(99, Math.max(1, liqPct))}%` }}
                   />
                 ) : null}
-                {/* Entry Mark marker dot */}
                 <div
                   className="absolute top-0 bottom-0 w-[3px] rounded-full bg-[#141413]"
                   style={{ left: `${Math.min(99, Math.max(1, entryPct))}%` }}
@@ -357,11 +339,11 @@ export function PerpOrderTicket({
 
         <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E7E5E0]/90 bg-white p-2.5 font-mono tabular-nums">
           <div>
-            <p className="font-sans text-[11px] text-[#8A8680]">Max Loss (Isolated)</p>
+            <p className="font-sans text-[11px] text-[#8A8680]">Max Loss</p>
             <p className="text-[14px] font-bold text-[#B91C1C]">-{formatUsdc(marginUsdc)}</p>
           </div>
           <div className="text-right">
-            <p className="font-sans text-[11px] text-[#8A8680]">Knockout / Liq Price</p>
+            <p className="font-sans text-[11px] text-[#8A8680]">Liquidation Price</p>
             <p className="text-[14px] font-bold text-[#141413]">
               {effectiveLev <= 1.001 ? "None (1x)" : formatProbPct(liqPrice, 1)}
             </p>
@@ -376,39 +358,36 @@ export function PerpOrderTicket({
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span>BVN Jump-Risk Spread (to pLP)</span>
+            <span>Liquidity Fee</span>
             <span className="font-mono tabular-nums text-[#141413]">
-              {formatUsdc(jumpRiskFeeUsdc, 3)}{" "}
-              <span className="text-[10.5px] text-[#8A8680]">
-                (BVN {formatCents(bvnIndicativeJumpUsdc / Math.max(1, qtyContracts), 2)}/ct)
-              </span>
+              {formatUsdc(jumpRiskFeeUsdc, 3)}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Protocol Taker Fee (0.10%)</span>
+            <span>Trading Fee (0.10%)</span>
             <span className="font-mono tabular-nums text-[#141413]">
               {formatUsdc(takerFeeUsdc, 3)}
             </span>
           </div>
           <div className="flex items-center justify-between border-t border-[#E7E5E0]/80 pt-1 font-semibold text-[#141413]">
-            <span>Total Upfront USDC</span>
+            <span>Total Cost</span>
             <span className="font-mono tabular-nums">{formatUsdc(totalRequiredUsdc)}</span>
           </div>
         </div>
       </div>
 
-      {/* Inline Warnings / Unlisted Deployment Prompt */}
+      {/* Inline Warnings / Activation Prompt */}
       {!market.deployedOnChain ? (
         <div className="rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] p-3.5 space-y-2.5 text-[12px] text-[#57534E]">
           <p className="font-semibold text-[#141413]">
             {perpProgramExecutable
-              ? "Event Perp Market Not Yet Initialized On-Chain"
-              : `prob_perps Program Pending ${network === "mainnet" ? "Mainnet" : "Devnet"} Deploy`}
+              ? "Perpetual Trading Not Active Yet"
+              : "Perpetual Trading Coming Soon"}
           </p>
           <p className="leading-4">
             {perpProgramExecutable
-              ? "create_perp_market is 100% permissionless on any live Spark $PREDICT market. Deploy this perp market + initial pLP pool in 1 click."
-              : "Live $PREDICT index, Gaussian-score funding, BVN jump-risk spread, and L_max(P, τ) envelope are computed live from Solana RPC. Deploy prob_perps via Anchor to execute on-chain."}
+              ? "Activate perpetual trading on this market with starting pool liquidity in one click."
+              : "Live market odds, leverage limits, and payoff previews are active. Live order execution is opening soon."}
           </p>
           {perpProgramExecutable ? (
             <button
@@ -426,7 +405,7 @@ export function PerpOrderTicket({
               className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D5E58] disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {isBusy ? lifecycle.label : "Deploy Perp Market + Seed $100 pLP"}
+              {isBusy ? lifecycle.label : "Activate Market ($100 Liquidity)"}
             </button>
           ) : null}
         </div>
@@ -434,8 +413,8 @@ export function PerpOrderTicket({
         <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] p-3 text-[12px] text-[#B45309]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Mainnet Beta enforces a hard <span className="font-mono">${capabilities.maxNotionalUsdc}</span>{" "}
-            contractual face-value cap per transaction. Reduce margin or leverage so size is ≤{" "}
+            Mainnet orders are capped at <span className="font-mono">${capabilities.maxNotionalUsdc}</span>{" "}
+            size per trade. Reduce margin or leverage to stay within{" "}
             <span className="font-mono">{capabilities.maxNotionalUsdc}</span> contracts.
           </span>
         </div>
@@ -443,9 +422,9 @@ export function PerpOrderTicket({
         <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] p-3 text-[12px] text-[#B45309]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Max payout (<span className="font-mono">{formatUsdc(maxProfitUsdc)}</span>) exceeds free
-            pLP reserve (<span className="font-mono">{formatUsdc(freeLpUsdc)}</span>). Deposit USDC
-            on <span className="font-semibold">/earn</span> or reduce size.
+            Max payout (<span className="font-mono">{formatUsdc(maxProfitUsdc)}</span>) exceeds
+            available pool liquidity (<span className="font-mono">{formatUsdc(freeLpUsdc)}</span>).
+            Reduce your trade size to continue.
           </span>
         </div>
       ) : null}
@@ -487,10 +466,10 @@ export function PerpOrderTicket({
         </div>
       ) : null}
 
-      {/* Mandatory Event Perp Risk Disclosure */}
+      {/* Risk Disclosure */}
       <p className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-[11px] leading-4 text-[#57534E]">
-        Isolated margin only: max loss equals posted margin. Positions auto-settle penalty-free at
-        TWAP index 2h before event resolution to prevent binary terminal-jump bad debt.
+        Isolated margin: your maximum loss is the margin you post. Open positions settle
+        automatically without penalty 2 hours before the event ends.
       </p>
 
       {/* Primary CTA */}
@@ -506,15 +485,17 @@ export function PerpOrderTicket({
         }`}
       >
         {!activePubkey
-          ? "Connect Wallet to Trade Event Perps"
+          ? "Connect Wallet to Trade"
           : isBusy
             ? lifecycle.label
             : !market.deployedOnChain
-              ? "Deploy Perp Market Above First"
+              ? perpProgramExecutable
+                ? "Activate Market Above First"
+                : "Opening Soon"
               : market.inCutoffWindow
-                ? "Reduce-Only Cutoff Active"
+                ? "Market Closing Soon"
                 : insufficientUsdc
-                  ? "Insufficient USDC Balance"
+                  ? "Insufficient Balance"
                   : `Open ${effectiveLev.toFixed(1)}x ${side === "long" ? "Long YES" : "Short YES"}`}
       </button>
     </div>

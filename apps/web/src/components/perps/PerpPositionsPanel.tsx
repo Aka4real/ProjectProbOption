@@ -72,10 +72,10 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
-            Open Event Perp Positions
+            Open Perpetual Positions
           </h2>
           <p className="text-[12px] text-[#57534E]">
-            Unpausable exits, margin top-ups &amp; penalty-free pre-resolution cutoff settlement
+            Close anytime, add margin, or settle before event close
           </p>
         </div>
         <Badge tone={perpPositions.length > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
@@ -86,7 +86,7 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
       {!activePubkey ? (
         <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-5 text-center space-y-2.5">
           <p className="text-[13px] font-semibold text-[#141413]">
-            Connect a wallet to view your isolated Event Perp positions
+            Connect a wallet to view your perpetual positions
           </p>
           <button
             type="button"
@@ -99,7 +99,7 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
       ) : perpPositions.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-5 text-center">
           <p className="text-[13px] text-[#57534E]">
-            No open Event Perp positions under this wallet yet.
+            You have no open perpetual positions yet.
           </p>
         </div>
       ) : (
@@ -154,13 +154,13 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                     <p className="font-semibold text-[#141413]">{formatRawUsdc(pos.marginUsdcRaw)}</p>
                   </div>
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Entry → Mark</p>
+                    <p className="font-sans text-[10.5px] text-[#8A8680]">Entry → Now</p>
                     <p className="font-semibold text-[#141413]">
                       {(pos.entryPriceBps / 100).toFixed(1)}¢ → {(pos.markPriceBps / 100).toFixed(1)}¢
                     </p>
                   </div>
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Knockout</p>
+                    <p className="font-sans text-[10.5px] text-[#8A8680]">Liquidation</p>
                     <p className="font-semibold text-[#B91C1C]">
                       {pos.leverage <= 1.01 ? "None" : formatProbPct(pos.liquidationPrice, 1)}
                     </p>
@@ -200,7 +200,7 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                       ) : (
                         <ShieldAlert className="h-3.5 w-3.5" />
                       )}
-                      Settle Cutoff (0% Penalty)
+                      Settle Position
                     </button>
                   ) : (
                     <button
@@ -214,7 +214,7 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                       ) : (
                         <XCircle className="h-3.5 w-3.5" />
                       )}
-                      Close 100%
+                      Close Position
                     </button>
                   )}
                 </div>

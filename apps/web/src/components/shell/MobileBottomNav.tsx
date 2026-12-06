@@ -59,7 +59,7 @@ export function MobileBottomNav() {
         </button>
 
         {renderLink("/earn", "Earn", Activity)}
-        {renderLink("/proof", "Proof", ShieldCheck)}
+        {renderLink("/proof", "Reserves", ShieldCheck)}
       </div>
     </nav>
   );

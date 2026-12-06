@@ -19,24 +19,24 @@ import { HonestExerciseDrawer } from "./HonestExerciseDrawer";
 const TX_TYPE_LABELS: Record<string, { label: string; category: "trading" | "underwriting" }> = {
   protected_bet: { label: "Protected Bet Opened", category: "trading" },
   buy_option: { label: "Option Bought", category: "trading" },
-  early_take_profit: { label: "Instant Take-Profit", category: "trading" },
-  exercise_atomic: { label: "Atomic Exercise", category: "trading" },
-  exercise_physical: { label: "Physical Exercise", category: "trading" },
-  earn_covered_call: { label: "Covered Call Written", category: "underwriting" },
-  earn_cash_secured_put: { label: "Cash-Secured Put Written", category: "underwriting" },
-  perp_open: { label: "Event Perp Opened", category: "trading" },
-  perp_close: { label: "Event Perp Closed", category: "trading" },
-  perp_add_margin: { label: "Perp Margin Top-Up", category: "trading" },
-  perp_liquidate_or_settle: { label: "Perp Settled / Liquidated", category: "trading" },
-  perp_lp_deposit: { label: "Perp LP Deposited", category: "underwriting" },
-  perp_lp_withdraw: { label: "Perp LP Withdrawn", category: "underwriting" },
-  perp_create_market: { label: "Event Perp Market Deployed", category: "underwriting" },
-  post_ask: { label: "Ask Posted", category: "underwriting" },
-  cancel_ask: { label: "Ask Cancelled", category: "underwriting" },
-  settle_writer: { label: "Writer Settled", category: "underwriting" },
-  create_series: { label: "Option Chain Deployed", category: "underwriting" },
-  create_market: { label: "$PREDICT Market Created", category: "underwriting" },
-  devnet_shock: { label: "Devnet News Shock", category: "trading" },
+  early_take_profit: { label: "Instant Sell", category: "trading" },
+  exercise_atomic: { label: "Exercised to USDC", category: "trading" },
+  exercise_physical: { label: "Exercised to YES", category: "trading" },
+  earn_covered_call: { label: "Covered Call Listed", category: "underwriting" },
+  earn_cash_secured_put: { label: "Cash-Secured Put Listed", category: "underwriting" },
+  perp_open: { label: "Perpetual Opened", category: "trading" },
+  perp_close: { label: "Perpetual Closed", category: "trading" },
+  perp_add_margin: { label: "Margin Added", category: "trading" },
+  perp_liquidate_or_settle: { label: "Perpetual Settled", category: "trading" },
+  perp_lp_deposit: { label: "Pool Deposit", category: "underwriting" },
+  perp_lp_withdraw: { label: "Pool Withdrawal", category: "underwriting" },
+  perp_create_market: { label: "Perpetual Market Activated", category: "underwriting" },
+  post_ask: { label: "Offer Posted", category: "underwriting" },
+  cancel_ask: { label: "Offer Cancelled", category: "underwriting" },
+  settle_writer: { label: "Proceeds Claimed", category: "underwriting" },
+  create_series: { label: "Options Enabled", category: "underwriting" },
+  create_market: { label: "Market Created", category: "underwriting" },
+  devnet_shock: { label: "Market Trade", category: "trading" },
 };
 
 export function PositionCard({
@@ -54,7 +54,7 @@ export function PositionCard({
   tpBusy: boolean;
   tpLabel?: string;
 }) {
-  const { apiOnline, isQuoteStale } = useApp();
+  const { isQuoteStale } = useApp();
   const isCall = position.side === "call";
   const strikeLabel = formatStrikeCents(position.strikeBps);
   const nowSec = Math.floor(Date.now() / 1000);
@@ -80,7 +80,7 @@ export function PositionCard({
           </p>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[11px] font-medium text-[#8A8680]">Live BVN Value</p>
+          <p className="text-[11px] font-medium text-[#8A8680]">Est. Value</p>
           <p className="font-mono text-[16px] font-semibold tabular-nums text-[#0F766E]">
             {formatRawUsdc(position.bvnValueUsdcRaw)}
           </p>
@@ -89,19 +89,19 @@ export function PositionCard({
 
       <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#FAF9F6] p-2.5 text-[12px]">
         <div>
-          <p className="text-[#8A8680]">Qty</p>
+          <p className="text-[#8A8680]">Contracts</p>
           <p className="mt-0.5 font-mono font-medium tabular-nums text-[#141413]">
             {formatRawQty(position.qtyRaw)}
           </p>
         </div>
         <div>
-          <p className="text-[#8A8680]">Take-Profit Bid</p>
+          <p className="text-[#8A8680]">Instant Sell</p>
           <p className="mt-0.5 font-mono font-medium tabular-nums text-[#0F766E]">
             {formatRawUsdc(position.earlyTakeProfitUsdcRaw)}
           </p>
         </div>
         <div>
-          <p className="text-[#8A8680]">Net Intrinsic</p>
+          <p className="text-[#8A8680]">Exercise Value</p>
           <p className="mt-0.5 font-mono font-medium tabular-nums text-[#141413]">
             {formatRawUsdc(position.executableIntrinsicUsdcRaw)}
           </p>
@@ -110,11 +110,11 @@ export function PositionCard({
 
       {forfeited > 0n ? (
         <p className="text-[11px] leading-4 text-[#57534E]">
-          Early exercise forfeits{" "}
+          Exercising early gives up{" "}
           <span className="font-mono font-semibold tabular-nums text-[#B91C1C]">
             {formatRawUsdc(forfeited, 4)}
           </span>{" "}
-          of remaining time value. Use Instant Take-Profit to preserve it.
+          of time value. Use Instant Sell to keep it.
         </p>
       ) : null}
 
@@ -125,13 +125,13 @@ export function PositionCard({
           onClick={() => onInstantTakeProfit(position)}
           title={
             isQuoteStale
-              ? "Refreshing live quote..."
-              : "Co-signed atomic keeper buyback preserving time value"
+              ? "Updating live prices..."
+              : "Sell your option early at current market value"
           }
           className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{tpBusy && tpLabel ? tpLabel : "Instant Take-Profit"}</span>
+          <span className="truncate">{tpBusy && tpLabel ? tpLabel : "Instant Sell"}</span>
         </button>
 
         <button
@@ -173,17 +173,17 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
                 : "border border-[#E7E5E0] bg-white text-[#57534E] hover:text-[#141413]"
             }`}
           >
-            {f}
+            {f === "underwriting" ? "Earn" : f}
           </button>
         ))}
       </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center">
-          <p className="text-[14px] font-medium text-[#141413]">No transactions recorded yet</p>
+          <p className="text-[14px] font-medium text-[#141413]">No activity yet</p>
           <p className="mt-1 text-[12px] text-[#57534E]">
-            Confirmed trades, take-profits, exercises, and underwriting actions appear here with
-            direct Solscan proofs.
+            Your confirmed trades, exercises, and pool activity will appear here with Solscan
+            receipts.
           </p>
         </div>
       ) : (
@@ -202,7 +202,7 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-[13px] font-semibold text-[#141413]">{meta.label}</span>
-                    {item.isPmAmmSwap ? <Badge tone="info">$PREDICT Swap</Badge> : null}
+                    {item.isPmAmmSwap ? <Badge tone="info">Market Swap</Badge> : null}
                   </div>
                   <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#8A8680]">
                     {formatRelativeTime(item.blockTime)}
@@ -238,7 +238,7 @@ function useTakeProfitAction() {
     if (!activePubkey) return;
 
     setBusySeriesPda(pos.seriesPda);
-    setLifecycle({ phase: "requesting_quote", label: "Requesting buyback..." });
+    setLifecycle({ phase: "requesting_quote", label: "Preparing sale..." });
     const endpoint = apiOnline ? `${API_BASE_URL}/api/tx/sell-position` : "/api/tx/sell-position";
     let handled = false;
     const track = (s: TxLifecycleState) => {
@@ -259,10 +259,10 @@ function useTakeProfitAction() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Keeper rejected buyback quote");
+      if (!res.ok) throw new Error(data.error ?? "Unable to prepare instant sale");
 
       await executeSignedV0Base64({
-        label: "Instant Take-Profit",
+        label: "Instant Sell",
         txBase64: data.transactionBase64,
         blockhash: data.blockhash,
         lastValidBlockHeight: data.lastValidBlockHeight,
@@ -277,7 +277,7 @@ function useTakeProfitAction() {
       if (!handled) {
         pushToast({
           tone: "danger",
-          title: "Instant Take-Profit Failed",
+          title: "Instant Sell Failed",
           description: err instanceof Error ? err.message : String(err),
         });
       }
@@ -318,7 +318,7 @@ export function PositionsDrawer() {
         open={positionsOpen}
         onClose={() => setPositionsOpen(false)}
         title="Positions & Activity"
-        subtitle="Non-custodial Options & Event Perps · Exits remain 100% live"
+        subtitle="Non-custodial positions · Close or withdraw anytime"
         variant="drawer"
       >
         <div className="space-y-4">
@@ -365,7 +365,7 @@ export function PositionsDrawer() {
               <div>
                 <p className="text-[14px] font-semibold text-[#141413]">Connect wallet to view positions</p>
                 <p className="mt-1 text-[12px] text-[#57534E]">
-                  Your Call/Put SPL option holdings and isolated Event Perp positions live directly on Solana.
+                  Your options and perpetual positions are held directly in your Solana wallet.
                 </p>
               </div>
               <button
@@ -384,8 +384,8 @@ export function PositionsDrawer() {
               <div className="rounded-2xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center">
                 <p className="text-[14px] font-semibold text-[#141413]">No open option positions</p>
                 <p className="mt-1 text-[12px] text-[#57534E]">
-                  Open a 1-Click Protected Bet or Call/Put option on the Trade screen to see live BVN
-                  valuations and instant exit controls here.
+                  Open a Protected Bet or Call/Put option on the Trade screen to see live values and
+                  early exit controls here.
                 </p>
               </div>
             ) : (
@@ -460,13 +460,13 @@ export function InlinePositionsPanel() {
       <div className="pt-4">
         {!activePubkey ? (
           <p className="text-[13px] text-[#57534E]">
-            Connect Solflare, Phantom, Backpack, or the 1-tap Devnet Burner to track live BVN option
-            valuations and Instant Take-Profit bids.
+            Connect a Solana wallet or try the Practice Wallet to track live option values and
+            Instant Sell prices.
           </p>
         ) : positions.length === 0 ? (
           <p className="text-[13px] text-[#57534E]">
-            No active option holdings yet. Execute a Protected Bet or 10x Option on the right to
-            open a non-custodial position.
+            No open option positions yet. Open a Protected Bet or Option on the right to get
+            started.
           </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">

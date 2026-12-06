@@ -128,14 +128,14 @@ export function ActiveAsksAndWriters() {
         });
       } else {
         const series = await sdk.fetchSeries(new PublicKey(seriesPda));
-        if (!series) throw new Error("OptionSeries not found on-chain");
+        if (!series) throw new Error("This option is currently unavailable");
         const ix = await sdk.buildCancelAskIx({
           maker: activePubkey,
           series,
           slotId: BigInt(slotId),
         });
         await executeInstructionsDirect({
-          label: "Cancel Ask",
+          label: "Cancel Offer",
           instructions: [ix],
           quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
           txType: "cancel_ask",
@@ -146,7 +146,7 @@ export function ActiveAsksAndWriters() {
     } catch (err) {
       pushToast({
         tone: "danger",
-        title: "Cancel Ask Failed",
+        title: "Cancel Failed",
         description: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -154,7 +154,6 @@ export function ActiveAsksAndWriters() {
     }
   };
 
-  // Settle Writer is UNPAUSABLE & PERMISSIONLESS (Section 3.3 & Section 4.3.B)
   const handleSettleWriter = async (seriesPda: string, marketPda: string, writer: string) => {
     if (!activePubkey) return;
     const key = `settle-${seriesPda}-${writer}`;
@@ -171,10 +170,10 @@ export function ActiveAsksAndWriters() {
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Settle Writer failed");
+        if (!res.ok) throw new Error(data.error ?? "Claim failed");
 
         await executeSignedV0Base64({
-          label: "Settle & Claim",
+          label: "Claim Proceeds",
           txBase64: data.transactionBase64,
           blockhash: data.blockhash,
           lastValidBlockHeight: data.lastValidBlockHeight,
@@ -185,14 +184,14 @@ export function ActiveAsksAndWriters() {
         });
       } else {
         const series = await sdk.fetchSeries(new PublicKey(seriesPda));
-        if (!series) throw new Error("OptionSeries not found on-chain");
+        if (!series) throw new Error("This option is currently unavailable");
         const ixs = await sdk.buildSettleWriterIxs({
           cranker: activePubkey,
           writer: new PublicKey(writer),
           series,
         });
         await executeInstructionsDirect({
-          label: "Settle & Claim",
+          label: "Claim Proceeds",
           instructions: ixs,
           quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
           txType: "settle_writer",
@@ -203,7 +202,7 @@ export function ActiveAsksAndWriters() {
     } catch (err) {
       pushToast({
         tone: "danger",
-        title: "Settle Writer Failed",
+        title: "Claim Failed",
         description: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -213,13 +212,13 @@ export function ActiveAsksAndWriters() {
 
   return (
     <div className="space-y-5">
-      {/* Unfilled Asks */}
+      {/* Open Offers */}
       <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#141413]">Your Active Unfilled Asks</h2>
+            <h2 className="text-[16px] font-semibold text-[#141413]">Your Open Offers</h2>
             <p className="text-[12px] text-[#57534E]">
-              Cancel anytime to unlock collateral — remains 100% live even if entries are paused.
+              Cancel anytime to immediately unlock your collateral.
             </p>
           </div>
           <Badge tone={myAsks.length > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
@@ -230,8 +229,8 @@ export function ActiveAsksAndWriters() {
         {myAsks.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-4 text-[13px] text-[#57534E]">
             {activePubkey
-              ? "You have no active unfilled asks. Post a Covered Call or Cash-Secured Put on the left to earn upfront USDC premium."
-              : "Connect your wallet to view and cancel your active asks."}
+              ? "You have no open offers. Sell a Covered Call or Cash-Secured Put on the left to earn upfront USDC."
+              : "Connect your wallet to view and manage your open offers."}
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -249,7 +248,7 @@ export function ActiveAsksAndWriters() {
                           {a.side === "call" ? "CALL" : "PUT"} {formatStrikeCents(a.strikeBps)}
                         </Badge>
                         <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
-                          Slot #{a.slotId} · {formatCountdown(a.optionExpiryTs)}
+                          Expires {formatCountdown(a.optionExpiryTs)}
                         </span>
                       </div>
                       <p className="mt-1 text-[13px] font-semibold text-[#141413] line-clamp-1">
@@ -263,25 +262,25 @@ export function ActiveAsksAndWriters() {
                       className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-[#B91C1C]/30 bg-white px-3 text-[12px] font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
                     >
                       <XCircle className="h-3.5 w-3.5" />
-                      {busyKey === key ? "Cancelling..." : "Cancel Ask"}
+                      {busyKey === key ? "Cancelling..." : "Cancel"}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-[12px]">
                     <div>
-                      <span className="text-[#8A8680]">Ask Price</span>
+                      <span className="text-[#8A8680]">Offer Price</span>
                       <p className="font-mono font-semibold tabular-nums text-[#141413]">
                         {formatCents(Number(a.pricePerUnitRaw) / 1_000_000, 2)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#8A8680]">Remaining Qty</span>
+                      <span className="text-[#8A8680]">Remaining</span>
                       <p className="font-mono font-semibold tabular-nums text-[#141413]">
                         {formatRawQty(a.remainingQtyRaw)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[#8A8680]">Locked Collateral</span>
+                      <span className="text-[#8A8680]">Locked</span>
                       <p className="font-mono font-semibold tabular-nums text-[#141413]">
                         {a.side === "call"
                           ? `${formatRawQty(a.lockedCollateralRaw)} YES`
@@ -296,13 +295,13 @@ export function ActiveAsksAndWriters() {
         )}
       </section>
 
-      {/* Assigned / Expired Writer Slots */}
+      {/* Sold Options */}
       <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#141413]">Your Writer Slots</h2>
+            <h2 className="text-[16px] font-semibold text-[#141413]">Your Sold Options</h2>
             <p className="text-[12px] text-[#57534E]">
-              Claim settlement proceeds after assignment or unlock collateral after option expiry.
+              Claim proceeds if exercised or unlock your collateral after expiry.
             </p>
           </div>
           <Badge tone={myWriters.length > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
@@ -312,7 +311,7 @@ export function ActiveAsksAndWriters() {
 
         {myWriters.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-4 text-[13px] text-[#57534E]">
-            No filled writer slots under the connected wallet.
+            No filled option sales under the connected wallet.
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -330,7 +329,7 @@ export function ActiveAsksAndWriters() {
                           {w.side === "call" ? "CALL" : "PUT"} {formatStrikeCents(w.strikeBps)}
                         </Badge>
                         <Badge tone={w.settleable ? "brand" : "muted"}>
-                          {w.settleable ? "SETTLEABLE" : "ACTIVE"}
+                          {w.settleable ? "READY TO CLAIM" : "ACTIVE"}
                         </Badge>
                       </div>
                       <p className="mt-1 text-[13px] font-semibold text-[#141413] line-clamp-1">
@@ -344,27 +343,27 @@ export function ActiveAsksAndWriters() {
                       className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl bg-[#0F766E] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      {busyKey === key ? "Settling..." : "Settle & Claim"}
+                      {busyKey === key ? "Claiming..." : "Claim"}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-[12px]">
                     <div>
-                      <span className="text-[#8A8680]">Unassigned</span>
+                      <span className="text-[#8A8680]">Open</span>
                       <p className="font-mono font-semibold tabular-nums text-[#141413]">
                         {formatRawQty(w.unassignedContractsRaw)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#8A8680]">Assigned</span>
+                      <span className="text-[#8A8680]">Exercised</span>
                       <p className="font-mono font-semibold tabular-nums text-[#0F766E]">
                         {formatRawQty(w.assignedContractsRaw)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[#8A8680]">Epoch</span>
+                      <span className="text-[#8A8680]">Expires</span>
                       <p className="font-mono font-medium tabular-nums text-[#57534E]">
-                        #{w.entryEpoch} / #{w.assignmentEpoch}
+                        {formatCountdown(w.optionExpiryTs)}
                       </p>
                     </div>
                   </div>
@@ -375,12 +374,12 @@ export function ActiveAsksAndWriters() {
         )}
       </section>
 
-      {/* Live On-Chain Orderbook Summary */}
+      {/* Active Market Offers */}
       <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#141413]">
             <Layers className="h-4 w-4 text-[#0F766E]" />
-            Live On-Chain P2P Asks
+            Live Market Offers
           </h3>
           <span className="font-mono text-[12px] tabular-nums text-[#8A8680]">
             {allAsks.length} active
@@ -388,16 +387,16 @@ export function ActiveAsksAndWriters() {
         </div>
 
         {allAsks.length === 0 ? (
-          <p className="text-[12px] text-[#57534E]">No live asks found on this cluster.</p>
+          <p className="text-[12px] text-[#57534E]">No active offers right now.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-[#E7E5E0] text-[#8A8680]">
-                  <th className="py-2 pr-2 font-medium">Series</th>
-                  <th className="py-2 px-2 font-medium">Ask</th>
-                  <th className="py-2 px-2 font-medium">Qty</th>
-                  <th className="py-2 pl-2 text-right font-medium">Maker</th>
+                  <th className="py-2 pr-2 font-medium">Option</th>
+                  <th className="py-2 px-2 font-medium">Price</th>
+                  <th className="py-2 px-2 font-medium">Available</th>
+                  <th className="py-2 pl-2 text-right font-medium">Seller</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E5E0]/70">

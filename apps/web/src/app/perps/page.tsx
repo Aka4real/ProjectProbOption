@@ -100,14 +100,13 @@ export default function PerpsPage() {
     return (
       <div className="editorial-card mx-auto max-w-xl rounded-2xl p-6 text-center space-y-4">
         <Badge tone={network === "mainnet" ? "brand" : "warning"}>
-          {network === "mainnet" ? "MAINNET BETA · $25 CAP" : "DEVNET SANDBOX"}
+          {network === "mainnet" ? "MAINNET" : "TESTNET"}
         </Badge>
         <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#141413]">
-          No Active Event Perp Markets Loaded
+          No Perpetual Markets Loaded
         </h1>
         <p className="text-[14px] leading-6 text-[#57534E]">
-          Switch to Devnet Sandbox or connect to Solana RPC to trade Resolution-Aware Event Perps
-          across live Spark $PREDICT prediction markets.
+          Switch to Testnet or refresh to trade leveraged perpetuals across live prediction markets.
         </p>
         {network === "mainnet" ? (
           <button
@@ -115,7 +114,7 @@ export default function PerpsPage() {
             onClick={() => setNetwork("devnet")}
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0F766E] px-5 text-[14px] font-semibold text-white hover:bg-[#0D5E58]"
           >
-            Switch to Live Devnet Sandbox
+            Switch to Testnet
           </button>
         ) : null}
       </div>
@@ -130,8 +129,8 @@ export default function PerpsPage() {
 
   return (
     <div className="space-y-5">
-      {/* 1. LIVE MULTI-CATEGORY EVENT PERP DISCOVERY STRIP */}
-      <section aria-label="Event Perp market discovery" className="space-y-3">
+      {/* 1. LIVE MULTI-CATEGORY PERPETUAL DISCOVERY STRIP */}
+      <section aria-label="Perpetual market discovery" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {RIBBON_CATEGORIES.map((cat) => {
@@ -188,12 +187,12 @@ export default function PerpsPage() {
               className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#0F766E] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58]"
             >
               <Plus className="h-3.5 w-3.5" />
-              List Market
+              Add Market
             </button>
           </div>
         </div>
 
-        {/* Horizontal Event Perp Switcher Cards with Inline Probability Bar */}
+        {/* Horizontal Perpetual Switcher Cards */}
         <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
           {ribbonMarkets.map((m) => {
             const active = m.pmAmmMarketPda === selectedPerpMarket.pmAmmMarketPda;
@@ -221,11 +220,11 @@ export default function PerpsPage() {
                 <div className="mt-2.5 space-y-1.5 border-t border-[#E7E5E0]/80 pt-2">
                   <div className="flex items-center justify-between font-mono text-[11.5px] tabular-nums">
                     <span className="font-bold text-[#0F766E]">
-                      MARK {formatProbPct(m.markPrice, 1)}
+                      YES {formatProbPct(m.markPrice, 1)}
                     </span>
                     <span className="text-[#57534E]">
                       {m.hourlyFundingBps >= 0 ? "+" : ""}
-                      {m.hourlyFundingBps.toFixed(1)}bp/h
+                      {(m.hourlyFundingBps / 100).toFixed(2)}%/h
                     </span>
                   </div>
                   <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#EAF0FA]">
@@ -243,20 +242,19 @@ export default function PerpsPage() {
         </div>
       </section>
 
-      {/* 2. ASYMMETRIC 12-COL INSTITUTIONAL PERP WORKSPACE */}
+      {/* 2. ASYMMETRIC 12-COL PERPETUAL WORKSPACE */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
-        {/* LEFT COLUMN (7 cols): Event Hero, Telemetry, Dual Chart, Open Perp Positions */}
+        {/* LEFT COLUMN (7 cols) */}
         <div className="space-y-5 lg:col-span-7">
           <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge tone="brand">EVENT PERP · z-SCORE FUNDING</Badge>
-                <Badge tone="info">PREDICT · pm-AMM</Badge>
+                <Badge tone="brand">PERPETUAL</Badge>
                 <Badge tone="muted">{selectedPerpMarket.category}</Badge>
                 {selectedPerpMarket.deployedOnChain ? (
-                  <Badge tone="brand">ZERO-ADL VAULT LIVE</Badge>
+                  <Badge tone="brand">LIVE</Badge>
                 ) : (
-                  <Badge tone="warning">ORACLE INDEX LIVE</Badge>
+                  <Badge tone="warning">PREVIEW</Badge>
                 )}
               </div>
               <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
@@ -277,7 +275,7 @@ export default function PerpsPage() {
               </span>
             </button>
 
-            {/* Dual-Format Rolling Probability Bar */}
+            {/* Dual-Format Probability Bar */}
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2">
@@ -287,12 +285,12 @@ export default function PerpsPage() {
                     className="text-[24px] font-bold tracking-[-0.02em] text-[#0F766E]"
                   />
                   <span className="text-[13px] font-semibold text-[#57534E]">
-                    perp mark YES
+                    perp price YES
                   </span>
                 </div>
                 <div className="flex items-center gap-3 font-mono text-[12px] tabular-nums text-[#57534E]">
                   <span>
-                    Index{" "}
+                    Market{" "}
                     <AnimatedNumber
                       value={selectedPerpMarket.indexPrice * 100}
                       format={(n) => `${n.toFixed(1)}¢`}
@@ -320,10 +318,10 @@ export default function PerpsPage() {
               perpMarket={selectedPerpMarket}
             />
 
-            {/* 4-Metric Institutional Perp Telemetry */}
+            {/* 4-Metric Summary Row */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">Index → Perp Mark</p>
+                <p className="text-[11px] font-medium text-[#8A8680]">Market → Perp</p>
                 <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#0F766E]">
                   {formatProbPct(selectedPerpMarket.indexPrice, 1)} →{" "}
                   {formatProbPct(selectedPerpMarket.markPrice, 1)}
@@ -331,16 +329,16 @@ export default function PerpsPage() {
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
-                  <Activity className="h-3 w-3" /> z-Score Funding / hr
+                  <Activity className="h-3 w-3" /> Hourly Funding
                 </p>
                 <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
                   {selectedPerpMarket.hourlyFundingBps >= 0 ? "+" : ""}
-                  {selectedPerpMarket.hourlyFundingBps.toFixed(2)} bps
+                  {(selectedPerpMarket.hourlyFundingBps / 100).toFixed(3)}%
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
-                  <Layers className="h-3 w-3" /> pLP Pool Equity
+                  <Layers className="h-3 w-3" /> Pool Liquidity
                 </p>
                 <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#425F9B]">
                   {formatRawUsdc(selectedPerpMarket.lpEquityUsdcRaw)}
@@ -348,27 +346,27 @@ export default function PerpsPage() {
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
-                  <Clock className="h-3 w-3" /> 2h Cutoff In
+                  <Clock className="h-3 w-3" /> Closes In
                 </p>
                 <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
                   {selectedPerpMarket.inCutoffWindow
-                    ? "CUTOFF"
+                    ? "CLOSING"
                     : formatCountdown(selectedPerpMarket.resolutionCutoffTs)}
                 </p>
               </div>
             </div>
 
-            {/* Long vs Short OI Skew Bar */}
+            {/* Long vs Short Open Interest Bar */}
             <div className="space-y-1.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6]/70 px-3.5 py-2.5">
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                 <span className="font-semibold text-[#0F766E]">
-                  Long OI: {longOi.toFixed(1)} ({longSharePct}%)
+                  Long: {longOi.toFixed(1)} ({longSharePct}%)
                 </span>
                 <span className="font-sans text-[11px] text-[#8A8680]">
-                  Gaussian Score z = {selectedPerpMarket.indexZ.toFixed(2)}σ
+                  Open Interest
                 </span>
                 <span className="font-semibold text-[#B91C1C]">
-                  Short OI: {shortOi.toFixed(1)} ({100 - longSharePct}%)
+                  Short: {shortOi.toFixed(1)} ({100 - longSharePct}%)
                 </span>
               </div>
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#E7E5E0]">

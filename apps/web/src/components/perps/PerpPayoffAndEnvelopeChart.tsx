@@ -123,7 +123,7 @@ export function PerpPayoffAndEnvelopeChart({
     return (
       <section className="editorial-card rounded-2xl p-5">
         <p className="text-[13px] font-semibold text-[#57534E]">
-          Select an Event Perp market to inspect live payoff, knockout floor, and leverage compression.
+          Select a market to preview your potential profit, liquidation price, and max leverage.
         </p>
       </section>
     );
@@ -156,7 +156,7 @@ export function PerpPayoffAndEnvelopeChart({
     .join(" ");
   const areaPath = `${perpPath} L${xOf(1).toFixed(1)},${zeroY.toFixed(1)} L${xOf(0).toFixed(1)},${zeroY.toFixed(1)} Z`;
 
-  // Envelope SVG paths
+  // Leverage limit SVG paths
   const yOfLev = (lev: number) =>
     padT + ((envelopeData.baseMax + 0.3 - lev) / (envelopeData.baseMax - 0.5)) * innerH;
   const toEnvPath = (arr: Array<{ p: number; lev: number }>) =>
@@ -168,13 +168,13 @@ export function PerpPayoffAndEnvelopeChart({
         <div>
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
             {tab === "payoff"
-              ? "Event Perp Payoff vs. 1x Spot"
-              : "Resolution-Aware Leverage Envelope L_max(P, τ)"}
+              ? "Perpetual Payoff vs. 1x Trade"
+              : "Max Leverage by Market Odds"}
           </h2>
           <p className="text-[12px] text-[#57534E]">
             {tab === "payoff"
-              ? "Hover or drag across [0%, 100%] · Loss strictly capped at isolated margin (zero bad debt)"
-              : "Drag τ hours to cutoff below to simulate automatic leverage compression toward 1x"}
+              ? "Hover or drag across 0%–100% · Your max loss is capped at posted margin"
+              : "Adjust hours remaining to see how max leverage tapers down near close"}
           </p>
         </div>
 
@@ -187,7 +187,7 @@ export function PerpPayoffAndEnvelopeChart({
               tab === "payoff" ? "bg-white text-[#141413] shadow-2xs" : "text-[#57534E]"
             }`}
           >
-            Payoff &amp; Knockout
+            Payoff Preview
           </button>
           <button
             id={`${idPrefix}-tab-envelope`}
@@ -197,16 +197,16 @@ export function PerpPayoffAndEnvelopeChart({
               tab === "envelope" ? "bg-white text-[#141413] shadow-2xs" : "text-[#57534E]"
             }`}
           >
-            L_max Envelope
+            Max Leverage
           </button>
         </div>
       </div>
 
-      {/* Deribit-inspired Time-to-Cutoff Stress Simulator */}
+      {/* Time-Remaining Preview Slider */}
       {tab === "envelope" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-[12px]">
           <label htmlFor={`${idPrefix}-tau-slider`} className="font-semibold text-[#141413]">
-            Time-to-Cutoff Stress (τ)
+            Hours Before Close
           </label>
           <div className="flex flex-1 items-center gap-2.5 min-w-[180px]">
             <span className="font-mono text-[10.5px] text-[#8A8680]">0h</span>
@@ -224,7 +224,7 @@ export function PerpPayoffAndEnvelopeChart({
           </div>
           <div className="flex items-center gap-2 font-mono text-[11.5px] tabular-nums">
             <span className="font-bold text-[#0F766E]">
-              {simHoursToCutoff == null ? "Live τ" : `τ = ${simHoursToCutoff}h`}
+              {simHoursToCutoff == null ? "Live" : `${simHoursToCutoff}h left`}
             </span>
             {simHoursToCutoff != null ? (
               <button
@@ -239,10 +239,10 @@ export function PerpPayoffAndEnvelopeChart({
         </div>
       ) : null}
 
-      {/* Live Scenario Telemetry Strip */}
+      {/* Scenario Readout Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 font-mono text-[12px] tabular-nums">
         <span className="font-semibold text-[#141413]">
-          {hoverProb != null ? "Scenario" : "Entry"} YES = {formatProbPct(inspectP, 1)}
+          {hoverProb != null ? "If YES is" : "Entry YES"} {formatProbPct(inspectP, 1)}
         </span>
         {tab === "payoff" ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -255,26 +255,20 @@ export function PerpPayoffAndEnvelopeChart({
               </strong>
             </span>
             <span className="text-[#57534E]">
-              1x Spot:{" "}
+              1x Trade:{" "}
               <strong className="text-[#425F9B]">{formatSignedUsdc(inspectPayoff.spotPnl)}</strong>
             </span>
             {model.leverage > 1.001 ? (
               <span className="text-[#B45309]">
-                Knockout: <strong>{formatProbPct(model.liqPrice, 1)}</strong>
+                Liq: <strong>{formatProbPct(model.liqPrice, 1)}</strong>
               </span>
             ) : null}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#0F766E]">
-              {simHoursToCutoff == null ? "Live" : "Sim"} L_max:{" "}
+              Max Leverage:{" "}
               <strong>{inspectEnv.maxLeverage.toFixed(2)}x</strong>
-            </span>
-            <span className="text-[#57534E]">
-              4P(1−P) = <strong>{(inspectEnv.boundaryFactor * 100).toFixed(0)}%</strong>
-            </span>
-            <span className="text-[#425F9B]">
-              √(τ/48h) = <strong>{(inspectEnv.timeFactor * 100).toFixed(0)}%</strong>
             </span>
           </div>
         )}
@@ -287,8 +281,8 @@ export function PerpPayoffAndEnvelopeChart({
         role="img"
         aria-label={
           tab === "payoff"
-            ? "Interactive Event Perp Payoff vs 1x Spot chart"
-            : "Resolution-Aware Dynamic Leverage Envelope chart"
+            ? "Interactive perpetual payoff preview chart"
+            : "Max leverage by market odds chart"
         }
         onMouseMove={(e) => updateHoverFromClientX(e.clientX)}
         onMouseLeave={() => setHoverProb(null)}
@@ -520,30 +514,30 @@ export function PerpPayoffAndEnvelopeChart({
           <>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
-              Event Perp ({model.leverage.toFixed(1)}x Isolated)
+              Perpetual ({model.leverage.toFixed(1)}x)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-0.5 w-3 border-t-2 border-dashed border-[#425F9B]" />
-              1x Spot Benchmark
+              1x Trade
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-0.5 w-3 border-t-2 border-dashed border-[#B91C1C]" />
-              Knockout / Liquidation Floor
+              Liquidation Price
             </span>
           </>
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
-              Live Market L_max(P, τ)
+              Current Limit
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-0.5 w-3 border-t-2 border-dashed border-[#425F9B]" />
-              12h Remaining
+              12h Before Close
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-0.5 w-3 border-t-2 border-dashed border-[#C5C1B8]" />
-              ≥48h Full Ceiling (5x)
+              48h+ Before Close (5x)
             </span>
           </>
         )}

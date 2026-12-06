@@ -28,25 +28,25 @@ export interface VenueAdapterDescriptor {
 export const VENUE_ADAPTER_DESCRIPTORS: Record<MarketVenueSource, VenueAdapterDescriptor> = {
   "predict-pm-amm": {
     id: "predict-pm-amm",
-    shortLabel: "PREDICT · pm-AMM",
-    badgeLabel: "LIVE V3.1 EXECUTION",
+    shortLabel: "Predict Markets",
+    badgeLabel: "LIVE",
     status: "live_execution",
-    collateralSpec: "Call locks Spark YES SPL · Put locks USDC SPL",
-    settlementSpec: "Oracle-free physical settlement + atomic 1-tx pm-AMM swap",
-    feeModel: "2.00% $PREDICT USDC-leg swap fee · 0.50% ProbOption buyer fee",
+    collateralSpec: "Backed 1:1 by YES shares and USDC",
+    settlementSpec: "Direct settlement into YES shares or USDC",
+    feeModel: "2.00% market swap fee · 0.50% option fee",
     description:
-      "Native Gaussian-score options layer over all 756+ Spark $PREDICT pm-AMM markets on Solana with 100% permissionless create_series deployment.",
+      "Trade protected bets, options, and perpetuals on live prediction markets.",
   },
   "dflow-kalshi": {
     id: "dflow-kalshi",
-    shortLabel: "DFlow · Kalshi",
-    badgeLabel: "V3.2 SPL OUTCOME ADAPTER",
+    shortLabel: "Kalshi Markets",
+    badgeLabel: "PREVIEW",
     status: "live_oracle_v3_2_adapter",
-    collateralSpec: "Call locks DFlow-wrapped Kalshi YES SPL · Put locks USDC SPL",
-    settlementSpec: "Identical 9-instruction physical vault settlement (zero oracle dependency)",
-    feeModel: "DFlow CLOB execution spread · 0.50% ProbOption buyer fee",
+    collateralSpec: "Backed 1:1 by outcome shares and USDC",
+    settlementSpec: "Direct settlement into outcome shares or USDC",
+    feeModel: "Market spread · 0.50% option fee",
     description:
-      "Multi-venue adapter streaming regulated CFTC binary event probabilities from Kalshi and mapping them to bounded BVN Call & Put chains for Solana SPL outcome tokens.",
+      "Live regulated event probabilities from Kalshi with indicative option pricing.",
   },
 };
 
@@ -57,21 +57,21 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "Will BTC trade above $120k before Dec 15, 2026?",
     category: "Crypto",
     resolutionAuthority: "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw",
-    resolutionAuthorityLabel: "Manual Resolver: ProbOption Devnet Sandbox Authority",
+    resolutionAuthorityLabel: "Resolved by Market Authority",
     resolutionSource: "Pyth BTC/USD Reference Feed",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-sol-200",
     marketPda: "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D",
-    question: "Will SOL close above $200 before Hackathon Judging Ends?",
+    question: "Will SOL close above $200 before Dec 15, 2026?",
     category: "Crypto",
     resolutionAuthority: "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw",
-    resolutionAuthorityLabel: "Manual Resolver: ProbOption Devnet Sandbox Authority",
+    resolutionAuthorityLabel: "Resolved by Market Authority",
     resolutionSource: "Pyth SOL/USD Reference Feed",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-eth-4000",
@@ -79,10 +79,10 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "Will ETH close the month above $4,000?",
     category: "Crypto",
     resolutionAuthority: "EWTDesMX98LrTS5LgtRtnQfi1YPoFoC2WDXLgJEb9F8f",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (EWTD…9F8f)",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Pyth ETH/USD Reference Feed",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-macro-fomc",
@@ -90,10 +90,10 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "Will the Fed cut rates in December 2026?",
     category: "Macro",
     resolutionAuthority: "FLj2hrK9YXj8XyWKZ6NX4Fk38tnFsNLq6dJMokvNewQw",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (FLj2…ewQw)",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Federal Reserve FOMC Official Policy Statement",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-tech-openai",
@@ -101,10 +101,10 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "OpenAI ships a new frontier model this month",
     category: "Tech",
     resolutionAuthority: "EaVMsvjjKQs7qT1uqv4K2vimnpA625XGRxtZg33BgNXd",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (EaVM…gNXd)",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Official OpenAI Release Announcements",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-tech-apple-ios",
@@ -112,10 +112,10 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "Apple releases iOS 26.2 by Dec 9?",
     category: "Tech",
     resolutionAuthority: "FLj2hrK9YXj8XyWKZ6NX4Fk38tnFsNLq6dJMokvNewQw",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (FLj2…ewQw)",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Official Apple Software Release Feed",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-sports-ucl",
@@ -123,10 +123,10 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "Real Madrid finish top 8 in the UCL league phase?",
     category: "Sports",
     resolutionAuthority: "BKPteB48wbbRRmpcKEfjwkNbMhuHgozSG5T31m4vP8Rd",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (BKPt…P8Rd)",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "UEFA Champions League Official Standings",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
     id: "devnet-sports-arsenal",
@@ -134,10 +134,10 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     question: "Arsenal beat Tottenham?",
     category: "Sports",
     resolutionAuthority: "FLj2hrK9YXj8XyWKZ6NX4Fk38tnFsNLq6dJMokvNewQw",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (FLj2…ewQw)",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Premier League Official Full-Time Result",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
 ];
 
@@ -147,11 +147,11 @@ export const CURATED_MAINNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     marketPda: "1hT4RUt8n2sawvHii5oKb1w2CuiYghenc5saioTFpHo",
     question: "SOL +5% by Dec 4 16:00 UTC",
     category: "Crypto",
-    resolutionAuthority: "Spark $PREDICT Market Creator Authority",
-    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Mainnet Authority",
+    resolutionAuthority: "Market Creator Authority",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Pyth Network SOL/USD Reference Feed",
     resolutionDisclosure:
-      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Mainnet Beta enforces a $25 USDC max contractual liability cap per transaction.",
+      "Settled after the event deadline using the listed reference source. Mainnet orders are capped at $25 per trade.",
   },
 ];
 
