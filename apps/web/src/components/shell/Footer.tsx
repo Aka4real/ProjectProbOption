@@ -6,6 +6,7 @@ import { useApp } from "../../features/capabilities/AppContext";
 import {
   GITHUB_REPO_URL,
   PROB_OPTION_PROGRAM_ID_STR,
+  PROB_PERPS_PROGRAM_ID_STR,
   solscanAccountUrl,
 } from "../../lib/constants";
 
@@ -24,9 +25,10 @@ export function Footer() {
         <div className="space-y-2">
           <p className="text-[13px] font-semibold text-[#141413]">ProbOption</p>
           <p className="max-w-md">
-            The open options layer for Solana prediction markets. Fully collateralized Calls &amp;
-            Puts on any <span className="font-mono">$PREDICT</span> outcome, priced in closed form
-            via Bivariate Normal (BVN) integration.
+            The open derivatives layer for Solana prediction markets. Fully collateralized Calls,
+            Puts &amp; Resolution-Aware Event Perps on any{" "}
+            <span className="font-mono">$PREDICT</span> outcome, priced in closed form via Bivariate
+            Normal (BVN) integration.
           </p>
           <p className="text-[#78716C]">
             V3.1 Beta · Unaudited smart contracts ·{" "}
@@ -42,12 +44,17 @@ export function Footer() {
           <ul className="space-y-1.5 font-medium">
             <li>
               <Link href="/" className={linkCls}>
-                Trade options
+                Trade options &amp; protected bets
+              </Link>
+            </li>
+            <li>
+              <Link href="/perps" className={linkCls}>
+                Trade Event Perps (1x–5x)
               </Link>
             </li>
             <li>
               <Link href="/earn" className={linkCls}>
-                Underwrite &amp; earn premium
+                Underwrite options &amp; pLP pools
               </Link>
             </li>
             <li>
@@ -70,7 +77,7 @@ export function Footer() {
           <ul className="space-y-1.5 font-medium">
             <li>
               <Link href="/proof" className={linkCls}>
-                Solvency proof
+                Solvency proof (Options &amp; Perps)
               </Link>
             </li>
             <li>
@@ -85,7 +92,18 @@ export function Footer() {
                 rel="noreferrer"
                 className={linkCls}
               >
-                Program on Solscan
+                prob_option on Solscan
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </li>
+            <li>
+              <a
+                href={solscanAccountUrl(PROB_PERPS_PROGRAM_ID_STR, network)}
+                target="_blank"
+                rel="noreferrer"
+                className={linkCls}
+              >
+                prob_perps on Solscan
                 <ExternalLink className="h-3 w-3" />
               </a>
             </li>

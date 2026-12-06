@@ -16,7 +16,15 @@ import {
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
-import { computeAlpha, computeGreeks, priceCall, pricePut } from "@prob-option/math";
+import {
+  computeAlpha,
+  computeGaussianSkewMark,
+  computeGreeks,
+  computeLiquidationPrice,
+  computeMaxLeverage,
+  priceCall,
+  pricePut,
+} from "@prob-option/math";
 import {
   BPS_DENOM,
   ceilMulDiv,
@@ -28,9 +36,13 @@ import {
   inferResolutionMetadata,
   MAINNET_USDC_MINT,
   marketState,
+  PERP_FUNDING_SCALE,
+  PERP_SIDE_LONG,
   PRICE_SCALE,
   PROB_OPTION_PROGRAM_ID,
+  PROB_PERPS_PROGRAM_ID,
   ProbOptionClient,
+  ProbPerpsClient,
   type RpcFailoverManager,
   SIDE_CALL,
   SIDE_PUT,
@@ -45,6 +57,7 @@ export interface ApiIndexerConfig {
   cluster: ClusterName;
   rpc: RpcFailoverManager;
   sdk: ProbOptionClient;
+  perpsSdk?: ProbPerpsClient;
   db: ProbOptionDb;
   quoteMint: PublicKey;
   markets: CuratedMarketConfig[];
@@ -76,6 +89,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
       status: "ok",
       cluster: cfg.cluster,
       programId: cfg.sdk.programId.toBase58(),
+      perpsProgramId: (cfg.perpsSdk?.programId ?? PROB_PERPS_PROGRAM_ID).toBase58(),
       pmAmmProgramId: cfg.sdk.pmAmm.programId.toBase58(),
       quoteMint: cfg.quoteMint.toBase58(),
       rpc: cfg.rpc.getStatus(),
@@ -94,6 +108,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
           "buy-put",
           "covered-call",
           "cash-secured-put",
+          "event-perp",
         ],
         canUseYield: false,
       },
@@ -1164,6 +1179,206 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
     }
   });
 
+  /** GET /api/perps/markets — Live on-chain Resolution-Aware Event Perp markets & solvency telemetry. */
+  app.get("/api/perps/markets", async (_req, reply) => {
+    try {
+      const perpsSdk = cfg.perpsSdk;
+      const fetchedAtMs = Date.now();
+      const nowSec = Math.floor(fetchedAtMs / 1000);
+      if (!perpsSdk) {
+        return reply.send({ cluster: cfg.cluster, fetchedAtMs, markets: [] });
+      }
+      const perpAccounts = await perpsSdk.fetchAllPerpMarkets().catch(() => []);
+      const curatedByPda = new Map(cfg.markets.map((m) => [m.marketPda, m]));
+      const pmAmmPdas = perpAccounts.map((p) => p.pmAmmMarket);
+      const pmAmmAccs =
+        pmAmmPdas.length > 0
+          ? await cfg.sdk.pmAmm.fetchMarketsBatched(pmAmmPdas).catch(() => pmAmmPdas.map(() => null))
+          : [];
+
+      const items = await Promise.all(
+        perpAccounts.map(async (p, idx) => {
+          const pmPdaStr = p.pmAmmMarket.toBase58();
+          const mAcc = pmAmmAccs[idx] ?? null;
+          const curated = curatedByPda.get(pmPdaStr);
+          const st = mAcc ? marketState(mAcc, nowSec) : null;
+          const question =
+            curated?.question ||
+            (mAcc ? decodeMarketQuestion(mAcc.name) : "") ||
+            `Market ${pmPdaStr.slice(0, 8)}…`;
+          const inferred = inferResolutionMetadata(
+            question,
+            curated?.resolutionAuthority || mAcc?.authority.toBase58() || "Spark $PREDICT",
+            cfg.cluster,
+          );
+          const vaultBal = await cfg.rpc
+            .withReadFailover((c) => getAccount(c, p.usdcVault, "confirmed", TOKEN_PROGRAM_ID))
+            .then((a) => a.amount)
+            .catch(() => 0n);
+
+          const indexPrice = st ? st.price : p.indexPriceBps / 10_000;
+          const secsToCutoff = Math.max(0, p.resolutionCutoffTs - nowSec);
+          const lev = computeMaxLeverage(
+            indexPrice,
+            secsToCutoff,
+            p.rampSecs,
+            p.baseMaxLeverageBps / 10_000,
+          );
+          const skew = computeGaussianSkewMark(
+            indexPrice,
+            Number(p.longOi - p.shortOi) / 1_000_000,
+            Math.max(10, (Number(p.lpEquityUsdc) / 1_000_000) * 2),
+            {
+              kappaZ: p.skewKZScaled / 1_000_000,
+              fundingKBpsHr: p.fundingKBpsHr,
+              maxFundingBpsHr: p.maxFundingBpsHr,
+            },
+          );
+
+          const expectedVault = p.sumLongMargin + p.sumShortMargin + p.lpEquityUsdc;
+          const requiredReserve =
+            p.sumLongMaxProfit + p.sumShortMaxProfit + p.accruedFundingReserveUsdc;
+          const freeLp = p.lpEquityUsdc > requiredReserve ? p.lpEquityUsdc - requiredReserve : 0n;
+          const utilizationPct =
+            p.lpEquityUsdc > 0n
+              ? Math.min(100, Number((requiredReserve * 10_000n) / p.lpEquityUsdc) / 100)
+              : 0;
+
+          return {
+            perpMarketPda: p.address.toBase58(),
+            pmAmmMarketPda: pmPdaStr,
+            question,
+            category: curated?.category ?? inferred.category,
+            yesMint: p.yesMint.toBase58(),
+            quoteMint: p.quoteMint.toBase58(),
+            usdcVault: p.usdcVault.toBase58(),
+            lpMint: p.lpMint.toBase58(),
+            eventExpiryTs: p.eventExpiryTs,
+            resolutionCutoffTs: p.resolutionCutoffTs,
+            rampSecs: p.rampSecs,
+            secsToCutoff,
+            inCutoffWindow: lev.inCutoffWindow,
+            isCutoffSettled: p.isCutoffSettled,
+            settledFinalBps: p.isCutoffSettled ? p.settledFinalBps : null,
+            indexPrice,
+            markPrice: p.isCutoffSettled ? p.settledFinalBps / 10_000 : skew.markPrice,
+            indexZ: skew.indexZ,
+            hourlyFundingBps: skew.hourlyFundingBps,
+            maxLeverage: lev.maxLeverage,
+            baseMaxLeverage: p.baseMaxLeverageBps / 10_000,
+            longOiRaw: p.longOi.toString(),
+            shortOiRaw: p.shortOi.toString(),
+            sumLongMarginRaw: p.sumLongMargin.toString(),
+            sumShortMarginRaw: p.sumShortMargin.toString(),
+            sumLongMaxProfitRaw: p.sumLongMaxProfit.toString(),
+            sumShortMaxProfitRaw: p.sumShortMaxProfit.toString(),
+            lpEquityUsdcRaw: p.lpEquityUsdc.toString(),
+            totalLpSharesRaw: p.totalLpShares.toString(),
+            cumulativeFeesToLpRaw: p.cumulativeFeesToLp.toString(),
+            accruedFundingReserveRaw: p.accruedFundingReserveUsdc.toString(),
+            userLpSharesRaw: "0",
+            solvency: {
+              allSolvent: vaultBal >= expectedVault && p.lpEquityUsdc >= requiredReserve,
+              vaultBalanceRaw: vaultBal.toString(),
+              expectedVaultBalanceRaw: expectedVault.toString(),
+              vaultConserved: vaultBal >= expectedVault,
+              lpEquityRaw: p.lpEquityUsdc.toString(),
+              requiredReserveRaw: requiredReserve.toString(),
+              reserveSolvent: p.lpEquityUsdc >= requiredReserve,
+              freeLpUsdcRaw: freeLp.toString(),
+              utilizationPct,
+            },
+            deployedOnChain: true,
+          };
+        }),
+      );
+
+      return reply.send({
+        cluster: cfg.cluster,
+        fetchedAtMs,
+        expiresAtMs: fetchedAtMs + MAX_QUOTE_AGE_MS,
+        markets: items,
+      });
+    } catch (err) {
+      return reply.code(500).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  /** GET /api/perps/positions/:wallet — Live isolated Event Perp positions for a wallet. */
+  app.get<{ Params: { wallet: string } }>("/api/perps/positions/:wallet", async (req, reply) => {
+    try {
+      const trader = new PublicKey(req.params.wallet);
+      const fetchedAtMs = Date.now();
+      const nowSec = Math.floor(fetchedAtMs / 1000);
+      const perpsSdk = cfg.perpsSdk;
+      if (!perpsSdk) {
+        return reply.send({ wallet: trader.toBase58(), cluster: cfg.cluster, fetchedAtMs, positions: [] });
+      }
+      const [positions, perpMarkets] = await Promise.all([
+        perpsSdk.fetchAllPositions(trader).catch(() => []),
+        perpsSdk.fetchAllPerpMarkets().catch(() => []),
+      ]);
+      const marketByPda = new Map(perpMarkets.map((m) => [m.address.toBase58(), m]));
+      const curatedByPmPda = new Map(cfg.markets.map((m) => [m.marketPda, m]));
+
+      const views = positions.map((pos) => {
+        const mkt = marketByPda.get(pos.perpMarket.toBase58());
+        const isLong = pos.side === PERP_SIDE_LONG;
+        const markBps = mkt
+          ? mkt.isCutoffSettled
+            ? mkt.settledFinalBps
+            : mkt.markPriceBps
+          : pos.entryPriceBps;
+        const diffBps = isLong ? BigInt(markBps - pos.entryPriceBps) : BigInt(pos.entryPriceBps - markBps);
+        const unrealizedPnl = (pos.qty * diffBps) / 10_000n;
+        const cumF = mkt ? (isLong ? mkt.cumFundingLong : mkt.cumFundingShort) : pos.entryCumFunding;
+        const fundingOwed = (pos.qty * (cumF - pos.entryCumFunding)) / (PERP_FUNDING_SCALE * PRICE_SCALE);
+        const netEquity = pos.marginUsdc + unrealizedPnl - fundingOwed;
+        const unitCostBps = isLong ? pos.entryPriceBps : 10_000 - pos.entryPriceBps;
+        const cost1x = (pos.qty * BigInt(unitCostBps)) / 10_000n;
+        const leverage = pos.marginUsdc > 0n ? Number((cost1x * 100n) / pos.marginUsdc) / 100 : 1;
+        const liqPrice = computeLiquidationPrice(
+          isLong ? "long" : "short",
+          pos.entryPriceBps / 10_000,
+          Math.max(1, leverage),
+        );
+        const maint = (cost1x * 500n) / 10_000n;
+        const pmPdaStr = mkt?.pmAmmMarket.toBase58() ?? "";
+
+        return {
+          positionPda: pos.address.toBase58(),
+          perpMarketPda: pos.perpMarket.toBase58(),
+          pmAmmMarketPda: pmPdaStr,
+          question: curatedByPmPda.get(pmPdaStr)?.question ?? `Event Perp ${pmPdaStr.slice(0, 8)}…`,
+          side: isLong ? "long" : "short",
+          qtyRaw: pos.qty.toString(),
+          marginUsdcRaw: pos.marginUsdc.toString(),
+          entryPriceBps: pos.entryPriceBps,
+          markPriceBps: markBps,
+          maxProfitUsdcRaw: pos.maxProfitUsdc.toString(),
+          unrealizedPnlUsdcRaw: unrealizedPnl.toString(),
+          fundingOwedUsdcRaw: fundingOwed.toString(),
+          netEquityUsdcRaw: netEquity.toString(),
+          liquidationPrice: liqPrice,
+          leverage: Math.max(1, leverage),
+          liquidatable: netEquity <= maint,
+          cutoffSettleable: Boolean(mkt && (mkt.isCutoffSettled || nowSec >= mkt.resolutionCutoffTs)),
+          openedTs: pos.openedTs,
+        };
+      });
+
+      return reply.send({
+        wallet: trader.toBase58(),
+        cluster: cfg.cluster,
+        fetchedAtMs,
+        expiresAtMs: fetchedAtMs + MAX_QUOTE_AGE_MS,
+        positions: views,
+      });
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   return app;
 }
 
@@ -1173,6 +1388,9 @@ async function runCli(): Promise<void> {
   const programId = process.env.PROB_OPTION_PROGRAM_ID
     ? new PublicKey(process.env.PROB_OPTION_PROGRAM_ID)
     : PROB_OPTION_PROGRAM_ID;
+  const perpsProgramId = process.env.PROB_PERPS_PROGRAM_ID
+    ? new PublicKey(process.env.PROB_PERPS_PROGRAM_ID)
+    : PROB_PERPS_PROGRAM_ID;
   const port = Number(process.env.API_PORT ?? 8787);
   const dbPath = process.env.SQLITE_DB_PATH ?? "./data/prob_option.sqlite";
 
@@ -1182,6 +1400,11 @@ async function runCli(): Promise<void> {
     connection: rpc.getReadConnection(),
     quoteMint,
     programId,
+  });
+  const perpsSdk = new ProbPerpsClient({
+    connection: rpc.getReadConnection(),
+    quoteMint,
+    programId: perpsProgramId,
   });
   const db = new ProbOptionDb(dbPath);
   const markets = loadCuratedMarkets(cluster);
@@ -1200,6 +1423,7 @@ async function runCli(): Promise<void> {
     cluster,
     rpc,
     sdk,
+    perpsSdk,
     db,
     quoteMint,
     markets,

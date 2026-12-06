@@ -13,6 +13,7 @@ import {
   formatStrikeCents,
 } from "../../lib/format";
 import { Badge, BottomSheet } from "../ui/Primitives";
+import { PerpPositionsPanel } from "../perps/PerpPositionsPanel";
 import { HonestExerciseDrawer } from "./HonestExerciseDrawer";
 
 const TX_TYPE_LABELS: Record<string, { label: string; category: "trading" | "underwriting" }> = {
@@ -23,6 +24,13 @@ const TX_TYPE_LABELS: Record<string, { label: string; category: "trading" | "und
   exercise_physical: { label: "Physical Exercise", category: "trading" },
   earn_covered_call: { label: "Covered Call Written", category: "underwriting" },
   earn_cash_secured_put: { label: "Cash-Secured Put Written", category: "underwriting" },
+  perp_open: { label: "Event Perp Opened", category: "trading" },
+  perp_close: { label: "Event Perp Closed", category: "trading" },
+  perp_add_margin: { label: "Perp Margin Top-Up", category: "trading" },
+  perp_liquidate_or_settle: { label: "Perp Settled / Liquidated", category: "trading" },
+  perp_lp_deposit: { label: "Perp LP Deposited", category: "underwriting" },
+  perp_lp_withdraw: { label: "Perp LP Withdrawn", category: "underwriting" },
+  perp_create_market: { label: "Event Perp Market Deployed", category: "underwriting" },
   post_ask: { label: "Ask Posted", category: "underwriting" },
   cancel_ask: { label: "Ask Cancelled", category: "underwriting" },
   settle_writer: { label: "Writer Settled", category: "underwriting" },
@@ -290,10 +298,11 @@ export function PositionsDrawer() {
     setWalletModalOpen,
     markets,
     positions,
+    perpPositions,
     activity,
   } = useApp();
 
-  const [tab, setTab] = useState<"positions" | "activity">("positions");
+  const [tab, setTab] = useState<"positions" | "perps" | "activity">("positions");
   const [exerciseTarget, setExerciseTarget] = useState<PositionView | null>(null);
   const { busySeriesPda, lifecycle, executeTakeProfit } = useTakeProfitAction();
 
@@ -309,28 +318,38 @@ export function PositionsDrawer() {
         open={positionsOpen}
         onClose={() => setPositionsOpen(false)}
         title="Positions & Activity"
-        subtitle="Non-custodial SPL option tokens · Exits remain 100% live"
+        subtitle="Non-custodial Options & Event Perps · Exits remain 100% live"
         variant="drawer"
       >
         <div className="space-y-4">
           {/* Tabs */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3F2EE] p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F3F2EE] p-1">
             <button
               type="button"
               onClick={() => setTab("positions")}
-              className={`min-h-[40px] rounded-lg text-[13px] font-semibold transition-colors ${
+              className={`min-h-[40px] rounded-lg text-[12px] font-semibold transition-colors ${
                 tab === "positions"
                   ? "bg-white text-[#141413] shadow-2xs"
                   : "text-[#57534E] hover:text-[#141413]"
               }`}
             >
-              Open Positions{" "}
-              <span className="font-mono tabular-nums">({positions.length})</span>
+              Options <span className="font-mono tabular-nums">({positions.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("perps")}
+              className={`min-h-[40px] rounded-lg text-[12px] font-semibold transition-colors ${
+                tab === "perps"
+                  ? "bg-white text-[#141413] shadow-2xs"
+                  : "text-[#57534E] hover:text-[#141413]"
+              }`}
+            >
+              Perps <span className="font-mono tabular-nums">({perpPositions.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("activity")}
-              className={`min-h-[40px] rounded-lg text-[13px] font-semibold transition-colors ${
+              className={`min-h-[40px] rounded-lg text-[12px] font-semibold transition-colors ${
                 tab === "activity"
                   ? "bg-white text-[#141413] shadow-2xs"
                   : "text-[#57534E] hover:text-[#141413]"
@@ -346,7 +365,7 @@ export function PositionsDrawer() {
               <div>
                 <p className="text-[14px] font-semibold text-[#141413]">Connect wallet to view positions</p>
                 <p className="mt-1 text-[12px] text-[#57534E]">
-                  Your Call and Put option holdings are standard SPL tokens held directly in your wallet.
+                  Your Call/Put SPL option holdings and isolated Event Perp positions live directly on Solana.
                 </p>
               </div>
               <button
@@ -384,6 +403,8 @@ export function PositionsDrawer() {
                 ))}
               </div>
             )
+          ) : tab === "perps" ? (
+            <PerpPositionsPanel compact />
           ) : (
             <ActivityList items={activity} />
           )}

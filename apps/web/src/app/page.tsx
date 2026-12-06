@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  ArrowRight,
+  Briefcase,
   ChevronDown,
   ChevronUp,
   Clock,
   ExternalLink,
+  Flame,
   Globe,
   Info,
   Layers,
@@ -32,12 +36,15 @@ export default function TradePage() {
     setNetwork,
     markets,
     kalshiMarkets,
+    positions,
+    perpPositions,
     selectedMarket,
     selectedMarketId,
     setSelectedMarketId,
     loadingMarkets,
     quoteAgeMs,
     openMarketSelector,
+    setPositionsOpen,
   } = useApp();
 
   const [ribbonCategory, setRibbonCategory] = useState<(typeof RIBBON_CATEGORIES)[number]>("All");
@@ -163,6 +170,17 @@ export default function TradePage() {
 
           {/* Multi-Venue Explorer + Permissionless "+ List Market" Actions */}
           <div className="flex items-center gap-2">
+            {/* Compact Mobile Positions Drawer Trigger */}
+            <button
+              id="trade-mobile-positions-btn"
+              type="button"
+              onClick={() => setPositionsOpen(true)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-white px-3 text-[12px] font-semibold text-[#141413] md:hidden"
+            >
+              <Briefcase className="h-3.5 w-3.5 text-[#0F766E]" />
+              <span className="font-mono tabular-nums">{positions.length + perpPositions.length}</span>
+            </button>
+
             {kalshiMarkets.length > 0 ? (
               <button
                 type="button"
@@ -294,9 +312,22 @@ export default function TradePage() {
               </span>
             </button>
 
-            {/* Visual Dual-Outcome Probability Meter */}
-            <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5">
+            {/* Visual Dual-Outcome Probability Meter + Event Perp Bridge */}
+            <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
               <ProbabilityMeter spotYes={selectedMarket.spotYes} />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E0]/80 pt-2.5 text-[12px]">
+                <span className="inline-flex items-center gap-1.5 text-[#57534E]">
+                  <Flame className="h-3.5 w-3.5 text-[#0F766E]" />
+                  Want 1x–5x leveraged Long/Short with Φ⁻¹ funding &amp; zero ADL?
+                </span>
+                <Link
+                  id="trade-bridge-to-perps"
+                  href="/perps"
+                  className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline"
+                >
+                  Trade Event Perp <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
 
             {/* 4-Metric Institutional Telemetry Row */}

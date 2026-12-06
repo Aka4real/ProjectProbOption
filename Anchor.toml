@@ -8,16 +8,18 @@ skip-lint = false
 
 [programs.localnet]
 prob_option = "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ"
+prob_perps = "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj"
 
 [programs.devnet]
 prob_option = "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ"
+prob_perps = "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj"
 
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
-test = "npx vitest run --config vitest.anchor.config.mts tests/prob_option.ts"
+test = "npx vitest run --config vitest.anchor.config.mts"
 
 [test.validator]
 
@@ -40,3 +42,19 @@ filename = "tests/fixtures/active_pm_amm_market.json"
 [[test.validator.account]]
 address = "6TcyBfPdBt1kjsvDZLzmBFnuMaLWiTaAt4RjUr9VA5YD"
 filename = "tests/fixtures/resolved_pm_amm_market.json"
+
+[[test.validator.account]]
+address = "5WcE8o73vmsSZXeeWTLm3ty3fAJKCnBWRF6VuKUme5nu"
+filename = "tests/fixtures/active_perp_pm_amm_market.json"
+
+[[test.validator.account]]
+address = "9qLvDpKMx8JnwhHPjE2akzzrT2cgfE8nYJksRABV2izS"
+filename = "tests/fixtures/active_perp_yes_mint.json"
+
+[[test.validator.account]]
+address = "6JhaGdekBjU2RfiYWSjYdQAibx4LfSfTNFEeMUHnUVz7"
+filename = "tests/fixtures/tail_perp_pm_amm_market.json"
+
+[[test.validator.account]]
+address = "JAmJmJiko21FzUFmKCM1MUMqJiAwT9tQJgAZtnJqPBas"
+filename = "tests/fixtures/tail_perp_yes_mint.json"

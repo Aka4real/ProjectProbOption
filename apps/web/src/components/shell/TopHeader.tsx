@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Briefcase,
+  Flame,
   Plus,
   Search,
   ShieldCheck,
@@ -17,6 +18,7 @@ import { Badge } from "../ui/Primitives";
 
 const NAV_ITEMS = [
   { href: "/", label: "Trade", icon: TrendingUp },
+  { href: "/perps", label: "Perps", icon: Flame },
   { href: "/earn", label: "Earn", icon: Activity },
   { href: "/proof", label: "Proof", icon: ShieldCheck },
 ];
@@ -31,12 +33,14 @@ export function TopHeader() {
     balances,
     markets,
     positions,
+    perpPositions,
     mainnetScorecard,
     setPositionsOpen,
     setWalletModalOpen,
     openMarketSelector,
   } = useApp();
 
+  const totalOpenPositions = positions.length + perpPositions.length;
   const organicSwaps = mainnetScorecard.segments.external_organic.realPmAmmSwaps;
 
   return (
@@ -175,8 +179,8 @@ export function TopHeader() {
           >
             <Briefcase className="h-4 w-4 text-[#57534E]" />
             <span>Positions</span>
-            <Badge tone={positions.length > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
-              {positions.length}
+            <Badge tone={totalOpenPositions > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
+              {totalOpenPositions}
             </Badge>
           </button>
 

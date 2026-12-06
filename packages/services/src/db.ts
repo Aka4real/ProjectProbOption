@@ -25,7 +25,15 @@ export type IndexedTxType =
   | "early_take_profit"
   | "settle_writer"
   | "pm_amm_swap"
-  | "devnet_shock";
+  | "devnet_shock"
+  | "perp_create_market"
+  | "perp_lp_deposit"
+  | "perp_lp_withdraw"
+  | "perp_open"
+  | "perp_add_margin"
+  | "perp_close"
+  | "perp_liquidate_or_settle"
+  | "perp_delta_hedge_swap";
 
 export interface IndexedTransactionRow {
   signature: string;

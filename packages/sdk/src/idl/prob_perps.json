@@ -1,0 +1,1600 @@
+{
+  "address": "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj",
+  "metadata": {
+    "name": "prob_perps",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "ProbOption Resolution-Aware Event Perpetuals companion program on Spark $PREDICT pm-AMM"
+  },
+  "instructions": [
+    {
+      "name": "add_margin",
+      "discriminator": [
+        211,
+        238,
+        238,
+        90,
+        223,
+        228,
+        228,
+        76
+      ],
+      "accounts": [
+        {
+          "name": "trader",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "trader_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_usdc",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "close_position",
+      "discriminator": [
+        123,
+        134,
+        81,
+        0,
+        49,
+        68,
+        98,
+        98
+      ],
+      "accounts": [
+        {
+          "name": "trader",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "pm_amm_market"
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "trader_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "qty_to_close",
+          "type": "u64"
+        },
+        {
+          "name": "limit_price_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "crank_funding",
+      "discriminator": [
+        83,
+        30,
+        120,
+        80,
+        177,
+        60,
+        27,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "pm_amm_market"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_perp_market",
+      "discriminator": [
+        118,
+        193,
+        59,
+        45,
+        180,
+        189,
+        98,
+        148
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pm_amm_market",
+          "docs": [
+            "yes_mint PDA, collateral_mint == quote_mint, unresolved state, and non-zero liquidity."
+          ]
+        },
+        {
+          "name": "yes_mint"
+        },
+        {
+          "name": "quote_mint"
+        },
+        {
+          "name": "perp_market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pm_amm_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "perp_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "lp_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "perp_market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "base_max_leverage_bps",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "cutoff_secs",
+          "type": {
+            "option": "i64"
+          }
+        },
+        {
+          "name": "ramp_secs",
+          "type": {
+            "option": "i64"
+          }
+        }
+      ]
+    },
+    {
+      "name": "deposit_lp",
+      "discriminator": [
+        83,
+        107,
+        16,
+        26,
+        26,
+        20,
+        130,
+        56
+      ],
+      "accounts": [
+        {
+          "name": "provider",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "lp_mint",
+          "writable": true
+        },
+        {
+          "name": "provider_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "provider_lp_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "usdc_amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize_perp_config",
+      "discriminator": [
+        94,
+        198,
+        176,
+        253,
+        47,
+        208,
+        5,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "fee_recipient"
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "taker_fee_bps",
+          "type": "u16"
+        },
+        {
+          "name": "liq_bounty_bps",
+          "type": "u16"
+        },
+        {
+          "name": "max_notional_per_tx",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "liquidate_or_settle",
+      "discriminator": [
+        39,
+        117,
+        139,
+        179,
+        78,
+        141,
+        64,
+        170
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "pm_amm_market"
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "rent_recipient",
+          "writable": true
+        },
+        {
+          "name": "trader_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "keeper_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "open_position",
+      "discriminator": [
+        135,
+        128,
+        47,
+        77,
+        15,
+        152,
+        240,
+        49
+      ],
+      "accounts": [
+        {
+          "name": "trader",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "pm_amm_market"
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "trader_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "fee_recipient_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "qty",
+          "type": "u64"
+        },
+        {
+          "name": "margin_usdc",
+          "type": "u64"
+        },
+        {
+          "name": "limit_price_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "update_perp_config",
+      "discriminator": [
+        28,
+        111,
+        45,
+        13,
+        123,
+        11,
+        199,
+        43
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  112,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "fee_recipient",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "taker_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "liq_bounty_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "max_notional_per_tx",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "paused",
+          "type": {
+            "option": "bool"
+          }
+        }
+      ]
+    },
+    {
+      "name": "withdraw_lp",
+      "discriminator": [
+        225,
+        221,
+        45,
+        211,
+        49,
+        60,
+        51,
+        163
+      ],
+      "accounts": [
+        {
+          "name": "provider",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "perp_market",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "lp_mint",
+          "writable": true
+        },
+        {
+          "name": "provider_usdc_ata",
+          "writable": true
+        },
+        {
+          "name": "provider_lp_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "shares_to_burn",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "PerpConfig",
+      "discriminator": [
+        110,
+        245,
+        212,
+        116,
+        239,
+        143,
+        52,
+        43
+      ]
+    },
+    {
+      "name": "PerpMarket",
+      "discriminator": [
+        10,
+        223,
+        12,
+        44,
+        107,
+        245,
+        55,
+        247
+      ]
+    },
+    {
+      "name": "PerpPosition",
+      "discriminator": [
+        49,
+        27,
+        181,
+        207,
+        128,
+        154,
+        176,
+        45
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "FundingCranked",
+      "discriminator": [
+        121,
+        240,
+        240,
+        213,
+        178,
+        226,
+        113,
+        140
+      ]
+    },
+    {
+      "name": "LpDeposited",
+      "discriminator": [
+        85,
+        211,
+        184,
+        159,
+        176,
+        224,
+        28,
+        72
+      ]
+    },
+    {
+      "name": "LpWithdrawn",
+      "discriminator": [
+        188,
+        10,
+        43,
+        60,
+        223,
+        238,
+        51,
+        153
+      ]
+    },
+    {
+      "name": "MarginAdded",
+      "discriminator": [
+        121,
+        187,
+        28,
+        95,
+        195,
+        171,
+        37,
+        8
+      ]
+    },
+    {
+      "name": "PerpConfigUpdated",
+      "discriminator": [
+        50,
+        141,
+        162,
+        147,
+        75,
+        20,
+        137,
+        226
+      ]
+    },
+    {
+      "name": "PerpMarketCreated",
+      "discriminator": [
+        156,
+        220,
+        158,
+        192,
+        118,
+        228,
+        151,
+        240
+      ]
+    },
+    {
+      "name": "PositionClosed",
+      "discriminator": [
+        157,
+        163,
+        227,
+        228,
+        13,
+        97,
+        138,
+        121
+      ]
+    },
+    {
+      "name": "PositionLiquidatedOrSettled",
+      "discriminator": [
+        99,
+        204,
+        244,
+        190,
+        235,
+        197,
+        206,
+        206
+      ]
+    },
+    {
+      "name": "PositionOpened",
+      "discriminator": [
+        237,
+        175,
+        243,
+        230,
+        147,
+        117,
+        101,
+        121
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Unauthorized",
+      "msg": "Unauthorized signer"
+    },
+    {
+      "code": 6001,
+      "name": "ProtocolPaused",
+      "msg": "Protocol new entries are currently paused (exits, margin top-ups & LP withdrawals remain live)"
+    },
+    {
+      "code": 6002,
+      "name": "FeeTooHigh",
+      "msg": "Fee exceeds hard protocol cap"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidSide",
+      "msg": "Invalid position side (must be 0 = Long YES or 1 = Short YES)"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidPmAmmMarket",
+      "msg": "Invalid $PREDICT pm-AMM market account"
+    },
+    {
+      "code": 6005,
+      "name": "MarketExpiredOrResolved",
+      "msg": "Underlying $PREDICT market is already resolved or inside resolution cutoff"
+    },
+    {
+      "code": 6006,
+      "name": "ZeroPmAmmLiquidity",
+      "msg": "Underlying $PREDICT market has zero liquidity (l_zero == 0)"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidMintDecimals",
+      "msg": "SPL mint must use 6 decimals"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidParams",
+      "msg": "Invalid parameter configuration"
+    },
+    {
+      "code": 6009,
+      "name": "ZeroAmount",
+      "msg": "Amount or quantity must be greater than zero"
+    },
+    {
+      "code": 6010,
+      "name": "LeverageTooHigh",
+      "msg": "Requested leverage exceeds dynamic resolution-aware L_max(P, tau)"
+    },
+    {
+      "code": 6011,
+      "name": "NotionalCapExceeded",
+      "msg": "Order size exceeds max_notional_per_tx Beta safety cap"
+    },
+    {
+      "code": 6012,
+      "name": "SlippageExceeded",
+      "msg": "Slippage limit exceeded (mark price moved past limit)"
+    },
+    {
+      "code": 6013,
+      "name": "InsufficientLpLiquidity",
+      "msg": "Insufficient free LP pool liquidity to guarantee 100% endpoint reserve solvency"
+    },
+    {
+      "code": 6014,
+      "name": "WithdrawalExceedsFreeLiquidity",
+      "msg": "LP withdrawal exceeds unreserved free liquidity"
+    },
+    {
+      "code": 6015,
+      "name": "PositionNotLiquidatable",
+      "msg": "Position is healthy and market is before pre-resolution cutoff"
+    },
+    {
+      "code": 6016,
+      "name": "InvalidCloseQty",
+      "msg": "Close quantity exceeds open position quantity"
+    },
+    {
+      "code": 6017,
+      "name": "PositionMismatch",
+      "msg": "Position belongs to a different market or trader"
+    },
+    {
+      "code": 6018,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow or underflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "FundingCranked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "index_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "mark_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "index_z_twap",
+            "type": "i64"
+          },
+          {
+            "name": "hourly_funding_bps",
+            "type": "i16"
+          },
+          {
+            "name": "long_oi",
+            "type": "u64"
+          },
+          {
+            "name": "short_oi",
+            "type": "u64"
+          },
+          {
+            "name": "settled_final_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LpDeposited",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "provider",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_amount",
+            "type": "u64"
+          },
+          {
+            "name": "shares_minted",
+            "type": "u64"
+          },
+          {
+            "name": "lp_equity_after",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LpWithdrawn",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "provider",
+            "type": "pubkey"
+          },
+          {
+            "name": "shares_burned",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_returned",
+            "type": "u64"
+          },
+          {
+            "name": "lp_equity_after",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MarginAdded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "margin_added",
+            "type": "u64"
+          },
+          {
+            "name": "new_margin",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpConfig",
+      "docs": [
+        "Global protocol configuration for ProbPerps.",
+        "Admin can ONLY toggle non-blocking `paused` and update caps/fees — ZERO admin withdrawal ix exists."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "taker_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_bounty_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_notional_per_tx",
+            "docs": [
+              "Worst-case binary face-value notional cap per open tx ($25 = 25_000_000 on Mainnet; 0 = uncapped Devnet)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "docs": [
+              "Blocks ONLY create_perp_market, deposit_lp, and open_position; NEVER blocks exits or withdrawals."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpConfigUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "taker_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "liq_bounty_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_notional_per_tx",
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpMarket",
+      "docs": [
+        "Strictly 8-byte aligned zero-copy PerpMarket account (zero implicit padding).",
+        "Stores per-market pLP equity, Gaussian-score TWAP & funding accumulators, and",
+        "exact endpoint worst-case payout reserves guaranteeing 100% Zero-ADL solvency."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pm_amm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "yes_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "event_expiry_ts",
+            "type": "i64"
+          },
+          {
+            "name": "resolution_cutoff_ts",
+            "type": "i64"
+          },
+          {
+            "name": "ramp_secs",
+            "type": "i64"
+          },
+          {
+            "name": "last_funding_ts",
+            "type": "i64"
+          },
+          {
+            "name": "last_twap_ts",
+            "type": "i64"
+          },
+          {
+            "name": "index_z_twap",
+            "type": "i64"
+          },
+          {
+            "name": "long_oi",
+            "type": "u64"
+          },
+          {
+            "name": "short_oi",
+            "type": "u64"
+          },
+          {
+            "name": "sum_long_margin",
+            "type": "u64"
+          },
+          {
+            "name": "sum_short_margin",
+            "type": "u64"
+          },
+          {
+            "name": "sum_long_max_profit",
+            "type": "u64"
+          },
+          {
+            "name": "sum_short_max_profit",
+            "type": "u64"
+          },
+          {
+            "name": "lp_equity_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "total_lp_shares",
+            "type": "u64"
+          },
+          {
+            "name": "cumulative_fees_to_lp",
+            "type": "u64"
+          },
+          {
+            "name": "accrued_funding_reserve_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "cum_funding_long_lo",
+            "type": "u64"
+          },
+          {
+            "name": "cum_funding_long_hi",
+            "type": "i64"
+          },
+          {
+            "name": "cum_funding_short_lo",
+            "type": "u64"
+          },
+          {
+            "name": "cum_funding_short_hi",
+            "type": "i64"
+          },
+          {
+            "name": "base_max_leverage_bps",
+            "type": "u32"
+          },
+          {
+            "name": "skew_k_z_scaled",
+            "type": "u32"
+          },
+          {
+            "name": "funding_k_bps_hr",
+            "type": "u16"
+          },
+          {
+            "name": "max_funding_bps_hr",
+            "type": "u16"
+          },
+          {
+            "name": "twap_window_secs",
+            "type": "u16"
+          },
+          {
+            "name": "index_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "mark_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "settled_final_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "_pad",
+            "type": {
+              "array": [
+                "u8",
+                3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpMarketCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "pm_amm_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "event_expiry_ts",
+            "type": "i64"
+          },
+          {
+            "name": "resolution_cutoff_ts",
+            "type": "i64"
+          },
+          {
+            "name": "initial_price_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PerpPosition",
+      "docs": [
+        "Per-trader, per-market, per-side isolated-margin Event Perp position PDA.",
+        "Seeds: `[b\"perp_position\", perp_market, trader, &[side]]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "qty",
+            "docs": [
+              "Open binary contracts (6-dp, 1_000_000 = 1 contract with $1.00 face value)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "margin_usdc",
+            "docs": [
+              "Isolated USDC margin posted in `usdc_vault` (6-dp)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entry_price_bps",
+            "docs": [
+              "Weighted-average entry probability price in basis points [100..9900]."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_profit_usdc",
+            "docs": [
+              "Pre-reserved maximum possible profit in USDC for this position:",
+              "- Long:  ceil(qty * (10_000 - entry_price_bps) / 10_000)",
+              "- Short: ceil(qty * entry_price_bps / 10_000)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entry_cum_funding",
+            "docs": [
+              "Cumulative funding accumulator snapshot at last entry/adjustment (FUNDING_SCALE = 1e12)."
+            ],
+            "type": "i128"
+          },
+          {
+            "name": "opened_ts",
+            "type": "i64"
+          },
+          {
+            "name": "side",
+            "docs": [
+              "0 = Long YES, 1 = Short YES."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PositionClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "qty_closed",
+            "type": "u64"
+          },
+          {
+            "name": "exit_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "realized_pnl_usdc",
+            "type": "i64"
+          },
+          {
+            "name": "funding_settled_usdc",
+            "type": "i64"
+          },
+          {
+            "name": "payout_usdc",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PositionLiquidatedOrSettled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "is_cutoff_settlement",
+            "type": "bool"
+          },
+          {
+            "name": "qty",
+            "type": "u64"
+          },
+          {
+            "name": "exit_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "trader_payout_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "keeper_bounty_usdc",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PositionOpened",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "perp_market",
+            "type": "pubkey"
+          },
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "qty_added",
+            "type": "u64"
+          },
+          {
+            "name": "margin_added",
+            "type": "u64"
+          },
+          {
+            "name": "entry_price_bps",
+            "type": "u16"
+          },
+          {
+            "name": "taker_fee_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "jump_risk_fee_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "total_qty",
+            "type": "u64"
+          },
+          {
+            "name": "total_margin",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -22,17 +22,34 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
-import { computeAlpha, computeGreeks, priceCall, pricePut } from "@prob-option/math";
+import {
+  computeAlpha,
+  computeGaussianSkewMark,
+  computeGreeks,
+  computeLiquidationPrice,
+  computeMaxLeverage,
+  DEFAULT_CUTOFF_SECS,
+  DEFAULT_RAMP_SECS,
+  priceCall,
+  pricePut,
+} from "@prob-option/math";
 import {
   BPS_DENOM,
   ceilMulDiv,
   decodeMarketQuestion,
+  derivePerpLpMintPda,
+  derivePerpMarketPda,
+  derivePerpVaultPda,
   estimateExecutableIntrinsicUsdc,
   floorMulDiv,
   inferResolutionMetadata,
   marketState,
+  PERP_FUNDING_SCALE,
+  PERP_SIDE_LONG,
+  PERP_SIDE_SHORT,
   PRICE_SCALE,
   ProbOptionClient,
+  ProbPerpsClient,
   SIDE_CALL,
 } from "@prob-option/sdk";
 import {
@@ -41,6 +58,7 @@ import {
   MAINNET_USDC_MINT_STR,
   type NetworkMode,
   PROB_OPTION_PROGRAM_ID_STR,
+  PROB_PERPS_PROGRAM_ID_STR,
   QUOTE_STALE_MS,
   resolveApiBaseUrl,
   resolveBrowserRpcUrl,
@@ -69,6 +87,8 @@ import type {
   KalshiVenueMarketPreview,
   MainnetScorecardView,
   MarketView,
+  PerpMarketView,
+  PerpPositionView,
   PositionView,
   SeriesView,
   ToastMessage,
@@ -151,8 +171,10 @@ export interface AppContextValue {
   capabilities: AppCapabilities;
   connection: Connection;
   sdk: ProbOptionClient;
+  perpsSdk: ProbPerpsClient;
   apiOnline: boolean;
   programExecutable: boolean;
+  perpProgramExecutable: boolean;
 
   // Active wallet (explicitly either connected browser wallet OR Devnet burner)
   activePubkey: PublicKey | null;
@@ -166,8 +188,10 @@ export interface AppContextValue {
   resetBurnerWallet: () => void;
   disconnectActiveWallet: () => Promise<void>;
 
-  // Live Market, Multi-Venue, Position & Proof Data
+  // Live Market, Multi-Venue, Position, Event Perps & Proof Data
   markets: MarketView[];
+  perpMarkets: PerpMarketView[];
+  perpPositions: PerpPositionView[];
   kalshiMarkets: KalshiVenueMarketPreview[];
   loadingKalshi: boolean;
   selectedMarketId: string | null;
@@ -204,6 +228,54 @@ export interface AppContextValue {
     marketPda: string;
     signatures: string[];
   }>;
+
+  // Resolution-Aware Event Perpetuals Actions (Companion prob_perps Program)
+  deployPerpMarketWithLp: (params: {
+    pmAmmMarketPda: string;
+    yesMint: string;
+    initialLpUsdc: number;
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
+  depositPerpLp: (params: {
+    perpMarketPda: string;
+    usdcAmount: number;
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
+  withdrawPerpLp: (params: {
+    perpMarketPda: string;
+    sharesAmount: number;
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
+  openPerpPosition: (params: {
+    perpMarketPda: string;
+    pmAmmMarketPda: string;
+    side: "long" | "short";
+    qtyContracts: number;
+    marginUsdc: number;
+    markPrice: number;
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
+  addPerpMargin: (params: {
+    perpMarketPda: string;
+    side: "long" | "short";
+    amountUsdc: number;
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
+  closePerpPosition: (params: {
+    perpMarketPda: string;
+    pmAmmMarketPda: string;
+    side: "long" | "short";
+    qtyRaw: string;
+    markPriceBps: number;
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
+  liquidateOrSettlePerp: (params: {
+    perpMarketPda: string;
+    pmAmmMarketPda: string;
+    trader: string;
+    side: "long" | "short";
+    onLifecycle?: (s: TxLifecycleState) => void;
+  }) => Promise<string>;
 
   // Deterministic Tx & Devnet Shock Execution
   executeSignedV0Base64: (params: {
@@ -264,12 +336,15 @@ function InnerAppProvider({
 
   const [apiOnline, setApiOnline] = useState(false);
   const [programExecutable, setProgramExecutable] = useState(true);
+  const [perpProgramExecutable, setPerpProgramExecutable] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [maxNotionalUsdc, setMaxNotionalUsdc] = useState<number | null>(
     network === "mainnet" ? MAINNET_MAX_NOTIONAL_USDC : null,
   );
 
   const [markets, setMarkets] = useState<MarketView[]>([]);
+  const [perpMarkets, setPerpMarkets] = useState<PerpMarketView[]>([]);
+  const [perpPositions, setPerpPositions] = useState<PerpPositionView[]>([]);
   const [kalshiMarkets, setKalshiMarkets] = useState<KalshiVenueMarketPreview[]>([]);
   const [loadingKalshi, setLoadingKalshi] = useState(true);
   const [selectedMarketId, setSelectedMarketId] = useState<string | null>(null);
@@ -332,6 +407,15 @@ function InnerAppProvider({
       }),
     [connection, quoteMint],
   );
+  const perpsSdk = useMemo(
+    () =>
+      new ProbPerpsClient({
+        connection,
+        quoteMint,
+        programId: new PublicKey(PROB_PERPS_PROGRAM_ID_STR),
+      }),
+    [connection, quoteMint],
+  );
 
   const capabilities = useMemo<AppCapabilities>(
     () => ({
@@ -346,6 +430,7 @@ function InnerAppProvider({
         "buy-put",
         "covered-call",
         "cash-secured-put",
+        "event-perp",
       ],
       canUseYield: false, // Locked 9-instruction V3.1 core — no mock YieldVault
     }),
@@ -416,6 +501,8 @@ function InnerAppProvider({
   useEffect(() => {
     setFetchedAtMs(0);
     setMarkets([]);
+    setPerpMarkets([]);
+    setPerpPositions([]);
     setPositions([]);
     setBalances(null);
     predictScanCacheRef.current = null;
@@ -722,9 +809,267 @@ function InnerAppProvider({
       allSeries.length === 0 &&
       marketAccounts.every((m) => m == null);
 
+    const loadPerpViews = async (sourceMarkets: MarketView[]) => {
+      const nowSecPerp = Math.floor(Date.now() / 1000);
+      const perpProgInfo = await connection
+        .getAccountInfo(perpsSdk.programId, "confirmed")
+        .catch(() => null);
+      const perpExec = Boolean(perpProgInfo?.executable);
+      setPerpProgramExecutable(perpExec);
+
+      const deployedAccs = perpExec ? await perpsSdk.fetchAllPerpMarkets().catch(() => []) : [];
+      const userPerpAccs =
+        perpExec && activePubkey
+          ? await perpsSdk.fetchAllPositions(activePubkey).catch(() => [])
+          : [];
+
+      // Chunked SPL reads for deployed perp vaults + active wallet pLP share balances
+      const perpSplKeys: PublicKey[] = [];
+      for (const p of deployedAccs) perpSplKeys.push(p.usdcVault);
+      const lpAtaOffset = perpSplKeys.length;
+      if (activePubkey) {
+        for (const p of deployedAccs) {
+          perpSplKeys.push(
+            getAssociatedTokenAddressSync(p.lpMint, activePubkey, true, TOKEN_PROGRAM_ID),
+          );
+        }
+      }
+      const perpSplInfos =
+        perpSplKeys.length > 0 ? await getMultipleAccountsChunked(connection, perpSplKeys, 90) : [];
+      const decodePerpSpl = (idx: number): bigint => {
+        const info = perpSplInfos[idx];
+        if (!info || info.data.length < AccountLayout.span) return 0n;
+        try {
+          return AccountLayout.decode(info.data).amount;
+        } catch {
+          return 0n;
+        }
+      };
+
+      const marketViewByPda = new Map(sourceMarkets.map((m) => [m.marketPda, m]));
+      const deployedByPmPda = new Map<string, { acc: (typeof deployedAccs)[number]; idx: number }>();
+      deployedAccs.forEach((acc, idx) => deployedByPmPda.set(acc.pmAmmMarket.toBase58(), { acc, idx }));
+
+      const builtPerps: PerpMarketView[] = [];
+      const seenPmPdas = new Set<string>();
+
+      // 1. Deployed on-chain Event Perp markets first (real vault balances, OI, LP equity, solvency)
+      for (let i = 0; i < deployedAccs.length; i++) {
+        const p = deployedAccs[i]!;
+        const pmPdaStr = p.pmAmmMarket.toBase58();
+        seenPmPdas.add(pmPdaStr);
+        const mv = marketViewByPda.get(pmPdaStr);
+        const vaultBal = decodePerpSpl(i);
+        const userShares = activePubkey ? decodePerpSpl(lpAtaOffset + i) : 0n;
+        const indexPrice = mv?.spotYes ?? p.indexPriceBps / 10_000;
+        const secsToCutoff = Math.max(0, p.resolutionCutoffTs - nowSecPerp);
+        const lev = computeMaxLeverage(
+          indexPrice,
+          secsToCutoff,
+          p.rampSecs,
+          p.baseMaxLeverageBps / 10_000,
+        );
+        const skew = computeGaussianSkewMark(
+          indexPrice,
+          Number(p.longOi - p.shortOi) / 1_000_000,
+          Math.max(10, (Number(p.lpEquityUsdc) / 1_000_000) * 2),
+          {
+            kappaZ: p.skewKZScaled / 1_000_000,
+            fundingKBpsHr: p.fundingKBpsHr,
+            maxFundingBpsHr: p.maxFundingBpsHr,
+          },
+        );
+        const expectedVault = p.sumLongMargin + p.sumShortMargin + p.lpEquityUsdc;
+        const requiredReserve =
+          p.sumLongMaxProfit + p.sumShortMaxProfit + p.accruedFundingReserveUsdc;
+        const freeLp = p.lpEquityUsdc > requiredReserve ? p.lpEquityUsdc - requiredReserve : 0n;
+        const utilizationPct =
+          p.lpEquityUsdc > 0n
+            ? Math.min(100, Number((requiredReserve * 10_000n) / p.lpEquityUsdc) / 100)
+            : 0;
+
+        builtPerps.push({
+          perpMarketPda: p.address.toBase58(),
+          pmAmmMarketPda: pmPdaStr,
+          question: mv?.question ?? `Event Perp ${pmPdaStr.slice(0, 8)}…`,
+          category: mv?.category ?? "Crypto",
+          yesMint: p.yesMint.toBase58(),
+          quoteMint: p.quoteMint.toBase58(),
+          usdcVault: p.usdcVault.toBase58(),
+          lpMint: p.lpMint.toBase58(),
+          eventExpiryTs: p.eventExpiryTs,
+          resolutionCutoffTs: p.resolutionCutoffTs,
+          rampSecs: p.rampSecs,
+          secsToCutoff,
+          inCutoffWindow: lev.inCutoffWindow,
+          isCutoffSettled: p.isCutoffSettled,
+          settledFinalBps: p.isCutoffSettled ? p.settledFinalBps : null,
+          indexPrice,
+          markPrice: p.isCutoffSettled ? p.settledFinalBps / 10_000 : skew.markPrice,
+          indexZ: skew.indexZ,
+          hourlyFundingBps: skew.hourlyFundingBps,
+          maxLeverage: lev.maxLeverage,
+          baseMaxLeverage: p.baseMaxLeverageBps / 10_000,
+          longOiRaw: p.longOi.toString(),
+          shortOiRaw: p.shortOi.toString(),
+          sumLongMarginRaw: p.sumLongMargin.toString(),
+          sumShortMarginRaw: p.sumShortMargin.toString(),
+          sumLongMaxProfitRaw: p.sumLongMaxProfit.toString(),
+          sumShortMaxProfitRaw: p.sumShortMaxProfit.toString(),
+          lpEquityUsdcRaw: p.lpEquityUsdc.toString(),
+          totalLpSharesRaw: p.totalLpShares.toString(),
+          cumulativeFeesToLpRaw: p.cumulativeFeesToLp.toString(),
+          accruedFundingReserveRaw: p.accruedFundingReserveUsdc.toString(),
+          userLpSharesRaw: userShares.toString(),
+          solvency: {
+            allSolvent: vaultBal >= expectedVault && p.lpEquityUsdc >= requiredReserve,
+            vaultBalanceRaw: vaultBal.toString(),
+            expectedVaultBalanceRaw: expectedVault.toString(),
+            vaultConserved: vaultBal >= expectedVault,
+            lpEquityRaw: p.lpEquityUsdc.toString(),
+            requiredReserveRaw: requiredReserve.toString(),
+            reserveSolvent: p.lpEquityUsdc >= requiredReserve,
+            freeLpUsdcRaw: freeLp.toString(),
+            utilizationPct,
+          },
+          deployedOnChain: true,
+        });
+      }
+
+      // 2. Live $PREDICT markets without a deployed PerpMarket yet (exact PDAs + live oracle/envelope)
+      for (const m of sourceMarkets) {
+        if (seenPmPdas.has(m.marketPda) || !m.yesMint) continue;
+        const pmKey = new PublicKey(m.marketPda);
+        const [perpPda] = derivePerpMarketPda(pmKey, perpsSdk.programId);
+        const [vaultPda] = derivePerpVaultPda(perpPda, perpsSdk.programId);
+        const [lpMintPda] = derivePerpLpMintPda(perpPda, perpsSdk.programId);
+
+        const eventExpiryTs = nowSecPerp + Math.max(0, m.secondsLeft);
+        const resolutionCutoffTs = Math.max(nowSecPerp, eventExpiryTs - DEFAULT_CUTOFF_SECS);
+        const secsToCutoff = Math.max(0, resolutionCutoffTs - nowSecPerp);
+        const indexPrice = m.spotYes ?? 0.5;
+        const lev = computeMaxLeverage(indexPrice, secsToCutoff, DEFAULT_RAMP_SECS, 5.0);
+        const skew = computeGaussianSkewMark(indexPrice, 0, 100);
+
+        builtPerps.push({
+          perpMarketPda: perpPda.toBase58(),
+          pmAmmMarketPda: m.marketPda,
+          question: m.question,
+          category: m.category,
+          yesMint: m.yesMint,
+          quoteMint: quoteMint.toBase58(),
+          usdcVault: vaultPda.toBase58(),
+          lpMint: lpMintPda.toBase58(),
+          eventExpiryTs,
+          resolutionCutoffTs,
+          rampSecs: DEFAULT_RAMP_SECS,
+          secsToCutoff,
+          inCutoffWindow: lev.inCutoffWindow,
+          isCutoffSettled: false,
+          settledFinalBps: null,
+          indexPrice,
+          markPrice: skew.markPrice,
+          indexZ: skew.indexZ,
+          hourlyFundingBps: skew.hourlyFundingBps,
+          maxLeverage: lev.maxLeverage,
+          baseMaxLeverage: 5.0,
+          longOiRaw: "0",
+          shortOiRaw: "0",
+          sumLongMarginRaw: "0",
+          sumShortMarginRaw: "0",
+          sumLongMaxProfitRaw: "0",
+          sumShortMaxProfitRaw: "0",
+          lpEquityUsdcRaw: "0",
+          totalLpSharesRaw: "0",
+          cumulativeFeesToLpRaw: "0",
+          accruedFundingReserveRaw: "0",
+          userLpSharesRaw: "0",
+          solvency: {
+            allSolvent: true,
+            vaultBalanceRaw: "0",
+            expectedVaultBalanceRaw: "0",
+            vaultConserved: true,
+            lpEquityRaw: "0",
+            requiredReserveRaw: "0",
+            reserveSolvent: true,
+            freeLpUsdcRaw: "0",
+            utilizationPct: 0,
+          },
+          deployedOnChain: false,
+        });
+      }
+
+      if (builtPerps.length > 0) {
+        setPerpMarkets(builtPerps);
+      }
+
+      if (activePubkey) {
+        const deployedByPerpPda = new Map(deployedAccs.map((d) => [d.address.toBase58(), d]));
+        const builtPos: PerpPositionView[] = userPerpAccs.map((pos) => {
+          const mkt = deployedByPerpPda.get(pos.perpMarket.toBase58());
+          const pmPdaStr = mkt?.pmAmmMarket.toBase58() ?? "";
+          const mv = marketViewByPda.get(pmPdaStr);
+          const isLong = pos.side === PERP_SIDE_LONG;
+          const markBps = mkt
+            ? mkt.isCutoffSettled
+              ? mkt.settledFinalBps
+              : mkt.markPriceBps
+            : pos.entryPriceBps;
+          const diffBps = isLong
+            ? BigInt(markBps - pos.entryPriceBps)
+            : BigInt(pos.entryPriceBps - markBps);
+          const unrealizedPnl = (pos.qty * diffBps) / 10_000n;
+          const cumF = mkt
+            ? isLong
+              ? mkt.cumFundingLong
+              : mkt.cumFundingShort
+            : pos.entryCumFunding;
+          const fundingOwed =
+            (pos.qty * (cumF - pos.entryCumFunding)) / (PERP_FUNDING_SCALE * PRICE_SCALE);
+          const netEquity = pos.marginUsdc + unrealizedPnl - fundingOwed;
+          const unitCostBps = isLong ? pos.entryPriceBps : 10_000 - pos.entryPriceBps;
+          const cost1x = (pos.qty * BigInt(unitCostBps)) / 10_000n;
+          const leverage = pos.marginUsdc > 0n ? Number((cost1x * 100n) / pos.marginUsdc) / 100 : 1;
+          const liqPrice = computeLiquidationPrice(
+            isLong ? "long" : "short",
+            pos.entryPriceBps / 10_000,
+            Math.max(1, leverage),
+          );
+          const maint = (cost1x * 500n) / 10_000n;
+
+          return {
+            positionPda: pos.address.toBase58(),
+            perpMarketPda: pos.perpMarket.toBase58(),
+            pmAmmMarketPda: pmPdaStr,
+            question: mv?.question ?? `Event Perp ${pmPdaStr.slice(0, 8)}…`,
+            side: isLong ? "long" : "short",
+            qtyRaw: pos.qty.toString(),
+            marginUsdcRaw: pos.marginUsdc.toString(),
+            entryPriceBps: pos.entryPriceBps,
+            markPriceBps: markBps,
+            maxProfitUsdcRaw: pos.maxProfitUsdc.toString(),
+            unrealizedPnlUsdcRaw: unrealizedPnl.toString(),
+            fundingOwedUsdcRaw: fundingOwed.toString(),
+            netEquityUsdcRaw: netEquity.toString(),
+            liquidationPrice: liqPrice,
+            leverage: Math.max(1, leverage),
+            liquidatable: netEquity <= maint,
+            cutoffSettleable: Boolean(
+              mkt && (mkt.isCutoffSettled || nowSecPerp >= mkt.resolutionCutoffTs),
+            ),
+            openedTs: pos.openedTs,
+          };
+        });
+        setPerpPositions(builtPos);
+      } else {
+        setPerpPositions([]);
+      }
+    };
+
     if (!allRpcReadsFailed) {
       setMarkets(builtMarkets);
       setFetchedAtMs(completedAtMs);
+      await loadPerpViews(builtMarkets).catch(() => {});
     } else {
       // Preserve previously loaded markets on transient RPC 429 rate-limits so UI never flashes empty,
       // while leaving fetchedAtMs untouched so quoteAgeMs honestly reflects staleness.
@@ -780,7 +1125,7 @@ function InnerAppProvider({
       setPositions(openPos);
       setActivity(localActivityRef.current);
     }
-  }, [activePubkey, connection, network, sdk]);
+  }, [activePubkey, connection, network, perpsSdk, quoteMint, sdk]);
 
   const refreshAll = useCallback(async () => {
     if (refreshInFlightRef.current) return;
@@ -827,15 +1172,21 @@ function InnerAppProvider({
         setIsPaused(Boolean(healthJson.capabilities?.isPaused));
         setMaxNotionalUsdc(healthJson.capabilities?.maxNotionalUsdc ?? null);
 
-        const [mktsRes, metRes, posRes] = await Promise.all([
+        const [mktsRes, metRes, posRes, perpMktsRes, perpPosRes] = await Promise.all([
           fetch(`${apiBase}/api/markets`),
           fetch(`${apiBase}/api/metrics`),
           activePubkey ? fetch(`${apiBase}/api/positions/${activePubkey.toBase58()}`) : null,
+          fetch(`${apiBase}/api/perps/markets`).catch(() => null),
+          activePubkey
+            ? fetch(`${apiBase}/api/perps/positions/${activePubkey.toBase58()}`).catch(() => null)
+            : null,
         ]);
 
+        let loadedMarkets: MarketView[] = [];
         if (mktsRes.ok) {
           const mktsJson = await mktsRes.json();
-          setMarkets(mktsJson.markets ?? []);
+          loadedMarkets = mktsJson.markets ?? [];
+          setMarkets(loadedMarkets);
           setFetchedAtMs(mktsJson.fetchedAtMs ?? Date.now());
         }
         if (metRes.ok) {
@@ -847,6 +1198,77 @@ function InnerAppProvider({
           setPositions(posJson.positions ?? []);
           setActivity(posJson.activity ?? []);
         }
+
+        const apiPerps: PerpMarketView[] =
+          perpMktsRes && perpMktsRes.ok ? ((await perpMktsRes.json()).markets ?? []) : [];
+        const deployedPmSet = new Set(apiPerps.map((p) => p.pmAmmMarketPda));
+        const nowSecApi = Math.floor(Date.now() / 1000);
+        const mergedPerps: PerpMarketView[] = [...apiPerps];
+        for (const m of loadedMarkets) {
+          if (deployedPmSet.has(m.marketPda) || !m.yesMint) continue;
+          const pmKey = new PublicKey(m.marketPda);
+          const [perpPda] = derivePerpMarketPda(pmKey, perpsSdk.programId);
+          const [vaultPda] = derivePerpVaultPda(perpPda, perpsSdk.programId);
+          const [lpMintPda] = derivePerpLpMintPda(perpPda, perpsSdk.programId);
+          const eventExpiryTs = nowSecApi + Math.max(0, m.secondsLeft);
+          const resolutionCutoffTs = Math.max(nowSecApi, eventExpiryTs - DEFAULT_CUTOFF_SECS);
+          const secsToCutoff = Math.max(0, resolutionCutoffTs - nowSecApi);
+          const indexPrice = m.spotYes ?? 0.5;
+          const lev = computeMaxLeverage(indexPrice, secsToCutoff, DEFAULT_RAMP_SECS, 5.0);
+          const skew = computeGaussianSkewMark(indexPrice, 0, 100);
+          mergedPerps.push({
+            perpMarketPda: perpPda.toBase58(),
+            pmAmmMarketPda: m.marketPda,
+            question: m.question,
+            category: m.category,
+            yesMint: m.yesMint,
+            quoteMint: quoteMint.toBase58(),
+            usdcVault: vaultPda.toBase58(),
+            lpMint: lpMintPda.toBase58(),
+            eventExpiryTs,
+            resolutionCutoffTs,
+            rampSecs: DEFAULT_RAMP_SECS,
+            secsToCutoff,
+            inCutoffWindow: lev.inCutoffWindow,
+            isCutoffSettled: false,
+            settledFinalBps: null,
+            indexPrice,
+            markPrice: skew.markPrice,
+            indexZ: skew.indexZ,
+            hourlyFundingBps: skew.hourlyFundingBps,
+            maxLeverage: lev.maxLeverage,
+            baseMaxLeverage: 5.0,
+            longOiRaw: "0",
+            shortOiRaw: "0",
+            sumLongMarginRaw: "0",
+            sumShortMarginRaw: "0",
+            sumLongMaxProfitRaw: "0",
+            sumShortMaxProfitRaw: "0",
+            lpEquityUsdcRaw: "0",
+            totalLpSharesRaw: "0",
+            cumulativeFeesToLpRaw: "0",
+            accruedFundingReserveRaw: "0",
+            userLpSharesRaw: "0",
+            solvency: {
+              allSolvent: true,
+              vaultBalanceRaw: "0",
+              expectedVaultBalanceRaw: "0",
+              vaultConserved: true,
+              lpEquityRaw: "0",
+              requiredReserveRaw: "0",
+              reserveSolvent: true,
+              freeLpUsdcRaw: "0",
+              utilizationPct: 0,
+            },
+            deployedOnChain: false,
+          });
+        }
+        setPerpMarkets(mergedPerps);
+        setPerpProgramExecutable(apiPerps.length > 0);
+        if (perpPosRes && perpPosRes.ok) {
+          const ppJson = await perpPosRes.json();
+          setPerpPositions(ppJson.positions ?? []);
+        }
       }
     } catch {
       setApiOnline(false);
@@ -856,7 +1278,7 @@ function InnerAppProvider({
       setLoadingMarkets(false);
       await refreshBalances();
     }
-  }, [activePubkey, fetchOnChainFallback, network, refreshBalances]);
+  }, [activePubkey, fetchOnChainFallback, network, perpsSdk, quoteMint, refreshBalances]);
 
   // Initial fetch & visibility-aware 12s polling (inside 15s freshness window, gentle on public RPC)
   useEffect(() => {
@@ -1743,6 +2165,263 @@ function InnerAppProvider({
     [apiOnline, burnerKeypair, executeInstructionsDirect, network, pushToast, refreshAll, sdk, selectedMarket],
   );
 
+  // ---- Resolution-Aware Event Perpetuals Client Wallet Actions (prob_perps) ----
+
+  const deployPerpMarketWithLp = useCallback(
+    async (params: {
+      pmAmmMarketPda: string;
+      yesMint: string;
+      initialLpUsdc: number;
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to deploy an Event Perp market.");
+      }
+      if (!perpProgramExecutable) {
+        throw new Error(
+          `prob_perps program (${PROB_PERPS_PROGRAM_ID_STR.slice(0, 6)}…) is not yet deployed on ${network}.`,
+        );
+      }
+      const pmAmmMarket = new PublicKey(params.pmAmmMarketPda);
+      const yesMint = new PublicKey(params.yesMint);
+      const created = await perpsSdk.buildCreatePerpMarketIx({
+        payer: activePubkey,
+        pmAmmMarket,
+        yesMint,
+      });
+      const ixs = [created.instruction];
+      const lpRaw = BigInt(Math.max(0, Math.round(params.initialLpUsdc * 1_000_000)));
+      if (lpRaw > 0n) {
+        const depIxs = await perpsSdk.buildDepositLpIxs({
+          provider: activePubkey,
+          perpMarket: created.perpMarketPda,
+          usdcAmountRaw: lpRaw,
+        });
+        ixs.push(...depIxs);
+      }
+      return executeInstructionsDirect({
+        label: "Deploy Event Perp + Seed pLP",
+        instructions: ixs,
+        quoteExpiresAtMs: Date.now() + 60_000,
+        txType: "perp_create_market",
+        notionalUsdcRaw: lpRaw.toString(),
+        marketPda: params.pmAmmMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, network, perpProgramExecutable, perpsSdk],
+  );
+
+  const depositPerpLp = useCallback(
+    async (params: {
+      perpMarketPda: string;
+      usdcAmount: number;
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to deposit pLP liquidity.");
+      }
+      const usdcRaw = BigInt(Math.max(1, Math.round(params.usdcAmount * 1_000_000)));
+      const ixs = await perpsSdk.buildDepositLpIxs({
+        provider: activePubkey,
+        perpMarket: new PublicKey(params.perpMarketPda),
+        usdcAmountRaw: usdcRaw,
+      });
+      return executeInstructionsDirect({
+        label: "Deposit Perp pLP",
+        instructions: ixs,
+        quoteExpiresAtMs: Date.now() + 60_000,
+        txType: "perp_deposit_lp",
+        notionalUsdcRaw: usdcRaw.toString(),
+        marketPda: params.perpMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, perpsSdk],
+  );
+
+  const withdrawPerpLp = useCallback(
+    async (params: {
+      perpMarketPda: string;
+      sharesAmount: number;
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to withdraw pLP shares.");
+      }
+      const sharesRaw = BigInt(Math.max(1, Math.round(params.sharesAmount * 1_000_000)));
+      const ix = await perpsSdk.buildWithdrawLpIx({
+        provider: activePubkey,
+        perpMarket: new PublicKey(params.perpMarketPda),
+        sharesToBurnRaw: sharesRaw,
+      });
+      return executeInstructionsDirect({
+        label: "Withdraw Perp pLP",
+        instructions: [ix],
+        quoteExpiresAtMs: Date.now() + 60_000,
+        txType: "perp_withdraw_lp",
+        notionalUsdcRaw: sharesRaw.toString(),
+        marketPda: params.perpMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, perpsSdk],
+  );
+
+  const openPerpPosition = useCallback(
+    async (params: {
+      perpMarketPda: string;
+      pmAmmMarketPda: string;
+      side: "long" | "short";
+      qtyContracts: number;
+      marginUsdc: number;
+      markPrice: number;
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to open an Event Perp position.");
+      }
+      const cfg = await perpsSdk.fetchPerpConfig();
+      if (!cfg) {
+        throw new Error("PerpConfig is not initialized on this cluster yet.");
+      }
+      const sideCode = params.side === "long" ? PERP_SIDE_LONG : PERP_SIDE_SHORT;
+      const qtyRaw = BigInt(Math.max(1, Math.round(params.qtyContracts * 1_000_000)));
+      const marginRaw = BigInt(Math.max(1, Math.round(params.marginUsdc * 1_000_000)));
+      const markBps = Math.round(params.markPrice * 10_000);
+      // 1.5% slippage band in probability basis points
+      const limitPriceBps =
+        params.side === "long"
+          ? Math.min(9_900, markBps + 150)
+          : Math.max(100, markBps - 150);
+
+      const ixs = await perpsSdk.buildOpenPositionIxs({
+        trader: activePubkey,
+        perpMarket: new PublicKey(params.perpMarketPda),
+        pmAmmMarket: new PublicKey(params.pmAmmMarketPda),
+        feeRecipient: cfg.feeRecipient,
+        side: sideCode,
+        qtyRaw,
+        marginUsdcRaw: marginRaw,
+        limitPriceBps,
+      });
+      return executeInstructionsDirect({
+        label: params.side === "long" ? "Open Long YES Perp" : "Open Short YES Perp",
+        instructions: ixs,
+        quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
+        txType: "perp_open_position",
+        notionalUsdcRaw: qtyRaw.toString(),
+        marketPda: params.pmAmmMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, perpsSdk],
+  );
+
+  const addPerpMargin = useCallback(
+    async (params: {
+      perpMarketPda: string;
+      side: "long" | "short";
+      amountUsdc: number;
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to add margin.");
+      }
+      const amountRaw = BigInt(Math.max(1, Math.round(params.amountUsdc * 1_000_000)));
+      const ix = await perpsSdk.buildAddMarginIx({
+        trader: activePubkey,
+        perpMarket: new PublicKey(params.perpMarketPda),
+        side: params.side === "long" ? PERP_SIDE_LONG : PERP_SIDE_SHORT,
+        amountUsdcRaw: amountRaw,
+      });
+      return executeInstructionsDirect({
+        label: "Add Isolated Perp Margin",
+        instructions: [ix],
+        quoteExpiresAtMs: Date.now() + 60_000,
+        txType: "perp_add_margin",
+        notionalUsdcRaw: amountRaw.toString(),
+        marketPda: params.perpMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, perpsSdk],
+  );
+
+  const closePerpPosition = useCallback(
+    async (params: {
+      perpMarketPda: string;
+      pmAmmMarketPda: string;
+      side: "long" | "short";
+      qtyRaw: string;
+      markPriceBps: number;
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to close your Event Perp position.");
+      }
+      const limitPriceBps =
+        params.side === "long"
+          ? Math.max(100, params.markPriceBps - 200)
+          : Math.min(9_900, params.markPriceBps + 200);
+      const ix = await perpsSdk.buildClosePositionIx({
+        trader: activePubkey,
+        perpMarket: new PublicKey(params.perpMarketPda),
+        pmAmmMarket: new PublicKey(params.pmAmmMarketPda),
+        side: params.side === "long" ? PERP_SIDE_LONG : PERP_SIDE_SHORT,
+        qtyToCloseRaw: BigInt(params.qtyRaw),
+        limitPriceBps,
+      });
+      return executeInstructionsDirect({
+        label: "Close Event Perp Position",
+        instructions: [ix],
+        quoteExpiresAtMs: Date.now() + QUOTE_STALE_MS,
+        txType: "perp_close_position",
+        notionalUsdcRaw: params.qtyRaw,
+        marketPda: params.pmAmmMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, perpsSdk],
+  );
+
+  const liquidateOrSettlePerp = useCallback(
+    async (params: {
+      perpMarketPda: string;
+      pmAmmMarketPda: string;
+      trader: string;
+      side: "long" | "short";
+      onLifecycle?: (s: TxLifecycleState) => void;
+    }): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to settle this Event Perp position.");
+      }
+      const ixs = await perpsSdk.buildLiquidateOrSettleIxs({
+        keeper: activePubkey,
+        trader: new PublicKey(params.trader),
+        perpMarket: new PublicKey(params.perpMarketPda),
+        pmAmmMarket: new PublicKey(params.pmAmmMarketPda),
+        side: params.side === "long" ? PERP_SIDE_LONG : PERP_SIDE_SHORT,
+      });
+      return executeInstructionsDirect({
+        label: "Settle Event Perp Position",
+        instructions: ixs,
+        quoteExpiresAtMs: Date.now() + 60_000,
+        txType: "perp_cutoff_settle",
+        marketPda: params.pmAmmMarketPda,
+        onLifecycle: params.onLifecycle,
+      });
+    },
+    [activePubkey, executeInstructionsDirect, perpsSdk],
+  );
+
   const quoteAgeMs = fetchedAtMs > 0 ? Math.max(0, nowMs - fetchedAtMs) : 0;
   const isQuoteStale = fetchedAtMs > 0 && quoteAgeMs > QUOTE_STALE_MS;
 
@@ -1752,8 +2431,10 @@ function InnerAppProvider({
     capabilities,
     connection,
     sdk,
+    perpsSdk,
     apiOnline,
     programExecutable,
+    perpProgramExecutable,
     activePubkey,
     activeWalletKind,
     activeWalletName,
@@ -1765,6 +2446,8 @@ function InnerAppProvider({
     resetBurnerWallet,
     disconnectActiveWallet,
     markets,
+    perpMarkets,
+    perpPositions,
     kalshiMarkets,
     loadingKalshi,
     selectedMarketId,
@@ -1791,6 +2474,13 @@ function InnerAppProvider({
     dismissToast,
     scanPredictMarkets,
     listMarketWithOptionChain,
+    deployPerpMarketWithLp,
+    depositPerpLp,
+    withdrawPerpLp,
+    openPerpPosition,
+    addPerpMargin,
+    closePerpPosition,
+    liquidateOrSettlePerp,
     executeSignedV0Base64,
     executeInstructionsDirect,
     triggerDevnetShock,

@@ -13,7 +13,9 @@
     "test:sdk": "npm test --workspace=@prob-option/sdk",
     "test:services": "npm test --workspace=@prob-option/services",
     "test:anchor": "anchor test --validator legacy",
+    "test:anchor:perps": "anchor test --validator legacy -- -- tests/prob_perps.ts",
     "seed:devnet:categories": "tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_devnet_strikes.ts",
+    "seed:devnet:perps": "tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_devnet_perps.ts",
     "seed:mainnet:dry": "tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_mainnet.ts"
   },
   "dependencies": {

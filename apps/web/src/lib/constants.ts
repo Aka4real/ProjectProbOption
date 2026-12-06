@@ -4,6 +4,10 @@ export const PROB_OPTION_PROGRAM_ID_STR =
   process.env.NEXT_PUBLIC_PROB_OPTION_PROGRAM_ID ||
   "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ";
 
+export const PROB_PERPS_PROGRAM_ID_STR =
+  process.env.NEXT_PUBLIC_PROB_PERPS_PROGRAM_ID ||
+  "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj";
+
 export const PM_AMM_PROGRAM_ID_STR =
   process.env.NEXT_PUBLIC_PM_AMM_PROGRAM_ID ||
   "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y";

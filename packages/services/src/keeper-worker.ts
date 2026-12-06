@@ -33,10 +33,13 @@ import {
   type OptionSideCode,
   PRICE_SCALE,
   PROB_OPTION_PROGRAM_ID,
+  PROB_PERPS_PROGRAM_ID,
   ProbOptionClient,
+  ProbPerpsClient,
   type RpcFailoverManager,
   SIDE_CALL,
 } from "@prob-option/sdk";
+import { runPerpKeeperAndDeltaHedgeOnce } from "./perp-delta-hedger.js";
 import { compileSimulatedV0Tx, sendAndConfirmStakedV0 } from "./tx-builder.js";
 
 export const MAX_QUOTE_AGE_MS = 15_000;
@@ -590,6 +593,9 @@ async function runCli(): Promise<void> {
   const programId = process.env.PROB_OPTION_PROGRAM_ID
     ? new PublicKey(process.env.PROB_OPTION_PROGRAM_ID)
     : PROB_OPTION_PROGRAM_ID;
+  const perpsProgramId = process.env.PROB_PERPS_PROGRAM_ID
+    ? new PublicKey(process.env.PROB_PERPS_PROGRAM_ID)
+    : PROB_PERPS_PROGRAM_ID;
   const keypairPath = process.env.KEEPER_KEYPAIR_PATH || "~/.config/solana/id.json";
   const keeperKeypair = loadKeypair(keypairPath);
   const port = Number(process.env.KEEPER_INTERNAL_PORT ?? 8788);
@@ -599,6 +605,11 @@ async function runCli(): Promise<void> {
     connection: rpc.getReadConnection(),
     quoteMint,
     programId,
+  });
+  const perpsSdk = new ProbPerpsClient({
+    connection: rpc.getReadConnection(),
+    quoteMint,
+    programId: perpsProgramId,
   });
 
   const app = createKeeperInternalApp({
@@ -614,10 +625,13 @@ async function runCli(): Promise<void> {
     `[keeper-worker] Listening on http://127.0.0.1:${port} (cluster=${cluster}, keeper=${keeperKeypair.publicKey.toBase58()})`,
   );
 
-  // Periodic permissionless settlement crank every 60s
+  // Periodic permissionless Options settlement crank + Event Perps funding/cutoff/delta-hedger every 60s
   setInterval(() => {
     void runSettlementCrankOnce({ sdk, rpc, cranker: keeperKeypair }).catch((err) => {
       console.error("[keeper-worker] settlement crank error:", err);
+    });
+    void runPerpKeeperAndDeltaHedgeOnce({ perpsSdk, rpc, keeper: keeperKeypair }).catch((err) => {
+      console.error("[keeper-worker] event-perp crank/delta-hedge error:", err);
     });
   }, 60_000);
 }
