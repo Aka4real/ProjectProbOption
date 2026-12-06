@@ -115,10 +115,17 @@ export function MarketSelectorSheet({
 
   useEffect(() => {
     if (isOpen) {
-      setTab(initialTab ?? app.marketSelectorTab);
+      const nextTab = initialTab ?? app.marketSelectorTab;
+      setTab(nextTab);
       setDeployLifecycle({ phase: "idle", label: "" });
+      if (nextTab === "list" && app.network === "mainnet") {
+        if (markets.length === 0) setListMode("create");
+        setNewDepositUsdc("35");
+      } else if (nextTab === "list" && app.network === "devnet") {
+        setNewDepositUsdc("80");
+      }
     }
-  }, [app.marketSelectorTab, initialTab, isOpen]);
+  }, [app.marketSelectorTab, app.network, initialTab, isOpen, markets.length]);
 
   useEffect(() => {
     if (!isOpen || tab !== "list") return;
@@ -900,6 +907,63 @@ export function MarketSelectorSheet({
           ) : (
             /* Sub-Mode B: Create New Market */
             <div className="space-y-4 rounded-2xl border border-border bg-surface-muted/60 p-4">
+              {/* 1-Tap 4-Category Templates */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-muted">
+                  Quick-Fill 4-Category Templates
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {[
+                    {
+                      cat: "Crypto" as MarketCategory,
+                      label: "Crypto · BTC",
+                      q: "Will BTC trade above $120k within 7 days?",
+                      prob: 55,
+                      hrs: 168,
+                    },
+                    {
+                      cat: "Macro" as MarketCategory,
+                      label: "Macro · Fed",
+                      q: "Will the Fed cut rates at the next FOMC meeting?",
+                      prob: 55,
+                      hrs: 168,
+                    },
+                    {
+                      cat: "Tech" as MarketCategory,
+                      label: "Tech · AI",
+                      q: "Will OpenAI release a new flagship model this week?",
+                      prob: 45,
+                      hrs: 168,
+                    },
+                    {
+                      cat: "Sports" as MarketCategory,
+                      label: "Sports · EPL",
+                      q: "Will Arsenal win their next Premier League match?",
+                      prob: 60,
+                      hrs: 72,
+                    },
+                  ].map((tpl) => (
+                    <button
+                      key={tpl.cat}
+                      type="button"
+                      onClick={() => {
+                        setNewQuestion(tpl.q);
+                        setNewCategory(tpl.cat);
+                        setNewInitialProbPct(tpl.prob);
+                        setNewDurationHours(tpl.hrs);
+                      }}
+                      className={`min-h-[34px] rounded-xl border px-2.5 text-[11.5px] font-semibold transition-colors ${
+                        newQuestion === tpl.q
+                          ? "border-accent bg-accent-soft text-accent-text"
+                          : "border-border bg-surface text-ink-secondary hover:border-border-strong hover:text-ink"
+                      }`}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
@@ -921,7 +985,7 @@ export function MarketSelectorSheet({
                   type="text"
                   value={newQuestion}
                   onChange={(e) => setNewQuestion(e.target.value)}
-                  placeholder="e.g. Will OpenAI or Google release a flagship AI model by Dec 15?"
+                  placeholder="e.g. Will BTC trade above $120k within 7 days?"
                   className="min-h-[46px] w-full rounded-xl border border-border bg-surface px-3.5 text-[14px] text-ink placeholder:text-ink-muted focus:border-accent"
                 />
               </div>
@@ -1005,11 +1069,19 @@ export function MarketSelectorSheet({
                 value={newDepositUsdc}
                 onChange={setNewDepositUsdc}
                 suffix="USDC"
-                chips={[
-                  { label: "$40", value: "40" },
-                  { label: "$80", value: "80" },
-                  { label: "$120", value: "120" },
-                ]}
+                chips={
+                  app.network === "mainnet"
+                    ? [
+                        { label: "$25", value: "25" },
+                        { label: "$35", value: "35" },
+                        { label: "$60", value: "60" },
+                      ]
+                    : [
+                        { label: "$40", value: "40" },
+                        { label: "$80", value: "80" },
+                        { label: "$120", value: "120" },
+                      ]
+                }
               />
             </div>
           )}

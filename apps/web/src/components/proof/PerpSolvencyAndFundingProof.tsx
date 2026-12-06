@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { CheckCircle2, ExternalLink, ShieldCheck } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
-import { PROB_PERPS_PROGRAM_ID_STR, solscanAccountUrl } from "../../lib/constants";
+import { resolveProbPerpsProgramId, solscanAccountUrl } from "../../lib/constants";
 import { formatRawUsdc } from "../../lib/format";
 import { Badge } from "../ui/Primitives";
 
@@ -58,7 +58,7 @@ export function PerpSolvencyAndFundingProof() {
         </div>
 
         <a
-          href={solscanAccountUrl(PROB_PERPS_PROGRAM_ID_STR, network)}
+          href={solscanAccountUrl(resolveProbPerpsProgramId(network), network)}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-elevated px-3 py-2 text-[12px] font-semibold text-accent-text transition-colors hover:border-accent"

@@ -9,6 +9,9 @@ pub mod state;
 
 use instructions::*;
 
+#[cfg(feature = "mainnet")]
+declare_id!("6Th6AdL8k5tYSwtwJiRXB7EZD11A9ddZk4tE4s75UKhU");
+#[cfg(not(feature = "mainnet"))]
 declare_id!("8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ");
 
 #[program]

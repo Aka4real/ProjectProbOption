@@ -5,6 +5,11 @@ export const PROB_OPTION_PROGRAM_ID = new PublicKey(
   "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ",
 );
 
+/** ProbOption V3.1 Mainnet-Beta program ID. */
+export const MAINNET_PROB_OPTION_PROGRAM_ID = new PublicKey(
+  "6Th6AdL8k5tYSwtwJiRXB7EZD11A9ddZk4tE4s75UKhU",
+);
+
 /** Spark $PREDICT pm-AMM Program ID (same on Devnet & Mainnet-beta). */
 export const PM_AMM_PROGRAM_ID = new PublicKey(
   "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",

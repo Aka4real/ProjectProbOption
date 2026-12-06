@@ -7,14 +7,16 @@ import { Badge } from "../../components/ui/Primitives";
 import { useApp } from "../../features/capabilities/AppContext";
 import {
   GITHUB_REPO_URL,
-  PROB_OPTION_PROGRAM_ID_STR,
-  PROB_PERPS_PROGRAM_ID_STR,
+  resolveProbOptionProgramId,
+  resolveProbPerpsProgramId,
   solscanAccountUrl,
 } from "../../lib/constants";
 
 export default function ProofPage() {
   const { network, markets } = useApp();
   const totalSeries = markets.reduce((sum, m) => sum + m.series.length, 0);
+  const optionsProgramId = resolveProbOptionProgramId(network);
+  const perpsProgramId = resolveProbPerpsProgramId(network);
 
   return (
     <div className="space-y-8">
@@ -37,7 +39,7 @@ export default function ProofPage() {
         {/* Clean Verification Links */}
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           <a
-            href={solscanAccountUrl(PROB_OPTION_PROGRAM_ID_STR, network)}
+            href={solscanAccountUrl(optionsProgramId, network)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2 font-semibold text-accent-text transition-colors hover:border-accent"
@@ -46,7 +48,7 @@ export default function ProofPage() {
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
           <a
-            href={solscanAccountUrl(PROB_PERPS_PROGRAM_ID_STR, network)}
+            href={solscanAccountUrl(perpsProgramId, network)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 py-2 font-semibold text-accent-text transition-colors hover:border-accent"

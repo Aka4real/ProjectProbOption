@@ -28,6 +28,7 @@ export default function PerpsPage() {
   const {
     network,
     setNetwork,
+    perpProgramExecutable,
     markets,
     perpMarkets,
     perpPositions,
@@ -96,26 +97,45 @@ export default function PerpsPage() {
   }
 
   if (!selectedPerpMarket) {
+    const mainnetPerpsLive = network === "mainnet" && perpProgramExecutable;
     return (
       <div className="editorial-card mx-auto max-w-xl space-y-4 rounded-2xl p-6 text-center">
-        <Badge tone={network === "mainnet" ? "brand" : "warning"}>
-          {network === "mainnet" ? "MAINNET" : "TESTNET"}
+        <Badge tone={mainnetPerpsLive ? "call" : network === "mainnet" ? "brand" : "warning"}>
+          {mainnetPerpsLive ? "MAINNET LIVE" : network === "mainnet" ? "MAINNET" : "TESTNET"}
         </Badge>
         <h1 className="font-serif text-[30px] leading-tight tracking-[-0.01em] text-ink">
-          No Perpetual Markets Loaded
+          {mainnetPerpsLive ? "Launch Mainnet Perpetuals" : "No Perpetual Markets Loaded"}
         </h1>
         <p className="text-[14px] leading-6 text-ink-secondary">
-          Switch to Testnet or refresh to trade leveraged perpetuals across live prediction markets.
+          {mainnetPerpsLive
+            ? "Perpetual contracts are live on Solana Mainnet ($25 max per trade). Create a Mainnet prediction market first, then activate perpetual pool liquidity here in one click."
+            : "Switch to Testnet or refresh to trade leveraged perpetuals across live prediction markets."}
         </p>
-        {network === "mainnet" ? (
-          <button
-            type="button"
-            onClick={() => setNetwork("devnet")}
-            className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
-          >
-            Switch to Testnet
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          {mainnetPerpsLive ? (
+            <button
+              type="button"
+              onClick={() => openMarketSelector("list")}
+              className="btn-electric inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-5 text-[14px] font-semibold"
+            >
+              <Plus className="h-4 w-4" />
+              Create Mainnet Market
+            </button>
+          ) : null}
+          {network === "mainnet" ? (
+            <button
+              type="button"
+              onClick={() => setNetwork("devnet")}
+              className={
+                mainnetPerpsLive
+                  ? "inline-flex min-h-[48px] items-center justify-center rounded-xl border border-border bg-surface-elevated px-5 text-[14px] font-semibold text-ink hover:border-border-strong"
+                  : "btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
+              }
+            >
+              Switch to Testnet
+            </button>
+          ) : null}
+        </div>
       </div>
     );
   }

@@ -4,9 +4,25 @@ export const PROB_OPTION_PROGRAM_ID_STR =
   process.env.NEXT_PUBLIC_PROB_OPTION_PROGRAM_ID ||
   "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ";
 
+export const MAINNET_PROB_OPTION_PROGRAM_ID_STR =
+  process.env.NEXT_PUBLIC_MAINNET_PROB_OPTION_PROGRAM_ID ||
+  "6Th6AdL8k5tYSwtwJiRXB7EZD11A9ddZk4tE4s75UKhU";
+
 export const PROB_PERPS_PROGRAM_ID_STR =
   process.env.NEXT_PUBLIC_PROB_PERPS_PROGRAM_ID ||
   "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj";
+
+export const MAINNET_PROB_PERPS_PROGRAM_ID_STR =
+  process.env.NEXT_PUBLIC_MAINNET_PROB_PERPS_PROGRAM_ID ||
+  PROB_PERPS_PROGRAM_ID_STR;
+
+export function resolveProbOptionProgramId(network: NetworkMode): string {
+  return network === "mainnet" ? MAINNET_PROB_OPTION_PROGRAM_ID_STR : PROB_OPTION_PROGRAM_ID_STR;
+}
+
+export function resolveProbPerpsProgramId(network: NetworkMode): string {
+  return network === "mainnet" ? MAINNET_PROB_PERPS_PROGRAM_ID_STR : PROB_PERPS_PROGRAM_ID_STR;
+}
 
 export const PM_AMM_PROGRAM_ID_STR =
   process.env.NEXT_PUBLIC_PM_AMM_PROGRAM_ID ||

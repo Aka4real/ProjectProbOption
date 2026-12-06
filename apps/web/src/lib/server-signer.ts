@@ -5,7 +5,8 @@ import {
   MAINNET_USDC_MINT_STR,
   type NetworkMode,
   PM_AMM_PROGRAM_ID_STR,
-  PROB_OPTION_PROGRAM_ID_STR,
+  resolveProbOptionProgramId,
+  resolveProbPerpsProgramId,
 } from "./constants";
 
 export function parseClusterParam(raw?: string | null): NetworkMode {
@@ -35,11 +36,18 @@ export function getServerQuoteMint(network: NetworkMode): PublicKey {
   return new PublicKey(network === "mainnet" ? MAINNET_USDC_MINT_STR : DEVNET_USDC_MINT_STR);
 }
 
-export function getServerProgramIds() {
+export function getServerProgramIds(network: NetworkMode = "devnet") {
+  const optOverride =
+    network === "mainnet"
+      ? process.env.MAINNET_PROB_OPTION_PROGRAM_ID
+      : process.env.PROB_OPTION_PROGRAM_ID;
+  const perpsOverride =
+    network === "mainnet"
+      ? process.env.MAINNET_PROB_PERPS_PROGRAM_ID
+      : process.env.PROB_PERPS_PROGRAM_ID;
   return {
-    programId: new PublicKey(
-      process.env.PROB_OPTION_PROGRAM_ID || PROB_OPTION_PROGRAM_ID_STR,
-    ),
+    programId: new PublicKey(optOverride || resolveProbOptionProgramId(network)),
+    perpsProgramId: new PublicKey(perpsOverride || resolveProbPerpsProgramId(network)),
     pmAmmProgramId: new PublicKey(
       process.env.PM_AMM_PROGRAM_ID || PM_AMM_PROGRAM_ID_STR,
     ),

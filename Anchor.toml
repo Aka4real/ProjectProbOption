@@ -14,6 +14,10 @@ prob_perps = "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj"
 prob_option = "8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ"
 prob_perps = "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj"
 
+[programs.mainnet]
+prob_option = "6Th6AdL8k5tYSwtwJiRXB7EZD11A9ddZk4tE4s75UKhU"
+prob_perps = "6paXWo4nqNMYYfQC8v7nZ9h2coE6voAsLvQxXyybuLHj"
+
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"

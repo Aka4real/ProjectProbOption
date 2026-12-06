@@ -33,6 +33,7 @@ export default function TradePage() {
   const {
     network,
     setNetwork,
+    programExecutable,
     markets,
     perpMarkets,
     kalshiMarkets,
@@ -112,38 +113,77 @@ export default function TradePage() {
   }
 
   if (!selectedMarket) {
+    const mainnetLive = network === "mainnet" && programExecutable;
     return (
       <div className="editorial-card mx-auto max-w-xl space-y-4 rounded-2xl p-6 text-center">
-        <Badge tone={network === "mainnet" ? "brand" : "warning"}>
-          {network === "mainnet" ? "MAINNET" : "TESTNET"}
+        <Badge tone={mainnetLive ? "call" : network === "mainnet" ? "brand" : "warning"}>
+          {mainnetLive ? "MAINNET LIVE" : network === "mainnet" ? "MAINNET" : "TESTNET"}
         </Badge>
         <h1 className="font-serif text-[30px] leading-tight tracking-[-0.01em] text-ink">
-          {network === "mainnet"
-            ? "Mainnet Markets Coming Soon"
-            : "No Active Markets Loaded"}
+          {mainnetLive
+            ? "Launch the First Mainnet Market"
+            : network === "mainnet"
+              ? "Mainnet Markets Coming Soon"
+              : "No Active Markets Loaded"}
         </h1>
         <p className="text-[14px] leading-6 text-ink-secondary">
-          {network === "mainnet"
-            ? "Mainnet markets are opening soon. Switch to Testnet to try protected bets, options, and perpetuals with free play funds."
-            : "Unable to load live markets right now. Check your connection and try refreshing."}
+          {mainnetLive
+            ? "ProbOption contracts are live on Solana Mainnet with a $25 per-trade limit. Create a prediction market with Call & Put options directly from your wallet."
+            : network === "mainnet"
+              ? "Mainnet markets are opening soon. Switch to Testnet to try protected bets, options, and perpetuals with free play funds."
+              : "Unable to load live markets right now. Check your connection and try refreshing."}
         </p>
-        {network === "mainnet" ? (
-          <button
-            type="button"
-            onClick={() => setNetwork("devnet")}
-            className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
-          >
-            Switch to Testnet
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void refreshAll()}
-            className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
-          >
-            Refresh Live Markets
-          </button>
-        )}
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          {mainnetLive ? (
+            <>
+              <button
+                id="mainnet-launch-first-market-btn"
+                type="button"
+                onClick={() => openMarketSelector("list")}
+                className="btn-electric inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl px-5 text-[14px] font-semibold"
+              >
+                <Plus className="h-4 w-4" />
+                Create Mainnet Market
+              </button>
+              <button
+                type="button"
+                onClick={() => openMarketSelector("browse")}
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-4 text-[14px] font-semibold text-ink hover:border-border-strong"
+              >
+                <Globe className="h-4 w-4 text-accent-text" />
+                Kalshi Feed ({kalshiMarkets.length})
+              </button>
+            </>
+          ) : network === "mainnet" ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setNetwork("devnet")}
+                className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
+              >
+                Switch to Testnet
+              </button>
+              {kalshiMarkets.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => openMarketSelector("browse")}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-4 text-[14px] font-semibold text-ink hover:border-border-strong"
+                >
+                  <Globe className="h-4 w-4 text-accent-text" />
+                  Kalshi Feed ({kalshiMarkets.length})
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void refreshAll()}
+              className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
+            >
+              Refresh Live Markets
+            </button>
+          )}
+        </div>
       </div>
     );
   }

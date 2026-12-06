@@ -57,11 +57,11 @@ import {
   MAINNET_MAX_NOTIONAL_USDC,
   MAINNET_USDC_MINT_STR,
   type NetworkMode,
-  PROB_OPTION_PROGRAM_ID_STR,
-  PROB_PERPS_PROGRAM_ID_STR,
   QUOTE_STALE_MS,
   resolveApiBaseUrl,
   resolveBrowserRpcUrl,
+  resolveProbOptionProgramId,
+  resolveProbPerpsProgramId,
   resolvePublicWsUrl,
 } from "../../lib/constants";
 import {
@@ -407,18 +407,18 @@ function InnerAppProvider({
       new ProbOptionClient({
         connection,
         quoteMint,
-        programId: new PublicKey(PROB_OPTION_PROGRAM_ID_STR),
+        programId: new PublicKey(resolveProbOptionProgramId(network)),
       }),
-    [connection, quoteMint],
+    [connection, network, quoteMint],
   );
   const perpsSdk = useMemo(
     () =>
       new ProbPerpsClient({
         connection,
         quoteMint,
-        programId: new PublicKey(PROB_PERPS_PROGRAM_ID_STR),
+        programId: new PublicKey(resolveProbPerpsProgramId(network)),
       }),
-    [connection, quoteMint],
+    [connection, network, quoteMint],
   );
 
   const capabilities = useMemo<AppCapabilities>(
@@ -2137,7 +2137,7 @@ function InnerAppProvider({
               20_000,
             ),
           );
-          const seedQtyRaw = network === "mainnet" ? 10_000_000n : 15_000_000n;
+          const seedQtyRaw = network === "mainnet" ? 8_000_000n : 15_000_000n;
 
           if (target.side === "call") {
             const cc = await sdk.buildCoveredCallWriteIxs({

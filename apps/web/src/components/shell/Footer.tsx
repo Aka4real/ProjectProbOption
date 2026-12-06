@@ -5,8 +5,8 @@ import { ExternalLink } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 import {
   GITHUB_REPO_URL,
-  PROB_OPTION_PROGRAM_ID_STR,
-  PROB_PERPS_PROGRAM_ID_STR,
+  resolveProbOptionProgramId,
+  resolveProbPerpsProgramId,
   solscanAccountUrl,
 } from "../../lib/constants";
 
@@ -80,7 +80,7 @@ export function Footer() {
             </li>
             <li>
               <a
-                href={solscanAccountUrl(PROB_OPTION_PROGRAM_ID_STR, network)}
+                href={solscanAccountUrl(resolveProbOptionProgramId(network), network)}
                 target="_blank"
                 rel="noreferrer"
                 className={linkCls}
@@ -91,7 +91,7 @@ export function Footer() {
             </li>
             <li>
               <a
-                href={solscanAccountUrl(PROB_PERPS_PROGRAM_ID_STR, network)}
+                href={solscanAccountUrl(resolveProbPerpsProgramId(network), network)}
                 target="_blank"
                 rel="noreferrer"
                 className={linkCls}

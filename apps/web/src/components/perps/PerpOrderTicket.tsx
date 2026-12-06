@@ -48,7 +48,12 @@ export function PerpOrderTicket({
   const [side, setSide] = useState<PerpSide>("long");
   const [marginStr, setMarginStr] = useState("10");
   const [requestedLev, setRequestedLev] = useState(3.0);
+  const [seedLpUsdc, setSeedLpUsdc] = useState<number>(network === "mainnet" ? 25 : 100);
   const [lifecycle, setLifecycle] = useState<TxLifecycleState>({ phase: "idle", label: "" });
+
+  useEffect(() => {
+    setSeedLpUsdc(network === "mainnet" ? 25 : 100);
+  }, [network]);
 
   const levBreakdown = useMemo(
     () =>
@@ -387,32 +392,55 @@ export function PerpOrderTicket({
         <div className="space-y-2.5 rounded-xl border border-notice-border bg-notice-bg p-3.5 text-[12px] text-ink-secondary">
           <p className="font-semibold text-ink">
             {perpProgramExecutable
-              ? "Perpetual Trading Not Active Yet"
+              ? "Perpetual Trading Ready to Activate"
               : "Perpetual Trading Coming Soon"}
           </p>
           <p className="leading-4">
             {perpProgramExecutable
-              ? "Activate perpetual trading on this market with starting pool liquidity in one click."
+              ? "Seed initial USDC pool liquidity in one transaction so traders can open leveraged Long and Short positions."
               : "Live market odds, leverage limits, and payoff previews are active. Live order execution is opening soon."}
           </p>
           {perpProgramExecutable ? (
-            <button
-              id="perp-deploy-market-btn"
-              type="button"
-              disabled={isBusy}
-              onClick={() => {
-                void deployPerpMarketWithLp({
-                  pmAmmMarketPda: market.pmAmmMarketPda,
-                  yesMint: market.yesMint,
-                  initialLpUsdc: 100,
-                  onLifecycle: setLifecycle,
-                }).catch(() => {});
-              }}
-              className="btn-electric inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold disabled:opacity-50"
-            >
-              <Sparkles className="h-4 w-4" />
-              {isBusy ? lifecycle.label : "Activate Market ($100 Liquidity)"}
-            </button>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-ink-secondary">
+                  Starting Pool Liquidity
+                </span>
+                <div className="flex items-center gap-1">
+                  {[25, 50, 100].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setSeedLpUsdc(amt)}
+                      className={`min-h-[28px] rounded-lg border px-2.5 font-mono text-[11px] font-semibold tabular-nums transition-colors ${
+                        seedLpUsdc === amt
+                          ? "border-accent bg-accent-soft text-accent-text"
+                          : "border-border bg-surface text-ink-secondary hover:text-ink"
+                      }`}
+                    >
+                      ${amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button
+                id="perp-deploy-market-btn"
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  void deployPerpMarketWithLp({
+                    pmAmmMarketPda: market.pmAmmMarketPda,
+                    yesMint: market.yesMint,
+                    initialLpUsdc: seedLpUsdc,
+                    onLifecycle: setLifecycle,
+                  }).catch(() => {});
+                }}
+                className="btn-electric inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold disabled:opacity-50"
+              >
+                <Sparkles className="h-4 w-4" />
+                {isBusy ? lifecycle.label : `Activate Market ($${seedLpUsdc} USDC Liquidity)`}
+              </button>
+            </div>
           ) : null}
         </div>
       ) : exceedsMainnetCap ? (

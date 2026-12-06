@@ -39,10 +39,10 @@ import {
   decodeMarketQuestion,
   estimateExecutableIntrinsicUsdc,
   inferResolutionMetadata,
+  MAINNET_PROB_OPTION_PROGRAM_ID,
   MAINNET_USDC_MINT,
   marketState,
   PM_AMM_PROGRAM_ID,
-  PROB_OPTION_PROGRAM_ID,
   ProbOptionClient,
   SIDE_CALL,
   SIDE_PUT,
@@ -210,9 +210,11 @@ async function main() {
   const createMarkets = process.argv.includes("--create-markets");
   const dryRun = !execute;
 
-  const programId = process.env.PROB_OPTION_PROGRAM_ID
-    ? new PublicKey(process.env.PROB_OPTION_PROGRAM_ID)
-    : PROB_OPTION_PROGRAM_ID;
+  const programId = process.env.MAINNET_PROB_OPTION_PROGRAM_ID
+    ? new PublicKey(process.env.MAINNET_PROB_OPTION_PROGRAM_ID)
+    : process.env.PROB_OPTION_PROGRAM_ID
+      ? new PublicKey(process.env.PROB_OPTION_PROGRAM_ID)
+      : MAINNET_PROB_OPTION_PROGRAM_ID;
 
   const rpc = createRpcFailoverFromEnv(process.env, "mainnet-beta");
   // Warm up failover circuit breaker (if OrbitFlare returns 401/403/429, seamlessly promote Helius)
