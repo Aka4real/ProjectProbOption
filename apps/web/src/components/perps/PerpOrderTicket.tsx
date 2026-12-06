@@ -268,8 +268,8 @@ export function PerpOrderTicket({
         </div>
       </div>
 
-      {/* Hero Zero-Bad-Debt Summary Well */}
-      <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA]/55 p-3.5 space-y-2.5">
+      {/* Hero Zero-Bad-Debt Summary Well + Visual Knockout Safety Gauge */}
+      <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA]/55 p-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#0F766E]">
             <ShieldCheck className="h-4 w-4" />
@@ -279,6 +279,81 @@ export function PerpOrderTicket({
             +{formatUsdc(maxProfitUsdc)}
           </span>
         </div>
+
+        {/* Hyperliquid/Drift-inspired Visual Probability Cushion & Knockout Gauge */}
+        {(() => {
+          const entryPct = Math.round(market.markPrice * 1000) / 10;
+          const liqPct = Math.round(liqPrice * 1000) / 10;
+          const cushionPts =
+            effectiveLev <= 1.001
+              ? 100
+              : Math.abs(entryPct - liqPct);
+          const healthTone =
+            effectiveLev <= 1.001 || cushionPts >= 18
+              ? { label: effectiveLev <= 1.001 ? "No Liquidation" : "Wide Cushion", color: "text-[#0F766E] bg-[#F0FDFA] border-[#0F766E]/25" }
+              : cushionPts >= 9
+                ? { label: "Moderate Cushion", color: "text-[#B45309] bg-[#FFFBEB] border-[#B45309]/25" }
+                : { label: "Tight Buffer", color: "text-[#B91C1C] bg-[#FEF2F2] border-[#B91C1C]/25" };
+
+          return (
+            <div className="rounded-xl border border-[#E7E5E0]/90 bg-white p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[#57534E]">Knockout Safety Gauge</span>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${healthTone.color}`}
+                >
+                  {effectiveLev <= 1.001
+                    ? healthTone.label
+                    : `${cushionPts.toFixed(1)} pts · ${healthTone.label}`}
+                </span>
+              </div>
+              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#F3F2EE]">
+                {/* Knockout danger zone */}
+                {effectiveLev > 1.001 ? (
+                  <div
+                    className="absolute top-0 bottom-0 bg-[#B91C1C]/25"
+                    style={
+                      side === "long"
+                        ? { left: "0%", width: `${Math.max(2, liqPct)}%` }
+                        : { left: `${Math.min(98, liqPct)}%`, right: "0%" }
+                    }
+                  />
+                ) : null}
+                {/* Safe cushion band between knockout and entry */}
+                {effectiveLev > 1.001 ? (
+                  <div
+                    className="absolute top-0 bottom-0 bg-[#0F766E]/30"
+                    style={
+                      side === "long"
+                        ? { left: `${liqPct}%`, width: `${Math.max(1, entryPct - liqPct)}%` }
+                        : { left: `${entryPct}%`, width: `${Math.max(1, liqPct - entryPct)}%` }
+                    }
+                  />
+                ) : null}
+                {/* Knockout marker tick */}
+                {effectiveLev > 1.001 ? (
+                  <div
+                    className="absolute top-0 bottom-0 w-[2.5px] bg-[#B91C1C]"
+                    style={{ left: `${Math.min(99, Math.max(1, liqPct))}%` }}
+                  />
+                ) : null}
+                {/* Entry Mark marker dot */}
+                <div
+                  className="absolute top-0 bottom-0 w-[3px] rounded-full bg-[#141413]"
+                  style={{ left: `${Math.min(99, Math.max(1, entryPct))}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between font-mono text-[10px] tabular-nums text-[#8A8680]">
+                <span>0%</span>
+                <span className="text-[#141413]">
+                  Entry {entryPct.toFixed(1)}%
+                  {effectiveLev > 1.001 ? ` · Liq ${liqPct.toFixed(1)}%` : ""}
+                </span>
+                <span>100%</span>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E7E5E0]/90 bg-white p-2.5 font-mono tabular-nums">
           <div>

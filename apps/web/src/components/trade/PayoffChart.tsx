@@ -33,9 +33,17 @@ export type PayoffPreviewModel =
  * - Unhedged YES baseline (Protected Bet mode), or
  * - Live BVN mark-to-market curve (10x Options mode).
  */
-export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
+export function PayoffChart({
+  model,
+  idPrefix = "option",
+}: {
+  model: PayoffPreviewModel | null;
+  idPrefix?: string;
+}) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [hoverProb, setHoverProb] = useState<number | null>(null);
+  // Deribit Position Builder-inspired Time-Shift Simulator (0 = Now, 100 = Option Expiry)
+  const [timeShiftPct, setTimeShiftPct] = useState<number>(0);
 
   const chart = useMemo(() => {
     if (!model) return null;
@@ -58,9 +66,16 @@ export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
     let secondaryLabel = "";
 
     const nowSec = Math.floor(Date.now() / 1000);
-    const alpha =
+    const simulatedNowSec =
       model.mode === "option" && nowSec < model.optionExpiryTs
-        ? computeAlpha(nowSec, model.optionExpiryTs, model.eventExpiryTs)
+        ? Math.min(
+            model.optionExpiryTs - 1,
+            Math.floor(nowSec + ((model.optionExpiryTs - nowSec) * timeShiftPct) / 100),
+          )
+        : nowSec;
+    const alpha =
+      model.mode === "option" && simulatedNowSec < model.optionExpiryTs
+        ? computeAlpha(simulatedNowSec, model.optionExpiryTs, model.eventExpiryTs)
         : 0.001;
     const unhedgedQty =
       model.mode === "protected-bet" && model.spotYes > 0.01
@@ -78,9 +93,11 @@ export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
       const primary = model.qty * intrinsic - model.upfrontCostUsdc;
       const clamped = Math.min(0.999, Math.max(0.001, p));
       const fair =
-        model.side === "call"
-          ? priceCall(clamped, model.strike, alpha)
-          : pricePut(clamped, model.strike, alpha);
+        timeShiftPct >= 99
+          ? intrinsic
+          : model.side === "call"
+            ? priceCall(clamped, model.strike, alpha)
+            : pricePut(clamped, model.strike, alpha);
       const secondary = model.qty * fair - model.upfrontCostUsdc;
       return { primary, secondary };
     };
@@ -98,7 +115,7 @@ export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
         breakevenProb = be >= 0 && be <= 1 ? be : null;
       }
     } else {
-      secondaryLabel = "Live BVN Mark";
+      secondaryLabel = timeShiftPct === 0 ? "Live BVN Mark" : `BVN Mark (+${timeShiftPct}% time)`;
       if (model.qty > 0) {
         const costPerUnit = model.upfrontCostUsdc / model.qty;
         const be =
@@ -171,7 +188,7 @@ export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
       toY,
       evalAt,
     };
-  }, [model]);
+  }, [model, timeShiftPct]);
 
   if (!model || !chart) {
     return (
@@ -209,7 +226,7 @@ export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
             {model.mode === "protected-bet"
               ? "Protected Bet Payoff vs. Unhedged Spot"
-              : `${model.side === "call" ? "Call" : "Put"} Option Expiry Payoff & Live BVN Curve`}
+              : `${model.side === "call" ? "Call" : "Put"} Option Payoff & BVN Scenario Simulator`}
           </h2>
           <p className="inline-flex items-center gap-1.5 text-[12px] text-[#57534E]">
             <Crosshair className="h-3.5 w-3.5 text-[#8A8680]" />
@@ -232,6 +249,32 @@ export function PayoffChart({ model }: { model: PayoffPreviewModel | null }) {
           </span>
         </div>
       </div>
+
+      {/* Deribit-inspired In-Terminal Time-Shift Simulator (Options Mode) */}
+      {model.mode === "option" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-[12px]">
+          <label htmlFor={`${idPrefix}-timeshift-slider`} className="font-semibold text-[#141413]">
+            Time-Decay Simulator
+          </label>
+          <div className="flex flex-1 items-center gap-2.5 min-w-[180px]">
+            <span className="font-mono text-[10.5px] text-[#8A8680]">Now</span>
+            <input
+              id={`${idPrefix}-timeshift-slider`}
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={timeShiftPct}
+              onChange={(e) => setTimeShiftPct(Number(e.target.value))}
+              className="editorial-range flex-1"
+            />
+            <span className="font-mono text-[10.5px] text-[#8A8680]">Expiry</span>
+          </div>
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#425F9B]">
+            {timeShiftPct === 0 ? "Live Now" : timeShiftPct >= 99 ? "At Expiry" : `+${timeShiftPct}% elapsed`}
+          </span>
+        </div>
+      ) : null}
 
       {/* Live Scenario Readout Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3.5 py-2 text-[12px]">

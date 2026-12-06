@@ -442,6 +442,17 @@ export function ProtectedBetTicket({
             </div>
           </div>
 
+          {/* Plain-English Outcome Clarity */}
+          <p className="rounded-lg bg-white/80 px-2.5 py-2 text-[11.5px] leading-4 text-[#57534E] border border-[#0F766E]/10">
+            Spend <strong className="font-mono text-[#141413]">{formatUsdc(preview.effectiveSpend)}</strong> →
+            If YES resolves <strong className="font-mono text-[#0F766E]">$1</strong>, collect{" "}
+            <strong className="font-mono text-[#0F766E]">
+              {formatUsdc(preview.effectiveSpend + preview.maxUpsideUsdc)}
+            </strong>
+            . Even if YES crashes to <strong className="font-mono text-[#B91C1C]">0¢</strong>, your Put
+            guarantees <strong className="font-mono text-[#0F766E]">{formatUsdc(preview.guaranteedFloorUsdc)}</strong> back.
+          </p>
+
           <div className="border-t border-[#0F766E]/15 pt-2.5 space-y-1 text-[11px] text-[#57534E]">
             <div className="flex items-center justify-between gap-2">
               <span>Atomic v0 Bundle</span>

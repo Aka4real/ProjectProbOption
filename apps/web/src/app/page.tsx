@@ -1,15 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight,
   Briefcase,
   ChevronDown,
   ChevronUp,
   Clock,
   ExternalLink,
-  Flame,
   Globe,
   Info,
   Layers,
@@ -23,6 +20,8 @@ import { OptionChainMatrix } from "../components/trade/OptionChainMatrix";
 import { OptionsTicket } from "../components/trade/OptionsTicket";
 import { PayoffChart, type PayoffPreviewModel } from "../components/trade/PayoffChart";
 import { ProtectedBetTicket } from "../components/trade/ProtectedBetTicket";
+import { UnifiedStrategyStrip } from "../components/trade/UnifiedStrategyStrip";
+import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 import { Badge, ProbabilityMeter } from "../components/ui/Primitives";
 import { useApp } from "../features/capabilities/AppContext";
 import { solscanAccountUrl } from "../lib/constants";
@@ -35,6 +34,7 @@ export default function TradePage() {
     network,
     setNetwork,
     markets,
+    perpMarkets,
     kalshiMarkets,
     positions,
     perpPositions,
@@ -53,6 +53,20 @@ export default function TradePage() {
   const [activeOptionSide, setActiveOptionSide] = useState<"call" | "put">("call");
   const [activeSeriesPda, setActiveSeriesPda] = useState<string | null>(null);
   const [payoffPreview, setPayoffPreview] = useState<PayoffPreviewModel | null>(null);
+
+  // Support seamless /?mode=options deep-linking from UnifiedStrategyStrip on /perps
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "options") {
+      setMode("options");
+    }
+  }, []);
+
+  const matchingPerpMarket = useMemo(() => {
+    if (!selectedMarket) return null;
+    return perpMarkets.find((p) => p.pmAmmMarketPda === selectedMarket.marketPda) ?? null;
+  }, [perpMarkets, selectedMarket]);
 
   const ribbonMarkets = useMemo(() => {
     if (ribbonCategory === "All") return markets;
@@ -213,17 +227,18 @@ export default function TradePage() {
           </div>
         </div>
 
-        {/* Horizontal Tactile Market Switcher Cards */}
+        {/* Horizontal Tactile Market Switcher Cards with Inline Probability Bars */}
         <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
           {ribbonMarkets.map((m) => {
             const active = m.id === selectedMarketId;
             const hasSeries = m.series.length > 0;
+            const yesPct = m.spotYes != null ? Math.min(99, Math.max(1, m.spotYes * 100)) : 50;
             return (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedMarketId(m.id)}
-                className={`editorial-card flex min-w-[238px] max-w-[272px] shrink-0 flex-col justify-between rounded-2xl p-3.5 text-left transition-all ${
+                className={`editorial-card editorial-card-interactive flex min-w-[244px] max-w-[276px] shrink-0 flex-col justify-between rounded-2xl p-3.5 text-left transition-all ${
                   active
                     ? "!border-[#0F766E] !bg-[#F0FDFA]/65"
                     : "hover:border-[#0F766E]/50"
@@ -244,13 +259,24 @@ export default function TradePage() {
                   {m.question}
                 </p>
 
-                <div className="mt-2.5 flex items-center justify-between border-t border-[#E7E5E0]/80 pt-2 font-mono text-[12px] tabular-nums">
-                  <span className="font-bold text-[#0F766E]">
-                    YES {m.spotYes != null ? formatProbPct(m.spotYes, 1) : "--%"}
-                  </span>
-                  <span className="text-[11px] text-[#425F9B]">
-                    NO {m.spotNo != null ? formatProbPct(m.spotNo, 1) : "--%"}
-                  </span>
+                {/* Polymarket-inspired Inline Visual Probability Split */}
+                <div className="mt-2.5 space-y-1.5 border-t border-[#E7E5E0]/80 pt-2">
+                  <div className="flex items-center justify-between font-mono text-[11.5px] tabular-nums">
+                    <span className="font-bold text-[#0F766E]">
+                      YES {m.spotYes != null ? formatProbPct(m.spotYes, 1) : "--%"}
+                    </span>
+                    <span className="text-[11px] text-[#425F9B]">
+                      NO {m.spotNo != null ? formatProbPct(m.spotNo, 1) : "--%"}
+                    </span>
+                  </div>
+                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#EAF0FA]">
+                    <div
+                      className="h-full bg-[#0F766E] transition-all duration-300"
+                      style={{ width: `${yesPct}%` }}
+                    />
+                    <div className="w-[1.5px] shrink-0 bg-white" />
+                    <div className="h-full flex-1 bg-[#425F9B]/70" />
+                  </div>
                 </div>
               </button>
             );
@@ -279,7 +305,7 @@ export default function TradePage() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
         {/* LEFT COLUMN (7 cols on Desktop): Event Hero, Interactive Payoff Chart, Option Chain Matrix, Positions */}
         <div className="space-y-5 lg:col-span-7">
-          {/* A. Event Hero & Dual-Outcome Probability Meter */}
+          {/* A. Event Hero, Dual-Format Rolling Probability & Unified 3-Instrument Decision Strip */}
           <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -295,7 +321,7 @@ export default function TradePage() {
               </div>
 
               <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
-                Quote age {Math.floor(quoteAgeMs / 1000)}s
+                Updated {Math.floor(quoteAgeMs / 1000)}s ago
               </span>
             </div>
 
@@ -312,36 +338,68 @@ export default function TradePage() {
               </span>
             </button>
 
-            {/* Visual Dual-Outcome Probability Meter + Event Perp Bridge */}
+            {/* Robinhood-inspired Dual-Format Rolling Probability Bar (% chance + ¢ contract price) */}
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
-              <ProbabilityMeter spotYes={selectedMarket.spotYes} />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E0]/80 pt-2.5 text-[12px]">
-                <span className="inline-flex items-center gap-1.5 text-[#57534E]">
-                  <Flame className="h-3.5 w-3.5 text-[#0F766E]" />
-                  Want 1x–5x leveraged Long/Short with Φ⁻¹ funding &amp; zero ADL?
-                </span>
-                <Link
-                  id="trade-bridge-to-perps"
-                  href="/perps"
-                  className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline"
-                >
-                  Trade Event Perp <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2">
+                  <AnimatedNumber
+                    value={selectedMarket.spotYes != null ? selectedMarket.spotYes * 100 : null}
+                    format={(n) => `${n.toFixed(1)}%`}
+                    className="text-[24px] font-bold tracking-[-0.02em] text-[#0F766E]"
+                  />
+                  <span className="text-[13px] font-semibold text-[#57534E]">
+                    chance YES
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 font-mono text-[12px] tabular-nums text-[#57534E]">
+                  <span>
+                    YES{" "}
+                    <AnimatedNumber
+                      value={selectedMarket.spotYes != null ? selectedMarket.spotYes * 100 : null}
+                      format={(n) => `${n.toFixed(1)}¢`}
+                      className="font-bold text-[#0F766E]"
+                    />
+                  </span>
+                  <span className="text-[#D6D3CD]">·</span>
+                  <span>
+                    NO{" "}
+                    <AnimatedNumber
+                      value={selectedMarket.spotNo != null ? selectedMarket.spotNo * 100 : null}
+                      format={(n) => `${n.toFixed(1)}¢`}
+                      className="font-bold text-[#425F9B]"
+                    />
+                  </span>
+                </div>
               </div>
+              <ProbabilityMeter spotYes={selectedMarket.spotYes} hideLabels />
             </div>
+
+            {/* Unified 3-Instrument Decision Strip (Protected Bet · 10x Options · Event Perps) */}
+            <UnifiedStrategyStrip
+              active={mode}
+              market={selectedMarket}
+              perpMarket={matchingPerpMarket}
+              onSelectTradeMode={setMode}
+            />
 
             {/* 4-Metric Institutional Telemetry Row */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="text-[11px] font-medium text-[#8A8680]">Spot YES (P₀)</p>
-                <p className="mt-0.5 font-mono text-[16px] font-bold tabular-nums text-[#0F766E]">
-                  {selectedMarket.spotYes != null ? formatProbPct(selectedMarket.spotYes) : "--%"}
+                <p className="mt-0.5 text-[16px] font-bold text-[#0F766E]">
+                  <AnimatedNumber
+                    value={selectedMarket.spotYes != null ? selectedMarket.spotYes * 100 : null}
+                    format={(n) => `${n.toFixed(1)}%`}
+                  />
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
                 <p className="text-[11px] font-medium text-[#8A8680]">Spot NO (1 − P₀)</p>
-                <p className="mt-0.5 font-mono text-[16px] font-bold tabular-nums text-[#425F9B]">
-                  {selectedMarket.spotNo != null ? formatProbPct(selectedMarket.spotNo) : "--%"}
+                <p className="mt-0.5 text-[16px] font-bold text-[#425F9B]">
+                  <AnimatedNumber
+                    value={selectedMarket.spotNo != null ? selectedMarket.spotNo * 100 : null}
+                    format={(n) => `${n.toFixed(1)}%`}
+                  />
                 </p>
               </div>
               <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
@@ -497,7 +555,7 @@ export default function TradePage() {
 
           {/* Mobile Payoff Chart directly beneath ticket */}
           <div className="lg:hidden">
-            <PayoffChart model={payoffPreview} />
+            <PayoffChart model={payoffPreview} idPrefix="mobile-option" />
           </div>
         </aside>
       </div>

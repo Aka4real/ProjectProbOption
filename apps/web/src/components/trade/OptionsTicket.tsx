@@ -463,6 +463,63 @@ export function OptionsTicket({
         </div>
       ) : null}
 
+      {/* Robinhood-inspired Plain-English Consequence Summary */}
+      {preview && selectedSeries ? (
+        <div className="rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2.5 text-[12px] leading-5 text-[#57534E]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.03em] text-[#8A8680]">
+            Plain-English Outcome
+          </p>
+          <p className="mt-1">
+            Pay{" "}
+            <strong className="font-mono tabular-nums text-[#141413]">
+              {formatUsdc(preview.totalCost)}
+            </strong>{" "}
+            upfront.{" "}
+            {side === "call" ? (
+              <>
+                If YES reaches <strong className="font-mono text-[#0F766E]">100¢</strong>, payout is{" "}
+                <strong className="font-mono text-[#0F766E]">
+                  {formatUsdc(preview.maxPayout)}
+                </strong>{" "}
+                (net{" "}
+                <strong className="font-mono text-[#0F766E]">
+                  +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))}
+                </strong>
+                ). Below{" "}
+                <strong className="font-mono text-[#141413]">
+                  {formatStrikeCents(selectedSeries.strikeBps)}
+                </strong>{" "}
+                at expiry, loss is strictly capped at{" "}
+                <strong className="font-mono text-[#B91C1C]">
+                  {formatUsdc(preview.totalCost)}
+                </strong>
+                .
+              </>
+            ) : (
+              <>
+                If YES drops to <strong className="font-mono text-[#0F766E]">0¢</strong>, payout is{" "}
+                <strong className="font-mono text-[#0F766E]">
+                  {formatUsdc(preview.maxPayout)}
+                </strong>{" "}
+                (net{" "}
+                <strong className="font-mono text-[#0F766E]">
+                  +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))}
+                </strong>
+                ). Above{" "}
+                <strong className="font-mono text-[#141413]">
+                  {formatStrikeCents(selectedSeries.strikeBps)}
+                </strong>{" "}
+                at expiry, loss is strictly capped at{" "}
+                <strong className="font-mono text-[#B91C1C]">
+                  {formatUsdc(preview.totalCost)}
+                </strong>
+                .
+              </>
+            )}
+          </p>
+        </div>
+      ) : null}
+
       {/* Progressive Disclosure: BVN Fair Value & Greeks */}
       {selectedSeries?.greeks ? (
         <div className="rounded-xl border border-[#E7E5E0] bg-white">

@@ -41,41 +41,45 @@ export function Badge({
 export function ProbabilityMeter({
   spotYes,
   compact = false,
+  hideLabels = false,
 }: {
   spotYes: number | null;
   compact?: boolean;
+  hideLabels?: boolean;
 }) {
   const yesPct = spotYes != null ? Math.min(99, Math.max(1, spotYes * 100)) : 50;
   const noPct = 100 - yesPct;
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#0F766E]">
-            YES
-          </span>
-          <span
-            className={`${
-              compact ? "text-[14px]" : "text-[18px]"
-            } font-semibold text-[#0F766E]`}
-          >
-            {spotYes != null ? formatProbPct(spotYes, 1) : "--%"}
-          </span>
+      {!hideLabels ? (
+        <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#0F766E]">
+              YES
+            </span>
+            <span
+              className={`${
+                compact ? "text-[14px]" : "text-[18px]"
+              } font-semibold text-[#0F766E]`}
+            >
+              {spotYes != null ? formatProbPct(spotYes, 1) : "--%"}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span
+              className={`${
+                compact ? "text-[14px]" : "text-[18px]"
+              } font-semibold text-[#425F9B]`}
+            >
+              {spotYes != null ? formatProbPct(1 - spotYes, 1) : "--%"}
+            </span>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#425F9B]">
+              NO
+            </span>
+          </div>
         </div>
-        <div className="flex items-baseline gap-1.5">
-          <span
-            className={`${
-              compact ? "text-[14px]" : "text-[18px]"
-            } font-semibold text-[#425F9B]`}
-          >
-            {spotYes != null ? formatProbPct(1 - spotYes, 1) : "--%"}
-          </span>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#425F9B]">
-            NO
-          </span>
-        </div>
-      </div>
+      ) : null}
 
       <div
         className={`flex w-full overflow-hidden rounded-full bg-[#EAF0FA] ${

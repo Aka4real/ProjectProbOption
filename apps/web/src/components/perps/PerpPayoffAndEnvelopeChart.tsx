@@ -32,6 +32,8 @@ export function PerpPayoffAndEnvelopeChart({
 }) {
   const [tab, setTab] = useState<"payoff" | "envelope">("payoff");
   const [hoverProb, setHoverProb] = useState<number | null>(null);
+  // Deribit-inspired Time-to-Cutoff Stress Simulator (hours before 2h cutoff, 0..48h; null = live)
+  const [simHoursToCutoff, setSimHoursToCutoff] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const W = 560;
@@ -93,6 +95,11 @@ export function PerpPayoffAndEnvelopeChart({
     return { pts, yLo: yMin - yPad, yHi: yMax + yPad };
   }, [evalPnl, model]);
 
+  const effectiveTauSecs =
+    simHoursToCutoff != null
+      ? Math.max(0, simHoursToCutoff * 3_600)
+      : (model?.secsToCutoff ?? DEFAULT_RAMP_SECS);
+
   const envelopeData = useMemo(() => {
     const ramp = model?.rampSecs ?? DEFAULT_RAMP_SECS;
     const baseMax = model?.baseMaxLeverage ?? 5.0;
@@ -107,10 +114,10 @@ export function PerpPayoffAndEnvelopeChart({
     return {
       full48h: mkCurve(ramp),
       mid12h: mkCurve(ramp * 0.25),
-      live: mkCurve(model?.secsToCutoff ?? ramp),
+      live: mkCurve(effectiveTauSecs),
       baseMax,
     };
-  }, [model]);
+  }, [effectiveTauSecs, model]);
 
   if (!model || !payoffData) {
     return (
@@ -128,10 +135,14 @@ export function PerpPayoffAndEnvelopeChart({
   const inspectPayoff = evalPnl(inspectP);
   const inspectEnv = computeMaxLeverage(
     inspectP,
-    model.secsToCutoff,
+    effectiveTauSecs,
     model.rampSecs ?? DEFAULT_RAMP_SECS,
     model.baseMaxLeverage ?? 5.0,
   );
+  const sliderTauHours =
+    simHoursToCutoff != null
+      ? simHoursToCutoff
+      : Math.min(48, Math.round((model.secsToCutoff / 3_600) * 10) / 10);
 
   // Payoff SVG paths
   const yOfPnl = (v: number) =>
@@ -163,7 +174,7 @@ export function PerpPayoffAndEnvelopeChart({
           <p className="text-[12px] text-[#57534E]">
             {tab === "payoff"
               ? "Hover or drag across [0%, 100%] · Loss strictly capped at isolated margin (zero bad debt)"
-              : "Max leverage compresses automatically near 0¢ / 100¢ boundaries and inside the final 48h"}
+              : "Drag τ hours to cutoff below to simulate automatic leverage compression toward 1x"}
           </p>
         </div>
 
@@ -190,6 +201,43 @@ export function PerpPayoffAndEnvelopeChart({
           </button>
         </div>
       </div>
+
+      {/* Deribit-inspired Time-to-Cutoff Stress Simulator */}
+      {tab === "envelope" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-[12px]">
+          <label htmlFor={`${idPrefix}-tau-slider`} className="font-semibold text-[#141413]">
+            Time-to-Cutoff Stress (τ)
+          </label>
+          <div className="flex flex-1 items-center gap-2.5 min-w-[180px]">
+            <span className="font-mono text-[10.5px] text-[#8A8680]">0h</span>
+            <input
+              id={`${idPrefix}-tau-slider`}
+              type="range"
+              min="0"
+              max="48"
+              step="1"
+              value={sliderTauHours}
+              onChange={(e) => setSimHoursToCutoff(Number(e.target.value))}
+              className="editorial-range flex-1"
+            />
+            <span className="font-mono text-[10.5px] text-[#8A8680]">48h+</span>
+          </div>
+          <div className="flex items-center gap-2 font-mono text-[11.5px] tabular-nums">
+            <span className="font-bold text-[#0F766E]">
+              {simHoursToCutoff == null ? "Live τ" : `τ = ${simHoursToCutoff}h`}
+            </span>
+            {simHoursToCutoff != null ? (
+              <button
+                type="button"
+                onClick={() => setSimHoursToCutoff(null)}
+                className="font-sans text-[11px] font-semibold text-[#425F9B] hover:underline"
+              >
+                Reset
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {/* Live Scenario Telemetry Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 font-mono text-[12px] tabular-nums">
@@ -219,7 +267,8 @@ export function PerpPayoffAndEnvelopeChart({
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#0F766E]">
-              Live L_max: <strong>{inspectEnv.maxLeverage.toFixed(2)}x</strong>
+              {simHoursToCutoff == null ? "Live" : "Sim"} L_max:{" "}
+              <strong>{inspectEnv.maxLeverage.toFixed(2)}x</strong>
             </span>
             <span className="text-[#57534E]">
               4P(1−P) = <strong>{(inspectEnv.boundaryFactor * 100).toFixed(0)}%</strong>

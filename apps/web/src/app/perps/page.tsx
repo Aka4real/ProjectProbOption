@@ -1,17 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Activity,
-  ArrowRight,
   Briefcase,
   ChevronDown,
   Clock,
   Layers,
   Plus,
   Search,
-  ShieldCheck,
 } from "lucide-react";
 import { PerpOrderTicket } from "../../components/perps/PerpOrderTicket";
 import {
@@ -19,6 +16,8 @@ import {
   type PerpPayoffPreviewModel,
 } from "../../components/perps/PerpPayoffAndEnvelopeChart";
 import { PerpPositionsPanel } from "../../components/perps/PerpPositionsPanel";
+import { UnifiedStrategyStrip } from "../../components/trade/UnifiedStrategyStrip";
+import { AnimatedNumber } from "../../components/ui/AnimatedNumber";
 import { Badge, ProbabilityMeter } from "../../components/ui/Primitives";
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatCountdown, formatProbPct, formatRawUsdc } from "../../lib/format";
@@ -54,6 +53,11 @@ export default function PerpsPage() {
     }
     return perpMarkets[0]!;
   }, [markets, perpMarkets, selectedMarketId]);
+
+  const matchingOptionMarket = useMemo(() => {
+    if (!selectedPerpMarket) return null;
+    return markets.find((m) => m.marketPda === selectedPerpMarket.pmAmmMarketPda) ?? null;
+  }, [markets, selectedPerpMarket]);
 
   const ribbonMarkets = useMemo(() => {
     if (ribbonCategory === "All") return perpMarkets;
@@ -189,16 +193,17 @@ export default function PerpsPage() {
           </div>
         </div>
 
-        {/* Horizontal Event Perp Switcher Cards */}
+        {/* Horizontal Event Perp Switcher Cards with Inline Probability Bar */}
         <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
           {ribbonMarkets.map((m) => {
             const active = m.pmAmmMarketPda === selectedPerpMarket.pmAmmMarketPda;
+            const markPct = Math.min(99, Math.max(1, m.markPrice * 100));
             return (
               <button
                 key={m.perpMarketPda}
                 type="button"
                 onClick={() => handleSelectPerpCard(m.pmAmmMarketPda)}
-                className={`editorial-card flex min-w-[244px] max-w-[276px] shrink-0 flex-col justify-between rounded-2xl p-3.5 text-left transition-all ${
+                className={`editorial-card editorial-card-interactive flex min-w-[244px] max-w-[276px] shrink-0 flex-col justify-between rounded-2xl p-3.5 text-left transition-all ${
                   active ? "!border-[#0F766E] !bg-[#F0FDFA]/65" : "hover:border-[#0F766E]/50"
                 }`}
               >
@@ -213,14 +218,24 @@ export default function PerpsPage() {
                   {m.question}
                 </p>
 
-                <div className="mt-2.5 flex items-center justify-between border-t border-[#E7E5E0]/80 pt-2 font-mono text-[11.5px] tabular-nums">
-                  <span className="font-bold text-[#0F766E]">
-                    MARK {formatProbPct(m.markPrice, 1)}
-                  </span>
-                  <span className="text-[#57534E]">
-                    {m.hourlyFundingBps >= 0 ? "+" : ""}
-                    {m.hourlyFundingBps.toFixed(1)}bp/h
-                  </span>
+                <div className="mt-2.5 space-y-1.5 border-t border-[#E7E5E0]/80 pt-2">
+                  <div className="flex items-center justify-between font-mono text-[11.5px] tabular-nums">
+                    <span className="font-bold text-[#0F766E]">
+                      MARK {formatProbPct(m.markPrice, 1)}
+                    </span>
+                    <span className="text-[#57534E]">
+                      {m.hourlyFundingBps >= 0 ? "+" : ""}
+                      {m.hourlyFundingBps.toFixed(1)}bp/h
+                    </span>
+                  </div>
+                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#EAF0FA]">
+                    <div
+                      className="h-full bg-[#0F766E] transition-all duration-300"
+                      style={{ width: `${markPct}%` }}
+                    />
+                    <div className="w-[1.5px] shrink-0 bg-white" />
+                    <div className="h-full flex-1 bg-[#425F9B]/70" />
+                  </div>
                 </div>
               </button>
             );
@@ -245,7 +260,7 @@ export default function PerpsPage() {
                 )}
               </div>
               <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
-                Quote age {Math.floor(quoteAgeMs / 1000)}s
+                Updated {Math.floor(quoteAgeMs / 1000)}s ago
               </span>
             </div>
 
@@ -262,23 +277,48 @@ export default function PerpsPage() {
               </span>
             </button>
 
-            {/* Dual Probability Meter + Seamless Bridge to Options */}
+            {/* Dual-Format Rolling Probability Bar */}
             <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
-              <ProbabilityMeter spotYes={selectedPerpMarket.markPrice} />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5E0]/80 pt-2.5 text-[12px]">
-                <span className="inline-flex items-center gap-1.5 text-[#57534E]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#0F766E]" />
-                  Prefer a guaranteed floor with zero liquidation price?
-                </span>
-                <Link
-                  id="perps-bridge-to-options"
-                  href="/"
-                  className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline"
-                >
-                  Trade Protected Bet &amp; Options <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2">
+                  <AnimatedNumber
+                    value={selectedPerpMarket.markPrice * 100}
+                    format={(n) => `${n.toFixed(1)}%`}
+                    className="text-[24px] font-bold tracking-[-0.02em] text-[#0F766E]"
+                  />
+                  <span className="text-[13px] font-semibold text-[#57534E]">
+                    perp mark YES
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 font-mono text-[12px] tabular-nums text-[#57534E]">
+                  <span>
+                    Index{" "}
+                    <AnimatedNumber
+                      value={selectedPerpMarket.indexPrice * 100}
+                      format={(n) => `${n.toFixed(1)}¢`}
+                      className="font-bold text-[#141413]"
+                    />
+                  </span>
+                  <span className="text-[#D6D3CD]">·</span>
+                  <span>
+                    Max{" "}
+                    <AnimatedNumber
+                      value={selectedPerpMarket.maxLeverage}
+                      format={(n) => `${n.toFixed(2)}x`}
+                      className="font-bold text-[#0F766E]"
+                    />
+                  </span>
+                </div>
               </div>
+              <ProbabilityMeter spotYes={selectedPerpMarket.markPrice} hideLabels />
             </div>
+
+            {/* Unified 3-Instrument Decision Strip */}
+            <UnifiedStrategyStrip
+              active="perps"
+              market={matchingOptionMarket}
+              perpMarket={selectedPerpMarket}
+            />
 
             {/* 4-Metric Institutional Perp Telemetry */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
