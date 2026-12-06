@@ -292,7 +292,7 @@ export function ToastStack({
   if (toasts.length === 0) return null;
   return (
     <div
-      className="pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col gap-2 md:inset-x-auto md:right-5 md:bottom-5 md:w-[390px]"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col gap-2 md:inset-x-auto md:right-5 md:bottom-5 md:w-[390px]"
       aria-live="polite"
     >
       {toasts.map((t) => {

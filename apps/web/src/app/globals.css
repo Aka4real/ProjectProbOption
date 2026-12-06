@@ -87,6 +87,15 @@ body {
   box-shadow: var(--shadow-inset);
 }
 
+/* Floating frosted mobile navigation pills */
+.floating-nav-pill {
+  background-color: var(--color-floating-nav-bg);
+  border: 1px solid var(--color-floating-nav-border);
+  box-shadow: var(--shadow-floating-nav);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+}
+
 /* Primary Electric Blue action glow */
 .btn-electric {
   background-color: var(--color-accent);

@@ -16,7 +16,7 @@ export function Footer() {
   const linkCls = "inline-flex items-center gap-1 transition-colors hover:text-accent-text";
 
   return (
-    <footer className="mt-16 border-t border-border bg-surface/80 pb-24 md:pb-8">
+    <footer className="mt-16 border-t border-border bg-surface/80 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8">
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-[12px] leading-5 text-ink-secondary md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
         <div className="space-y-2">
           <p className="text-[14px] font-bold tracking-[-0.02em] text-ink">ProbOption</p>
