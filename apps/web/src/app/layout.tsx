@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Instrument_Sans, Instrument_Serif } from "next/font/goog
 import type { ReactNode } from "react";
 import { AppShell } from "../components/shell/AppShell";
 import { AppProvider } from "../features/capabilities/AppContext";
+import { RoomsAuthProvider } from "../features/rooms/RoomsAuthContext";
 import { ThemeProvider } from "../features/theme/ThemeContext";
 import "./globals.css";
 
@@ -29,9 +30,12 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ProbOption — Prediction Options & Perpetuals",
+  metadataBase: new URL(
+    (process.env.NEXT_PUBLIC_APP_URL || "https://project-prob-option.vercel.app").replace(/\/+$/, ""),
+  ),
+  title: "ProbOption — Prediction Rooms, Options & Perpetuals",
   description:
-    "Know your max loss before you trade. Protected bets, options, and leveraged perpetuals on live prediction markets with 100% backed on-chain payouts.",
+    "Debate live odds in community Market Rooms and trade Spot YES/NO, Protected Bets, 10x Options, and Event Perpetuals on Solana with 100% backed on-chain payouts.",
 };
 
 export const viewport: Viewport = {
@@ -57,7 +61,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="bg-canvas font-sans text-ink antialiased">
         <ThemeProvider>
           <AppProvider>
-            <AppShell>{children}</AppShell>
+            <RoomsAuthProvider>
+              <AppShell>{children}</AppShell>
+            </RoomsAuthProvider>
           </AppProvider>
         </ThemeProvider>
       </body>

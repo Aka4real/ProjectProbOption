@@ -22,6 +22,8 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
 import {
   computeAlpha,
   computeGaussianSkewMark,
@@ -191,6 +193,10 @@ export interface AppContextValue {
   fundBurnerWallet: () => Promise<void>;
   resetBurnerWallet: () => void;
   disconnectActiveWallet: () => Promise<void>;
+  signAuthMessage: (message: string) => Promise<string>;
+  setActiveRoomAttribution: (
+    ctx: { roomId?: string | null; roomSlug?: string | null; referrerWallet?: string | null } | null,
+  ) => void;
 
   // Live Market, Multi-Venue, Position, Event Perps & Proof Data
   markets: MarketView[];
@@ -1629,6 +1635,45 @@ function InnerAppProvider({
     setBalances(null);
   }, [activeWalletKind, walletAdapter]);
 
+  const activeRoomAttributionRef = useRef<{
+    roomId?: string | null;
+    roomSlug?: string | null;
+    referrerWallet?: string | null;
+  } | null>(null);
+
+  const setActiveRoomAttribution = useCallback(
+    (
+      ctx: {
+        roomId?: string | null;
+        roomSlug?: string | null;
+        referrerWallet?: string | null;
+      } | null,
+    ) => {
+      activeRoomAttributionRef.current = ctx;
+    },
+    [],
+  );
+
+  const signAuthMessage = useCallback(
+    async (message: string): Promise<string> => {
+      if (!activePubkey) {
+        setWalletModalOpen(true);
+        throw new Error("Connect a wallet first to sign in.");
+      }
+      const msgBytes = new TextEncoder().encode(message);
+      if (activeWalletKind === "burner" && burnerKeypair) {
+        const sig = nacl.sign.detached(msgBytes, burnerKeypair.secretKey);
+        return bs58.encode(sig);
+      }
+      if (walletAdapter.signMessage) {
+        const sig = await walletAdapter.signMessage(msgBytes);
+        return bs58.encode(sig);
+      }
+      throw new Error("Your connected wallet does not support message signing.");
+    },
+    [activePubkey, activeWalletKind, burnerKeypair, walletAdapter],
+  );
+
   const recordConfirmedTx = useCallback(
     async (params: {
       signature: string;
@@ -1641,9 +1686,10 @@ function InnerAppProvider({
       marketPda?: string;
     }) => {
       if (!activePubkey) return;
+      const clusterName = network === "mainnet" ? "mainnet-beta" : "devnet";
       const item: ActivityItem = {
         signature: params.signature,
-        cluster: network === "mainnet" ? "mainnet-beta" : "devnet",
+        cluster: clusterName,
         slot: 0,
         blockTime: Math.floor(Date.now() / 1000),
         txType: params.txType,
@@ -1676,6 +1722,40 @@ function InnerAppProvider({
             marketPda: params.marketPda,
           }),
         }).catch(() => {});
+      }
+
+      // Zero-trust RPC verification & attribution for Market Rooms, Trader Profiles, and Leaderboards
+      if (params.txType !== "devnet_shock") {
+        const roomCtx = activeRoomAttributionRef.current;
+        void fetch("/api/trades/verify", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            signature: params.signature,
+            cluster: clusterName,
+            roomId: roomCtx?.roomId ?? null,
+            roomSlug: roomCtx?.roomSlug ?? null,
+            marketPda: params.marketPda ?? null,
+            referrerWallet: roomCtx?.referrerWallet ?? null,
+            txTypeHint: params.txType,
+          }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((verified) => {
+            if (verified?.verified && typeof window !== "undefined") {
+              window.dispatchEvent(
+                new CustomEvent("proboption:trade-verified", {
+                  detail: {
+                    signature: params.signature,
+                    marketPda: params.marketPda ?? null,
+                    roomSlug: roomCtx?.roomSlug ?? null,
+                    trade: verified.trade,
+                  },
+                }),
+              );
+            }
+          })
+          .catch(() => {});
       }
     },
     [activePubkey, apiOnline, network],
@@ -2643,6 +2723,8 @@ function InnerAppProvider({
     fundBurnerWallet,
     resetBurnerWallet,
     disconnectActiveWallet,
+    signAuthMessage,
+    setActiveRoomAttribution,
     markets,
     perpMarkets,
     perpPositions,

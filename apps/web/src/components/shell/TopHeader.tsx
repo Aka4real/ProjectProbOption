@@ -6,6 +6,7 @@ import {
   Activity,
   Briefcase,
   Flame,
+  MessagesSquare,
   Moon,
   Search,
   ShieldCheck,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Trade", icon: TrendingUp },
   { href: "/perps", label: "Perps", icon: Flame },
   { href: "/earn", label: "Earn", icon: Activity },
+  { href: "/rooms", label: "Rooms", icon: MessagesSquare },
   { href: "/proof", label: "Reserves", icon: ShieldCheck },
 ];
 
@@ -77,7 +79,10 @@ export function TopHeader() {
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href;
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -98,7 +103,7 @@ export function TopHeader() {
           </nav>
         </div>
 
-        {/* Right: Markets, Network, Theme, Positions, Wallet */}
+        {/* Right: Markets, Network, Mobile Reserves, Theme, Positions, Wallet */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
@@ -142,6 +147,20 @@ export function TopHeader() {
               Mainnet
             </button>
           </div>
+
+          {/* Mobile Reserves Shortcut (since Mobile +1 pill elevates Rooms) */}
+          <Link
+            href="/proof"
+            aria-label="Reserves & Security"
+            title="Reserves & Security"
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors md:hidden ${
+              pathname === "/proof"
+                ? "bg-accent-soft text-accent-text"
+                : "text-ink-secondary hover:bg-surface-muted hover:text-ink"
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+          </Link>
 
           {/* Light / Dark Mode Switcher */}
           <button

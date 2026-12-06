@@ -12,6 +12,8 @@
     "test:math": "npm test --workspace=@prob-option/math",
     "test:sdk": "npm test --workspace=@prob-option/sdk",
     "test:services": "npm test --workspace=@prob-option/services",
+    "test:rooms": "npm test --workspace=@prob-option/web",
+    "db:migrate:rooms": "tsx scripts/migrate_rooms_db.ts",
     "test:anchor": "anchor test --validator legacy",
     "test:anchor:perps": "anchor test --validator legacy -- -- tests/prob_perps.ts",
     "seed:devnet:categories": "tsx --import ./packages/services/src/pm-amm-node-hook.mjs scripts/seed_devnet_strikes.ts",

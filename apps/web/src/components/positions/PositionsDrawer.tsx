@@ -17,6 +17,10 @@ import { PerpPositionsPanel } from "../perps/PerpPositionsPanel";
 import { HonestExerciseDrawer } from "./HonestExerciseDrawer";
 
 const TX_TYPE_LABELS: Record<string, { label: string; category: "trading" | "underwriting" }> = {
+  spot_yes: { label: "Bought Spot YES", category: "trading" },
+  spot_no: { label: "Bought Spot NO", category: "trading" },
+  spot_sell_yes: { label: "Sold Spot YES", category: "trading" },
+  spot_sell_no: { label: "Sold Spot NO", category: "trading" },
   protected_bet: { label: "Protected Bet Opened", category: "trading" },
   buy_option: { label: "Option Bought", category: "trading" },
   early_take_profit: { label: "Instant Sell", category: "trading" },

@@ -16,6 +16,7 @@ import {
   type PerpPayoffPreviewModel,
 } from "../../components/perps/PerpPayoffAndEnvelopeChart";
 import { PerpPositionsPanel } from "../../components/perps/PerpPositionsPanel";
+import { MarketRoomPreviewCard } from "../../components/rooms/MarketRoomPreviewCard";
 import { UnifiedStrategyStrip } from "../../components/trade/UnifiedStrategyStrip";
 import { AnimatedNumber } from "../../components/ui/AnimatedNumber";
 import { Badge, ProbabilityMeter } from "../../components/ui/Primitives";
@@ -410,6 +411,13 @@ export default function PerpsPage() {
 
           {/* Open Perpetual Positions */}
           <PerpPositionsPanel />
+
+          {/* Live Community Conviction Room Panel */}
+          <MarketRoomPreviewCard
+            cluster={network === "mainnet" ? "mainnet-beta" : "devnet"}
+            marketPda={selectedPerpMarket.pmAmmMarketPda}
+            category={selectedPerpMarket.category}
+          />
         </div>
 
         {/* RIGHT COLUMN (5 cols): Sticky Perpetual Order Ticket */}

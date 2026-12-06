@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Flame, LayoutGrid, ShieldCheck, TrendingUp } from "lucide-react";
+import { Activity, Flame, LayoutGrid, MessagesSquare, TrendingUp } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 
 export function MobileBottomNav() {
@@ -21,7 +21,9 @@ export function MobileBottomNav() {
     Icon: typeof TrendingUp,
     extraClassName = "",
   ) => {
-    const active = pathname === href && !marketSelectorOpen;
+    const isRouteMatch =
+      href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+    const active = isRouteMatch && !marketSelectorOpen;
     return (
       <Link
         key={href}
@@ -68,7 +70,7 @@ export function MobileBottomNav() {
         </div>
 
         <div className="floating-nav-pill pointer-events-auto flex h-[60px] w-[74px] shrink-0 items-center justify-center rounded-full p-1.5 min-[380px]:w-[82px]">
-          {renderLink("/proof", "Reserves", ShieldCheck, "w-full")}
+          {renderLink("/rooms", "Rooms", MessagesSquare, "w-full")}
         </div>
       </div>
     </nav>

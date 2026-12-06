@@ -60,10 +60,23 @@ packages/services/      Key-isolated split services:
                           • api-indexer.ts   (public :8787 · ZERO signing keys · Options + Perps APIs · SQLite)
                           • keeper-worker.ts (internal :8788 · BVN quoter, crank, allowlisted TP co-signer, Perp Delta-Hedger)
                           • devnet-shock.ts  (internal :8789 · HMAC Devnet-only shock; hard-disabled on Mainnet)
-apps/web/               Clean Light Editorial FinTech Next.js 16 App Router UI (Trade, Perps, Earn, Proof)
-scripts/                Python BVN/Options/Perps fuzzer oracles + Devnet/Mainnet Options & Perps seeders
+apps/web/               Charcoal/Sand/Electric Blue Next.js 16 App Router UI:
+                          • / (Trade: Protected Bets & 10x Options + Inline Room Preview)
+                          • /perps (Resolution-Aware Event Perps + Inline Room Preview)
+                          • /rooms & /rooms/[slug] (Market Rooms: Spot YES/NO + 1-click Protected/Options/Perps, SIWS, Live Skin-in-the-Game Badges, Dual-Tab Leaderboard v1.0, Grounded Digest, Dynamic OG)
+                          • /traders/[wallet] (Verified On-Chain Trader Profiles)
+                          • /earn (Covered Calls, Cash-Secured Puts, pLP Pools)
+                          • /proof (Asset-Specific 1:1 Reserves & Solvency Proofs)
+apps/web/db/            Managed Serverless Postgres DDL (`001_market_rooms.sql` — Neon / Supabase)
+scripts/                Python BVN/Options/Perps fuzzer oracles, Devnet/Mainnet seeders, `migrate_rooms_db.ts`
 tests/                  Localnet Anchor security & adversarial suites (tests/prob_option.ts + tests/prob_perps.ts)
 ```
+
+### Market Rooms Community & Conviction Layer (`/rooms`)
+- **Room-First Distribution on `$PREDICT`**: 4 curated flagship rooms (`Crypto`, `Macro`, `Tech`, `Sports`) plus automatic conviction rooms for every discovered `$PREDICT` market, with dynamic 1200×630 OpenGraph cards (`/api/og/room/[slug]`), `?ref=` invite links, and Telegram deep-link/WebApp entry (`/api/telegram/webhook`).
+- **4-Mode Unified Room Ticket**: Start with frictionless **Direct Spot YES/NO** (`$PREDICT` pm-AMM swap with 2% fee transparency & 15s freshness) and upgrade in 1 click to **Protected Bet (`+ Floor`)**, **10x Options**, or **Event Perps** without leaving room context.
+- **Zero-Trust On-Chain Attribution & Skin-in-the-Game Badges**: Gasless Ed25519 **Sign-In With Solana (SIWS)** proves wallet ownership (including explicit `Sandbox` badging for Testnet practice wallets). Every room trade is verified directly against Solana RPC (`POST /api/trades/verify` via `getParsedTransaction` balance deltas — zero client-trusted P&L), powering live batched position badges on every post and the **Dual-Tab Leaderboard (`v1.0`)**: **Realized P&L** (min 2 verified trades + 1 closed leg, FIFO basis, open exposure shown separately) and **Active Conviction** (clearly labeled as participation).
+- **Bounded Room Analyst (Gated P2)**: Citation-grounded Bull/Bear synthesis (`/api/rooms/[slug]/digest`) validating every cited post ID against real room entries, with automatic deterministic fallback when no LLM key is set.
 
 ### Locked 9-Instruction Options Core (`programs/prob_option`)
 1. `initialize_protocol` — initializes `ProtocolConfig` PDA with admin, fee recipient, `buyer_fee_bps`, `max_notional_per_tx`, and `max_oi_per_series`.
@@ -101,7 +114,8 @@ ProbOption **never** reports a single blended USD coverage ratio. Every `OptionS
 - **Compile-Time Zero-Copy Layouts**: `size_of::<OptionSeries>() == 4600` and `size_of::<PerpMarket>() == 344` compile-time asserted with **zero SBF stack-frame warnings** (`< 4 KiB`).
 - **Solvent Partial-Fill Put Accounting & Micro-Exercise Solvency**: Verified across 1,000 consecutive micro-exercises and 13,887 fuzzed Options operations (`scripts/verify_ledger_sim.py`: 0 underflows) + 12,000 randomized Event Perp operations including 48 violent price bounces and terminal `0/1` collapses (`scripts/verify_perps_sim.py`: 0 underflows, 0 ADL).
 - **Strict Process Key Isolation**: Public `api-indexer` loads **zero signing keys**. Internal `keeper-worker` validates a strict 2-SPL-transfer instruction allowlist before co-signing Early Take-Profit buybacks. `devnet-shock` hard-refuses to start or accept requests when `CLUSTER=mainnet-beta` (HTTP 403).
-- **Strictly Segmented Mainnet Scorecard**: `GET /api/metrics` separates `external_organic`, `incentivized`, and `team_test` Mainnet transactions. Devnet sandbox and shock trades are **strictly excluded** from all Mainnet traction totals.
+- **Zero-Trust MarketRooms Attribution**: SIWS single-use nonces, HMAC `HttpOnly` session cookies, per-wallet anti-spam rate limits (5 posts / 5 min), strict `https://` source sanitization, and RPC-parsed balance-delta trade verification (zero client-trusted P&L).
+- **Strictly Segmented Mainnet Scorecard**: `GET /api/metrics` and MarketRooms Leaderboards separate `external_organic`, `incentivized`, and `team_test` Mainnet transactions. Devnet sandbox and shock trades are **strictly excluded** from all Mainnet traction totals and rankings.
 
 ---
 
@@ -117,60 +131,66 @@ ProbOption **never** reports a single blended USD coverage ratio. Every `OptionS
 | **Anchor Localnet Security Suite** | `npm run test:anchor` | **10 / 10 passed** (`6/6` `prob_option` + `4/4` `prob_perps` on localnet validator) |
 | **SDK Unit Suite** | `npm run test:sdk` | **8 / 8 passed** (Options + Perps PDAs, dual-RPC failover, inverse sizer) |
 | **Off-Chain Services Suite** | `npm run test:services` | **6 / 6 passed** (SQLite segmentation, Take-Profit allowlist, Mainnet shock guard) |
-| **Frontend Build & Desktop/Mobile QA** | `npm run typecheck && npm run build --workspace=@prob-option/web` | **PASS** (`360px` / `390px` / `1440px` × `/`, `/perps`, `/earn`, `/proof`: `0` console errors, `0` overflows) |
+| **MarketRooms Auth, Verifier & Leaderboard Suite** | `npm run test:rooms` | **8 / 8 passed** (SIWS Ed25519, RPC delta parser, FIFO Leaderboard v1.0, moderation, citation-grounded digest) |
+| **Frontend Build & Desktop/Mobile QA** | `npm run typecheck && npm run build --workspace=@prob-option/web` | **PASS** (`360px` / `390px` / `1440px` × `/`, `/perps`, `/earn`, `/rooms`, `/rooms/[slug]`, `/traders/[wallet]`, `/proof`) |
 | **Devnet Event Perps & Mainnet Dry-Run** | `npm run seed:devnet:perps && npm run seed:mainnet:dry` | **PASS** (live `$PREDICT` scan across all 4 categories, `0` unauthorized txs sent) |
 
 ---
 
 ## Transparent Disclosures
 
-1. **Hackathon-Window Build Scope**: All ProbOption smart contract code (`programs/prob_option`, `programs/prob_perps`), pricing & perps math (`packages/math`), SDK (`packages/sdk`), split off-chain services (`packages/services`), verification scripts (`scripts/`), and Next.js frontend (`apps/web`) were authored during the **Dec 1–8, 2026 Solana Foundation Perps & Prediction Markets Hackathon window** with full, un-squashed git commit history preserved.
+1. **Hackathon-Window Build Scope**: All ProbOption smart contract code (`programs/prob_option`, `programs/prob_perps`), pricing & perps math (`packages/math`), SDK (`packages/sdk`), split off-chain services (`packages/services`), MarketRooms Postgres/API/UI integration (`apps/web`), verification scripts (`scripts/`), and Next.js frontend were authored during the **Dec 1–8, 2026 Solana Foundation Perps & Prediction Markets Hackathon window** with full, un-squashed git commit history preserved.
 2. **Open-Source Component Credits**:
    - [`@pm-amm/sdk`](https://www.npmjs.com/package/@pm-amm/sdk) (`v0.2.0`, MIT License) — Spark `$PREDICT` pm-AMM SDK.
    - [`pm-amm-helpers.ts`](./packages/sdk/src/pm-amm-helpers.ts) — Vendored verbatim from `https://predict-pm-amm.dev/helpers/pm-amm-helpers.ts` for exact dynamic liquidity accrual (`marketState`, `quoteSwap`, `minOutput`).
    - [`burner.ts`](./apps/web/src/features/wallet/burner.ts) — Vendored verbatim from `https://predict-pm-amm.dev/burner/burner.ts` for the explicit Devnet-only browser sandbox wallet.
    - [Solana Wallet Adapter](https://github.com/anza-xyz/wallet-adapter) (Apache-2.0) — Solflare-first, Phantom, Backpack, and Wallet Standard connectivity.
    - [`@jup-ag/lend`](https://www.npmjs.com/package/@jup-ag/lend) (`v1.0.0`) — Pinned dependency for optional post-beta flash-exercise extensions (`canUseYield` remains `false`).
-   - [`@anchor-lang/core`](https://www.anchor-lang.com/) (`v1.2.2`), Next.js 16, Tailwind CSS v4, and Lucide Icons.
+   - [`@anchor-lang/core`](https://www.anchor-lang.com/) (`v1.2.2`), Next.js 16, Tailwind CSS v4, `pg`, `tweetnacl`, and Lucide Icons.
 3. **Upgrade Authority & `$25` Mainnet Beta Cap**: During Mainnet Beta, upgrade authority remains active under the deployer/admin key for rapid security patches, and both `ProtocolConfig` and `PerpConfig` enforce a strict **`$25.00 USDC` (`max_notional_per_tx = 25_000_000`)** cap per transaction.
 4. **Unaudited Beta & Financial Risk Warning**: ProbOption V3.1 and ProbPerps smart contracts are **open-source and unaudited**:
    - Option buyers can lose up to **100% of their upfront premium**; physical exercise creates a separate directional YES position.
-   - Event Perp traders use isolated margin (`1x–5x` dynamic cap) and can lose up to **100% of posted isolated margin** upon knockout/liquidation; positions auto-settle penalty-free at TWAP index 2 hours before resolution.
+   - Spot YES/NO traders and Event Perp traders can lose up to **100% of the amount committed / isolated margin**; perp positions auto-settle penalty-free at TWAP index 2 hours before resolution.
    - Option underwriters and `pLP` pool providers earn upfront premiums / BVN jump-risk spreads in exchange for counterparty directional risk.
-5. **`$PREDICT` Manual Market Resolution Disclosure**: Spark `$PREDICT` pm-AMM markets are resolved **manually by each market's creator / DAO authority** after `event_expiry_ts` (not via an automated on-chain oracle). ProbOption surfaces each market's exact resolution authority pubkey, label, and reference data source directly in the UI.
-6. **Zero Self-Wash Volume**: Mainnet verification transactions executed by the team are tagged strictly as `team_test` in the scorecard. Devnet sandbox and shock activity is completely isolated from Mainnet traction.
+   - No leaderboard ranking or room discussion digest removes trading risk or constitutes financial advice.
+5. **`$PREDICT` Manual Market Resolution Disclosure**: Spark `$PREDICT` pm-AMM markets are resolved **manually by each market's creator / DAO authority** after `event_expiry_ts` (not via an automated on-chain oracle). ProbOption surfaces each market's exact resolution authority pubkey, label, and reference data source directly in the UI and inside every Market Room.
+6. **Zero Self-Wash Volume**: Mainnet verification transactions executed by the team are tagged strictly as `team_test` in the scorecard. Devnet sandbox and shock activity is completely isolated from Mainnet traction and Mainnet leaderboards.
 
 ---
 
 ## Infrastructure Credits
 
-- **[Helius](https://helius.dev/)** — Developer Plan powering staked Solana transaction submission (minimizing landed-tx latency on multi-instruction atomic v0 bundles), dedicated Mainnet/Devnet RPC fallback, and judging-window uptime reliability.
+- **[Helius](https://helius.dev/)** — Developer Plan powering staked Solana transaction submission (minimizing landed-tx latency on multi-instruction atomic v0 bundles), dedicated Mainnet/Devnet RPC fallback, zero-trust trade verification, and judging-window uptime reliability.
 - **[OrbitFlare](https://orbitflare.com/)** — Primary low-latency Solana WebSocket and read RPC tier with automatic 2-error / HTTP 429 / 401 circuit-breaker failover to Helius inside [`RpcFailoverManager`](./packages/sdk/src/rpc-failover.ts).
 
 ---
 
-## Local Quickstart & Devnet Deploy
+## Local Quickstart & Deployment
 
 ```bash
 # 1. Install dependencies & configure environment (never commit .env)
 npm install
 cp .env.example .env
 
-# 2. Run all verification suites
+# 2. Apply Managed Serverless Postgres migration & seed 4 Flagship Rooms (Neon / Supabase)
+#    (Optional locally: if DATABASE_URL is unset, an ephemeral local dev store is used automatically)
+DATABASE_URL=postgres://... npm run db:migrate:rooms
+
+# 3. Run all verification suites
 npm run typecheck
-npm run test:math && npm run test:sdk && npm run test:services
+npm run test:math && npm run test:sdk && npm run test:rooms && npm run test:services
 python3 scripts/verify_bvn_scipy.py && python3 scripts/verify_ledger_sim.py && python3 scripts/verify_perps_sim.py
 npm run test:anchor
 
-# 3. Start keyless API-Indexer (:8787) and Next.js Web App (:3000) against live Devnet
+# 4. Start keyless API-Indexer (:8787) and Next.js Web App (:3000) against live Devnet
 CLUSTER=devnet npm run start:api --workspace=@prob-option/services
 npm run dev --workspace=@prob-option/web
 
-# 4. Deploy & seed Event Perps (`prob_perps`) on Solana Devnet (using your funded Devnet wallet)
+# 5. Deploy & seed Event Perps (`prob_perps`) on Solana Devnet (using your funded Devnet wallet)
 anchor deploy --program-name prob_perps --provider.cluster devnet
 npm run seed:devnet:perps
 
-# 5. Seed or inspect 4-category Options chains & Mainnet Beta pre-flight
-npm run seed:devnet:categories
+# 6. Deploy & seed Mainnet Beta ($25 cap) across Crypto, Macro, Tech & Sports
+./scripts/deploy_mainnet.sh
 npm run seed:mainnet:dry
 ```

@@ -16,6 +16,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { InlinePositionsPanel } from "../components/positions/PositionsDrawer";
+import { MarketRoomPreviewCard } from "../components/rooms/MarketRoomPreviewCard";
 import { OptionChainMatrix } from "../components/trade/OptionChainMatrix";
 import { OptionsTicket } from "../components/trade/OptionsTicket";
 import { PayoffChart, type PayoffPreviewModel } from "../components/trade/PayoffChart";
@@ -555,6 +556,13 @@ export default function TradePage() {
             market={selectedMarket}
             selectedSeriesPda={activeSeriesPda}
             onSelectLeg={handleChainLegClick}
+          />
+
+          {/* Live Community Conviction Room Panel */}
+          <MarketRoomPreviewCard
+            cluster={network === "mainnet" ? "mainnet-beta" : "devnet"}
+            marketPda={selectedMarket.marketPda}
+            category={selectedMarket.category}
           />
 
           {/* Desktop Inline Open Positions */}

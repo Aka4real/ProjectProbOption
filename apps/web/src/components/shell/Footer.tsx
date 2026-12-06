@@ -36,6 +36,11 @@ export function Footer() {
           </p>
           <ul className="space-y-1.5 font-medium">
             <li>
+              <Link href="/rooms" className={linkCls}>
+                Market Rooms (Community)
+              </Link>
+            </li>
+            <li>
               <Link href="/" className={linkCls}>
                 Protected bets &amp; options
               </Link>
