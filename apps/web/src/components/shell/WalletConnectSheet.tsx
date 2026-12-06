@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Flame,
   LogOut,
+  RotateCcw,
   ShieldCheck,
   Smartphone,
   Wallet,
@@ -52,6 +53,7 @@ export function WalletConnectSheet() {
     burnerError,
     activateBurnerWallet,
     fundActiveWallet,
+    resetBurnerWallet,
     disconnectActiveWallet,
     pushToast,
   } = useApp();
@@ -256,16 +258,57 @@ export function WalletConnectSheet() {
                 ) : null}
               </div>
             ) : null}
+            <div className="flex gap-2">
+              {capabilities.isDevnetSandbox && activeWalletKind === "burner" ? (
+                <button
+                  type="button"
+                  onClick={resetBurnerWallet}
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-[13px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Reset Demo
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  void disconnectActiveWallet();
+                  setWalletModalOpen(false);
+                }}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-put-border bg-surface px-4 text-[14px] font-medium text-put transition-colors hover:bg-put-soft"
+              >
+                <LogOut className="h-4 w-4" />
+                Disconnect
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {capabilities.isDevnetSandbox && activeWalletKind !== "burner" ? (
+          <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+                <Flame className="h-4 w-4 text-accent-text" />
+                Instant Practice Wallet
+              </span>
+              <Badge tone="brand">TESTNET</Badge>
+            </div>
+            <p className="text-[12px] leading-4 text-ink-secondary">
+              Creates a temporary browser wallet loaded with free play funds so you can try trading
+              immediately.
+            </p>
             <button
+              id="wallet-activate-burner"
               type="button"
-              onClick={() => {
-                void disconnectActiveWallet();
-                setWalletModalOpen(false);
-              }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-put-border bg-surface px-4 text-[14px] font-medium text-put transition-colors hover:bg-put-soft"
+              disabled={burnerStatus === "funding"}
+              onClick={() => void activateBurnerWallet()}
+              className="btn-electric flex h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold disabled:opacity-60"
             >
-              <LogOut className="h-4 w-4" />
-              Disconnect Wallet
+              {burnerStatus === "funding"
+                ? "Setting up practice wallet..."
+                : activeWalletKind === "adapter"
+                  ? "Switch to Practice Wallet"
+                  : "Try with $1,000 Play Funds"}
             </button>
           </div>
         ) : null}
@@ -337,35 +380,6 @@ export function WalletConnectSheet() {
             );
           })}
         </div>
-
-        {capabilities.isDevnetSandbox && activeWalletKind !== "burner" ? (
-          <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
-                <Flame className="h-4 w-4 text-accent-text" />
-                Instant Practice Wallet
-              </span>
-              <Badge tone="brand">TESTNET ONLY</Badge>
-            </div>
-            <p className="text-[12px] leading-4 text-ink-secondary">
-              Creates a temporary browser wallet loaded with free play funds so you can try trading
-              immediately.
-            </p>
-            <button
-              id="wallet-activate-burner"
-              type="button"
-              disabled={burnerStatus === "funding"}
-              onClick={() => void activateBurnerWallet()}
-              className="btn-electric flex h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold disabled:opacity-60"
-            >
-              {burnerStatus === "funding"
-                ? "Setting up wallet..."
-                : activeWalletKind === "adapter"
-                  ? "Switch to Practice Wallet"
-                  : "Use Practice Wallet"}
-            </button>
-          </div>
-        ) : null}
       </div>
     </BottomSheet>
   );

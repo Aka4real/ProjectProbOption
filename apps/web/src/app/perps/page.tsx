@@ -150,8 +150,8 @@ export default function PerpsPage() {
     <div className="space-y-5">
       {/* 1. LIVE MULTI-CATEGORY PERPETUAL DISCOVERY STRIP */}
       <section aria-label="Perpetual market discovery" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="flex items-center gap-2">
+          <div className="no-scrollbar scroll-fade-right flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-3">
             {RIBBON_CATEGORIES.map((cat) => {
               const active = ribbonCategory === cat;
               return (
@@ -159,15 +159,15 @@ export default function PerpsPage() {
                   key={cat}
                   type="button"
                   onClick={() => setRibbonCategory(cat)}
-                  className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-all ${
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition-colors ${
                     active
-                      ? "bg-contrast text-contrast-ink shadow-2xs"
-                      : "border border-border bg-surface text-ink-secondary hover:border-border-strong hover:text-ink"
+                      ? "bg-contrast text-contrast-ink"
+                      : "bg-surface-muted/75 text-ink-secondary hover:bg-surface-muted hover:text-ink"
                   }`}
                 >
                   <span>{cat}</span>
                   <span
-                    className={`font-mono text-[11px] tabular-nums ${
+                    className={`font-mono text-[10.5px] tabular-nums ${
                       active ? "opacity-75" : "text-ink-muted"
                     }`}
                   >
@@ -178,22 +178,22 @@ export default function PerpsPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Compact Mobile Positions Drawer Trigger */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               id="perps-mobile-positions-btn"
               type="button"
               onClick={() => setPositionsOpen(true)}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-semibold text-ink md:hidden"
+              aria-label={`Open positions (${totalOpenPositions})`}
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 text-[12px] font-semibold text-ink transition-colors hover:border-border-strong md:hidden"
             >
-              <Briefcase className="h-3.5 w-3.5 text-accent-text" />
-              <span className="font-mono tabular-nums">{totalOpenPositions}</span>
+              <Briefcase className="h-3.5 w-3.5 text-ink-secondary" />
+              <span className="font-mono text-[11px] tabular-nums">{totalOpenPositions}</span>
             </button>
 
             <button
               type="button"
               onClick={() => openMarketSelector("browse")}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-border bg-surface/90 px-3 text-[12px] font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink md:inline-flex"
             >
               <Search className="h-3.5 w-3.5" />
               <span>All Markets</span>
@@ -203,10 +203,12 @@ export default function PerpsPage() {
               type="button"
               id="perps-list-market-btn"
               onClick={() => openMarketSelector("list")}
-              className="btn-electric inline-flex min-h-[34px] items-center gap-1 rounded-full px-3.5 text-[12px] font-semibold"
+              aria-label="Add Market"
+              title="Add Market"
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 text-[12px] font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink sm:px-3"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add Market
+              <span className="hidden sm:inline">Add Market</span>
             </button>
           </div>
         </div>

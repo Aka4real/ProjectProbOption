@@ -167,6 +167,11 @@ input[type="range"].editorial-range::-moz-range-thumb {
   scrollbar-width: none;
 }
 
+.scroll-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+}
+
 /* Accessible Electric Blue keyboard focus ring */
 :focus-visible {
   outline: 2px solid var(--color-accent);

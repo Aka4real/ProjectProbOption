@@ -45,13 +45,13 @@ export function TopHeader() {
   const totalOpenPositions = positions.length + perpPositions.length;
 
   return (
-    <header className="sticky top-0 z-30 h-[58px] border-b border-border bg-surface/92 backdrop-blur-md md:h-[66px]">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-4 md:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 h-[56px] border-b border-border/80 bg-surface/92 backdrop-blur-md md:h-[64px]">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-4 md:px-6 lg:px-8">
         {/* Left: Brand Mark + Primary Nav */}
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Link
             href="/"
-            className="group flex shrink-0 items-center gap-1.5 text-[14px] font-bold tracking-[-0.025em] text-ink min-[380px]:gap-2 min-[380px]:text-[15px] sm:gap-2.5 sm:text-[17px]"
+            className="group flex shrink-0 items-center gap-2 text-[15px] font-bold tracking-[-0.025em] text-ink sm:gap-2.5 sm:text-[17px]"
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-[0_4px_14px_-4px_rgba(47,107,255,0.65)] transition-transform group-hover:scale-[1.04] sm:h-8 sm:w-8">
               <svg
@@ -99,11 +99,11 @@ export function TopHeader() {
         </div>
 
         {/* Right: Markets, Network, Theme, Positions, Wallet */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => openMarketSelector("browse")}
-            className="hidden min-h-[38px] items-center gap-2 rounded-xl border border-border bg-surface-muted/80 px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-elevated hover:text-ink xl:inline-flex"
+            className="hidden min-h-[38px] items-center gap-2 rounded-full border border-border bg-surface-muted/80 px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-elevated hover:text-ink xl:inline-flex"
             title="Browse or Add Markets (⌘K)"
           >
             <Search className="h-3.5 w-3.5 text-ink-muted" />
@@ -115,14 +115,14 @@ export function TopHeader() {
 
           {/* Network Switcher */}
           <div
-            className="editorial-well inline-flex shrink-0 rounded-full border border-border p-0.5"
+            className="inline-flex shrink-0 rounded-full border border-border/80 bg-surface-muted/75 p-0.5"
             role="group"
             aria-label="Network selector"
           >
             <button
               type="button"
               onClick={() => setNetwork("devnet")}
-              className={`min-h-[28px] whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold transition-all min-[420px]:px-2 min-[420px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
+              className={`min-h-[28px] whitespace-nowrap rounded-full px-2 text-[11px] font-semibold transition-all sm:min-h-[32px] sm:px-3 sm:text-[12px] ${
                 network === "devnet"
                   ? "bg-surface-elevated text-ink shadow-2xs"
                   : "text-ink-muted hover:text-ink"
@@ -133,7 +133,7 @@ export function TopHeader() {
             <button
               type="button"
               onClick={() => setNetwork("mainnet")}
-              className={`min-h-[28px] whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold transition-all min-[420px]:px-2 min-[420px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
+              className={`min-h-[28px] whitespace-nowrap rounded-full px-2 text-[11px] font-semibold transition-all sm:min-h-[32px] sm:px-3 sm:text-[12px] ${
                 network === "mainnet"
                   ? "bg-surface-elevated text-accent-text shadow-2xs"
                   : "text-ink-muted hover:text-ink"
@@ -150,12 +150,12 @@ export function TopHeader() {
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={theme === "dark" ? "Switch to Light Mode (Sand)" : "Switch to Dark Mode (Charcoal)"}
-            className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-xl border border-border bg-surface-elevated text-ink-sand transition-colors hover:border-border-strong hover:text-accent-text sm:h-[38px] sm:w-[38px]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink sm:h-9 sm:w-9"
           >
             {theme === "dark" ? (
-              <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <Sun className="h-4 w-4" />
             ) : (
-              <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <Moon className="h-4 w-4" />
             )}
           </button>
 
@@ -163,7 +163,7 @@ export function TopHeader() {
           <button
             type="button"
             onClick={() => setPositionsOpen(true)}
-            className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 text-[13px] font-semibold text-ink transition-colors hover:border-border-strong md:inline-flex"
+            className="hidden min-h-[38px] items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3.5 text-[13px] font-semibold text-ink transition-colors hover:border-border-strong md:inline-flex"
           >
             <Briefcase className="h-4 w-4 text-ink-secondary" />
             <span>Positions</span>
@@ -177,7 +177,7 @@ export function TopHeader() {
             type="button"
             id="header-wallet-button"
             onClick={() => setWalletModalOpen(true)}
-            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[11.5px] font-semibold transition-all sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
+            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition-all sm:min-h-[38px] sm:gap-2 sm:px-4 sm:text-[13px] ${
               activePubkey
                 ? "border border-border bg-surface-elevated text-ink hover:border-accent"
                 : "btn-electric"

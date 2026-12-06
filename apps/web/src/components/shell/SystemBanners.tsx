@@ -6,24 +6,18 @@ import {
   Check,
   Copy,
   ExternalLink,
-  Flame,
   RefreshCw,
-  RotateCcw,
 } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
-import { formatUsdc } from "../../lib/format";
 
 export function SystemBanners() {
   const {
     capabilities,
     activePubkey,
-    activeWalletKind,
     balances,
     burnerStatus,
     burnerError,
-    activateBurnerWallet,
     fundActiveWallet,
-    resetBurnerWallet,
     isQuoteStale,
     quoteAgeMs,
     refreshAll,
@@ -68,128 +62,48 @@ export function SystemBanners() {
     }
   };
 
+  if (!showFundingNotice && !capabilities.isPaused && !isQuoteStale) {
+    return null;
+  }
+
   return (
     <div className="w-full">
-      {/* 1. Testnet Practice Ribbon — Architectural Charcoal/Sand + Electric Blue CTA */}
-      {capabilities.isDevnetSandbox ? (
-        <div className="border-b border-notice-border bg-notice-bg">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2 md:px-6 lg:px-8">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface/60 px-2.5 py-0.5 text-[11px] font-bold tracking-[0.04em] text-notice-text">
-                <Flame className="h-3.5 w-3.5 text-accent-text" />
-                TESTNET MODE
-              </span>
-
-              {activeWalletKind === "burner" ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[12px] font-semibold tabular-nums text-ink">
-                    <span className={walletLowUsdc ? "text-put" : "text-ink"}>
-                      {balances ? `${formatUsdc(balances.usdc)} play funds` : "--"}
-                    </span>
-                    <span className="mx-1.5 text-ink-muted">·</span>
-                    <span className={walletLowSol ? "text-put" : "text-ink-secondary"}>
-                      {balances ? `${balances.sol.toFixed(3)} SOL` : "-- SOL"}
-                    </span>
-                  </span>
-                  <button
-                    id="devnet-topup-btn"
-                    type="button"
-                    onClick={() => void fundActiveWallet()}
-                    disabled={burnerStatus === "funding"}
-                    className="min-h-[30px] rounded-full border border-accent-border bg-accent-soft px-2.5 text-[11px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-white disabled:opacity-60"
-                  >
-                    {burnerStatus === "funding" ? "Adding funds..." : "Top Up"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={resetBurnerWallet}
-                    className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-border bg-surface-elevated px-2.5 text-[11px] font-medium text-ink-secondary hover:text-ink"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset
-                  </button>
-                </div>
-              ) : activeWalletKind === "adapter" ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[12px] font-semibold tabular-nums text-ink">
-                    <span className={walletLowUsdc ? "text-put" : "text-ink"}>
-                      {balances ? `${formatUsdc(balances.usdc)} play funds` : "--"}
-                    </span>
-                    <span className="mx-1.5 text-ink-muted">·</span>
-                    <span className={walletLowSol ? "text-put" : "text-ink-secondary"}>
-                      {balances ? `${balances.sol.toFixed(3)} SOL` : "-- SOL"}
-                    </span>
-                  </span>
-                  <button
-                    id="devnet-topup-btn"
-                    type="button"
-                    onClick={() => void fundActiveWallet()}
-                    disabled={burnerStatus === "funding"}
-                    className={
-                      walletLowUsdc
-                        ? "btn-electric min-h-[30px] rounded-full px-3 text-[11px] font-semibold disabled:opacity-60"
-                        : "min-h-[30px] rounded-full border border-accent-border bg-accent-soft px-2.5 text-[11px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-white disabled:opacity-60"
-                    }
-                  >
-                    {burnerStatus === "funding" ? "Adding play funds..." : "Get $1,000 Play Funds"}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  id="devnet-try-play-funds-btn"
-                  type="button"
-                  onClick={() => void activateBurnerWallet()}
-                  disabled={burnerStatus === "funding"}
-                  className="btn-electric min-h-[32px] rounded-full px-3.5 text-[12px] font-semibold disabled:opacity-60"
+      {/* 1. Testnet Low Funds / Faucet Error Notice (only when needed) */}
+      {showFundingNotice ? (
+        <div className="border-b border-put-border bg-put-soft" role="status">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-[12px] text-put md:px-6 lg:px-8">
+            <p className="font-medium leading-4">{fundingNoticeMessage}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                id="devnet-topup-btn"
+                type="button"
+                onClick={() => void fundActiveWallet()}
+                className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-accent px-2.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Retry Top Up
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyDemoAddress()}
+                className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-put-border bg-surface-elevated px-2.5 text-[11px] font-semibold text-ink"
+              >
+                {copied ? <Check className="h-3 w-3 text-call" /> : <Copy className="h-3 w-3" />}
+                {copied ? "Address Copied" : "Copy Address"}
+              </button>
+              {walletLowSol ? (
+                <a
+                  href="https://faucet.solana.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-put px-2.5 text-[11px] font-semibold text-white hover:bg-put-hover"
                 >
-                  {burnerStatus === "funding"
-                    ? "Setting up practice wallet..."
-                    : "Try with $1,000 Play Funds"}
-                </button>
-              )}
+                  Get Test SOL
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : null}
             </div>
-
-            <span className="hidden text-[11px] text-ink-secondary sm:inline">
-              Practice mode using free test funds with no real value
-            </span>
           </div>
-
-          {showFundingNotice ? (
-            <div className="border-t border-put-border bg-put-soft" role="status">
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-[12px] text-put md:px-6 lg:px-8">
-                <p className="font-medium leading-4">{fundingNoticeMessage}</p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void fundActiveWallet()}
-                    className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-accent px-2.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    Retry Top Up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void copyDemoAddress()}
-                    className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-put-border bg-surface-elevated px-2.5 text-[11px] font-semibold text-ink"
-                  >
-                    {copied ? <Check className="h-3 w-3 text-call" /> : <Copy className="h-3 w-3" />}
-                    {copied ? "Address Copied" : "Copy Address"}
-                  </button>
-                  {walletLowSol ? (
-                    <a
-                      href="https://faucet.solana.com/"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-put px-2.5 text-[11px] font-semibold text-white hover:bg-put-hover"
-                    >
-                      Get Test SOL
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
