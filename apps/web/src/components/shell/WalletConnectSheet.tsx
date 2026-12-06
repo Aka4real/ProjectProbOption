@@ -49,7 +49,9 @@ export function WalletConnectSheet() {
     activeWalletName,
     balances,
     burnerStatus,
+    burnerError,
     activateBurnerWallet,
+    fundActiveWallet,
     disconnectActiveWallet,
     pushToast,
   } = useApp();
@@ -213,7 +215,13 @@ export function WalletConnectSheet() {
                 <p className="text-[11px] font-medium text-ink-muted">
                   {capabilities.isDevnetSandbox ? "Play Balance" : "USDC Balance"}
                 </p>
-                <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-ink">
+                <p
+                  className={`mt-0.5 font-mono text-[15px] font-semibold tabular-nums ${
+                    capabilities.isDevnetSandbox && balances && balances.usdc < 1
+                      ? "text-put"
+                      : "text-ink"
+                  }`}
+                >
                   {balances ? formatUsdc(balances.usdc) : "--"}
                 </p>
               </div>
@@ -228,6 +236,26 @@ export function WalletConnectSheet() {
                 </p>
               </div>
             </div>
+            {capabilities.isDevnetSandbox ? (
+              <div className="space-y-2">
+                <button
+                  id="wallet-sheet-fund-devnet"
+                  type="button"
+                  disabled={burnerStatus === "funding"}
+                  onClick={() => void fundActiveWallet()}
+                  className="btn-electric flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold disabled:opacity-60"
+                >
+                  {burnerStatus === "funding"
+                    ? "Adding play funds..."
+                    : "Get $1,000 Play Funds"}
+                </button>
+                {burnerError ? (
+                  <p className="rounded-xl border border-put-border bg-put-soft px-3 py-2 text-[12px] leading-4 text-put">
+                    {burnerError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -310,7 +338,7 @@ export function WalletConnectSheet() {
           })}
         </div>
 
-        {capabilities.isDevnetSandbox ? (
+        {capabilities.isDevnetSandbox && activeWalletKind !== "burner" ? (
           <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
@@ -332,7 +360,9 @@ export function WalletConnectSheet() {
             >
               {burnerStatus === "funding"
                 ? "Setting up wallet..."
-                : "Use Practice Wallet"}
+                : activeWalletKind === "adapter"
+                  ? "Switch to Practice Wallet"
+                  : "Use Practice Wallet"}
             </button>
           </div>
         ) : null}

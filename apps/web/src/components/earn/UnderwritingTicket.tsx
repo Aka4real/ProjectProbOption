@@ -90,10 +90,11 @@ export function UnderwritingTicket() {
       return null;
     }
     const upfrontPremiumUsdc = qty * askPrice;
-    const spotYes = activeMarket?.spotYes ?? 0.5;
     const pmAmmGrossMult = 1 / (1 - PM_AMM_SWAP_FEE_BPS / 10_000);
 
     if (strategy === "covered_call") {
+      const spotYes = activeMarket?.spotYes;
+      if (spotYes == null) return null;
       const estUsdcForYesSwap = qty * spotYes * pmAmmGrossMult;
       const estPmAmmFee = estUsdcForYesSwap * (PM_AMM_SWAP_FEE_BPS / 10_000);
       const maxLiabilityUsdc = qty * (1 - selectedSeries.strike);

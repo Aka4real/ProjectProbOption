@@ -253,7 +253,7 @@ export default function PerpsPage() {
                 {selectedPerpMarket.deployedOnChain ? (
                   <Badge tone="call">LIVE</Badge>
                 ) : (
-                  <Badge tone="warning">PREVIEW</Badge>
+                  <Badge tone="brand">LIVE ODDS</Badge>
                 )}
               </div>
               <span className="font-mono text-[11px] tabular-nums text-ink-muted">
@@ -340,7 +340,9 @@ export default function PerpsPage() {
                   <Layers className="h-3 w-3" /> Pool Liquidity
                 </p>
                 <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
-                  {formatRawUsdc(selectedPerpMarket.lpEquityUsdcRaw)}
+                  {selectedPerpMarket.deployedOnChain
+                    ? formatRawUsdc(selectedPerpMarket.lpEquityUsdcRaw)
+                    : "—"}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">

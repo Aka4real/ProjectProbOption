@@ -18,18 +18,11 @@ export const MAINNET_USDC_MINT_STR = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt
 export const CONFIGURED_API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
 /**
- * Returns the backend `api-indexer` base URL when explicitly configured via NEXT_PUBLIC_API_URL,
- * or defaults to http://localhost:8787 ONLY during local development (never on HTTPS Vercel preview).
+ * Returns the optional backend `api-indexer` base URL only when explicitly configured via
+ * `NEXT_PUBLIC_API_URL`. Otherwise the web app reads directly via Next.js `/api/rpc` and `/api/*`.
  */
 export function resolveApiBaseUrl(): string | null {
-  if (CONFIGURED_API_URL) return CONFIGURED_API_URL;
-  if (
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-  ) {
-    return "http://localhost:8787";
-  }
-  return null;
+  return CONFIGURED_API_URL || null;
 }
 
 /** Backwards-compatible constant for components calling API endpoints when `apiOnline === true`. */

@@ -1,16 +1,11 @@
 /**
- * Burner wallets for pm-AMM devnet apps: your users trade in one tap, with no
- * wallet extension and no devnet setup.
+ * Devnet practice wallet helpers for ProbOption.
  *
- * On first load, a keypair is created in the browser (localStorage) and funded
- * by the pm-AMM faucet (1,000 mUSDC + a little devnet SOL for fees). The
- * returned client signs with it directly — no popups.
- *
- * DEVNET ONLY: the secret key lives in localStorage. Never use this pattern
- * with real funds; for mainnet, use a real wallet or an embedded-wallet
- * provider.
- *
- * Deps: @pm-amm/sdk @solana/web3.js @anchor-lang/core @solana/spl-token bs58
+ * Uses confirmed batched RPC reads (`getMultipleAccountsInfo`) so fresh faucet
+ * deposits appear immediately without waiting for finalized commitment, and
+ * routes funding through `/api/devnet/faucet` (which confirms over HTTP and
+ * automatically falls back to server treasury reserves if the public faucet
+ * hits its rate limit).
  */
 import {
   Connection,
@@ -21,23 +16,21 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { AccountLayout, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 
 export const DEVNET = {
   rpc: "https://api.devnet.solana.com",
   programId: new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"),
-  usdcMint: new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"), // mUSDC, 6 dp
+  usdcMint: new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"),
   faucetUrl: "https://pm-amm-devnet.vercel.app/api/faucet",
 };
 
-/** Change it per app so two apps on the same domain don't share a wallet. */
 const DEFAULT_KEY = "pm-amm-burner";
 
 // ---- storage -------------------------------------------------------------
 
-/** The saved burner, or a new one (saved immediately). Browser only. */
 export function loadOrCreateBurner(storageKey = DEFAULT_KEY): Keypair {
   const saved = localStorage.getItem(storageKey);
   if (saved) {
@@ -52,19 +45,16 @@ export function loadOrCreateBurner(storageKey = DEFAULT_KEY): Keypair {
   return kp;
 }
 
-/** Base58 secret key: importable in Phantom / Solflare, or on another device. */
 export function exportBurner(storageKey = DEFAULT_KEY): string | null {
   return localStorage.getItem(storageKey);
 }
 
-/** Replace the burner with an exported one. Throws on an invalid key. */
 export function importBurner(secretBase58: string, storageKey = DEFAULT_KEY): Keypair {
   const kp = Keypair.fromSecretKey(bs58.decode(secretBase58.trim()));
   localStorage.setItem(storageKey, bs58.encode(kp.secretKey));
   return kp;
 }
 
-/** Forget the burner (a fresh one is created on the next load). */
 export function resetBurner(storageKey = DEFAULT_KEY): void {
   localStorage.removeItem(storageKey);
 }
@@ -76,62 +66,136 @@ export interface Balances {
   usdc: number;
 }
 
-export async function getBalances(connection: Connection, owner: PublicKey): Promise<Balances> {
-  const ata = getAssociatedTokenAddressSync(DEVNET.usdcMint, owner);
-  const [lamports, usdc] = await Promise.all([
-    connection.getBalance(owner),
-    connection
-      .getTokenAccountBalance(ata)
-      .then((b) => Number(b.value.uiAmount ?? 0))
-      .catch(() => 0), // no token account yet
-  ]);
-  return { sol: lamports / LAMPORTS_PER_SOL, usdc };
+/**
+ * Reads live confirmed SOL and quote token balances in a single atomic RPC call.
+ * Throws on RPC network/429 failure so callers preserve previous state instead of
+ * falsely resetting the user's displayed balance to $0.00.
+ */
+export async function getBalances(
+  connection: Connection,
+  owner: PublicKey,
+  quoteMint: PublicKey = DEVNET.usdcMint,
+): Promise<Balances> {
+  const ata = getAssociatedTokenAddressSync(quoteMint, owner, true, TOKEN_PROGRAM_ID);
+  const [ownerInfo, ataInfo] = await connection.getMultipleAccountsInfo([owner, ata], "confirmed");
+  const sol = (ownerInfo?.lamports ?? 0) / LAMPORTS_PER_SOL;
+
+  let usdcRaw = 0n;
+  if (ataInfo && ataInfo.data.length >= AccountLayout.span) {
+    try {
+      usdcRaw = AccountLayout.decode(ataInfo.data).amount;
+    } catch {
+      usdcRaw = 0n;
+    }
+  }
+
+  // Fallback scan if user holds quote tokens in a non-ATA account
+  if (usdcRaw === 0n) {
+    const owned = await connection
+      .getTokenAccountsByOwner(owner, { mint: quoteMint }, "confirmed")
+      .catch(() => null);
+    if (owned) {
+      for (const acc of owned.value) {
+        if (acc.account.data.length >= AccountLayout.span) {
+          try {
+            usdcRaw += AccountLayout.decode(acc.account.data).amount;
+          } catch {
+            // skip
+          }
+        }
+      }
+    }
+  }
+
+  return { sol, usdc: Number(usdcRaw) / 1_000_000 };
 }
 
-export type FundResult =
-  | { funded: true; signature: string; usdc: number; sol: number }
-  | { funded: false; reason: string; retryAfterSecs?: number };
+export type FundResult = {
+  funded: boolean;
+  usdcFunded: boolean;
+  solFunded: boolean;
+  alreadyFunded?: boolean;
+  balances?: Balances;
+  signature?: string;
+  usdcSignature?: string;
+  solSignature?: string;
+  usdcError?: string;
+  solError?: string;
+  reason?: string;
+  retryAfterSecs?: number;
+};
 
 /**
- * Ask the faucet for mUSDC (+ devnet SOL for fees) as a "player" wallet.
- * Never throws: a refusal (e.g. 1 claim per wallet per hour) comes back as
- * `{ funded: false, reason }` so the UI can show it.
+ * Requests Devnet play funds (mUSDC + SOL gas) via our unified `/api/devnet/faucet` route.
+ * Works for BOTH Practice Wallets and real connected Devnet wallets.
  */
-export async function fundBurner(connection: Connection, owner: PublicKey): Promise<FundResult> {
+export async function requestDevnetTestFunds(
+  owner: PublicKey,
+  opts?: { forceTopUp?: boolean },
+): Promise<FundResult> {
   try {
-    const res = await fetch(DEVNET.faucetUrl, {
+    const res = await fetch("/api/devnet/faucet", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ wallet: owner.toBase58(), role: "player" }),
+      body: JSON.stringify({
+        wallet: owner.toBase58(),
+        forceTopUp: Boolean(opts?.forceTopUp),
+      }),
     });
-    const body = await res.json();
-    if (!res.ok) {
-      const retry = Number(res.headers.get("Retry-After")) || undefined;
-      return { funded: false, reason: body.error ?? `faucet ${res.status}`, retryAfterSecs: retry };
+    const rawText = await res.text();
+    let body: (FundResult & { error?: string }) | null = null;
+    try {
+      body = JSON.parse(rawText) as FundResult & { error?: string };
+    } catch {
+      body = null;
     }
-    await connection.confirmTransaction(body.signature, "confirmed");
-    return { funded: true, signature: body.signature, usdc: body.amount, sol: body.sol ?? 0 };
-  } catch (e) {
-    // fetch() only throws on network / CORS failures, with a cryptic message.
-    const msg = e instanceof Error ? e.message : String(e);
-    return { funded: false, reason: `faucet unreachable (${msg})` };
+    if (!res.ok || !body) {
+      return {
+        funded: false,
+        usdcFunded: false,
+        solFunded: false,
+        reason:
+          body?.reason ??
+          body?.error ??
+          `Testnet faucet temporarily unavailable (HTTP ${res.status}). Please tap Retry Top Up.`,
+        retryAfterSecs: body?.retryAfterSecs,
+      };
+    }
+    return body;
+  } catch {
+    return {
+      funded: false,
+      usdcFunded: false,
+      solFunded: false,
+      reason: "Unable to reach testnet faucet right now. Please tap Retry Top Up shortly.",
+    };
   }
 }
 
-/** Below these, `ensureFunded` asks the faucet for a top-up. */
-export const LOW = { sol: 0.003, usdc: 10 };
+export async function fundBurner(connection: Connection, owner: PublicKey): Promise<FundResult> {
+  const res = await requestDevnetTestFunds(owner, { forceTopUp: true });
+  if (!res.balances) {
+    const live = await getBalances(connection, owner).catch(() => undefined);
+    if (live) res.balances = live;
+  }
+  return res;
+}
 
-/** Fund the wallet if it is low on SOL or mUSDC. */
+export const LOW = { sol: 0.005, usdc: 25 };
+
 export async function ensureFunded(connection: Connection, owner: PublicKey) {
-  const before = await getBalances(connection, owner);
-  if (before.sol >= LOW.sol && before.usdc >= LOW.usdc) return { balances: before, fund: null };
-  const fund = await fundBurner(connection, owner);
-  return { balances: fund.funded ? await getBalances(connection, owner) : before, fund };
+  const before = await getBalances(connection, owner).catch(() => ({ sol: 0, usdc: 0 }));
+  if (before.sol >= LOW.sol && before.usdc >= LOW.usdc) {
+    return { balances: before, fund: null };
+  }
+  const fund = await requestDevnetTestFunds(owner, { forceTopUp: before.usdc < LOW.usdc });
+  const after =
+    fund.balances ?? (await getBalances(connection, owner).catch(() => before));
+  return { balances: after, fund };
 }
 
 // ---- signing client -------------------------------------------------------
 
-/** Anchor wallet interface backed by a local keypair (signs without popups). */
 export function keypairWallet(kp: Keypair) {
   const sign = <T extends Transaction | VersionedTransaction>(tx: T): T => {
     if (tx instanceof VersionedTransaction) tx.sign([kp]);
@@ -147,7 +211,6 @@ export function keypairWallet(kp: Keypair) {
   };
 }
 
-/** A pm-AMM client that signs with the burner. */
 export function createBurnerClient(connection: Connection, kp: Keypair): PmAmmClient {
   const provider = new AnchorProvider(connection, keypairWallet(kp), { commitment: "confirmed" });
   return PmAmmClient.fromProvider(provider, DEVNET.programId, DEVNET.usdcMint);

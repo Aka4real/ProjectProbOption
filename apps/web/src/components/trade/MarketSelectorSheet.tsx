@@ -407,7 +407,7 @@ export function MarketSelectorSheet({
                     <div className="flex items-center gap-1.5">
                       <span className="text-[13px] font-bold">{desc.shortLabel}</span>
                       <Badge tone={v === "predict-pm-amm" ? "call" : "brand"}>
-                        {v === "predict-pm-amm" ? "LIVE" : "PREVIEW"}
+                        {desc.badgeLabel}
                       </Badge>
                     </div>
                     <p className="truncate text-[11px] text-ink-muted">

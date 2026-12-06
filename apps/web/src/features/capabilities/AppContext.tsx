@@ -74,9 +74,9 @@ import {
 import {
   type Balances,
   ensureFunded,
-  fundBurner,
   getBalances,
   loadOrCreateBurner,
+  requestDevnetTestFunds,
   resetBurner,
 } from "../wallet/burner";
 import { SolanaWalletProvider } from "../wallet/SolanaWalletProvider";
@@ -184,6 +184,7 @@ export interface AppContextValue {
   burnerStatus: "idle" | "funding" | "ready" | "error";
   burnerError: string | null;
   activateBurnerWallet: () => Promise<void>;
+  fundActiveWallet: () => Promise<void>;
   fundBurnerWallet: () => Promise<void>;
   resetBurnerWallet: () => void;
   disconnectActiveWallet: () => Promise<void>;
@@ -369,6 +370,9 @@ function InnerAppProvider({
     totalActive: number;
     items: DiscoveredPredictMarketItem[];
   } | null>(null);
+  const liveDiscoverCacheRef = useRef<
+    Partial<Record<NetworkMode, { expiresAtMs: number; pdas: string[] }>>
+  >({});
 
   const openMarketSelector = useCallback((tab: "browse" | "list" = "browse") => {
     setMarketSelectorTab(tab);
@@ -445,12 +449,17 @@ function InnerAppProvider({
         ? "burner"
         : "none";
 
-  const activePubkey: PublicKey | null =
+  const activePubkeyStr: string | null =
     activeWalletKind === "adapter"
-      ? walletAdapter.publicKey
+      ? (walletAdapter.publicKey?.toBase58() ?? null)
       : activeWalletKind === "burner"
-        ? burnerKeypair!.publicKey
+        ? burnerKeypair!.publicKey.toBase58()
         : null;
+
+  const activePubkey: PublicKey | null = useMemo(
+    () => (activePubkeyStr ? new PublicKey(activePubkeyStr) : null),
+    [activePubkeyStr],
+  );
 
   const activeWalletName: string | null =
     activeWalletKind === "adapter"
@@ -477,34 +486,63 @@ function InnerAppProvider({
     return () => clearInterval(id);
   }, []);
 
-  // Load regulated Kalshi multi-venue preview feed once (non-blocking)
+  // Stream live regulated Kalshi markets and refresh every 60s (visibility-aware)
   useEffect(() => {
     let active = true;
-    setLoadingKalshi(true);
-    fetch("/api/venues/kalshi")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (active && Array.isArray(j?.markets)) {
-          setKalshiMarkets(j.markets);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingKalshi(false);
-      });
+    const loadKalshi = (initial: boolean) => {
+      if (initial) setLoadingKalshi(true);
+      fetch("/api/venues/kalshi", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (active && Array.isArray(j?.markets)) {
+            setKalshiMarkets(j.markets);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active && initial) setLoadingKalshi(false);
+        });
+    };
+    loadKalshi(true);
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      loadKalshi(false);
+    }, 60_000);
     return () => {
       active = false;
+      clearInterval(id);
     };
   }, []);
 
-  // Invalidate quotes & disable burner immediately on network change (Section 5.1)
+  const refreshInFlightRef = useRef(false);
+  const fetchEpochRef = useRef(0);
+  const networkSnapshotRef = useRef<
+    Partial<
+      Record<
+        NetworkMode,
+        { markets: MarketView[]; perpMarkets: PerpMarketView[]; fetchedAtMs: number }
+      >
+    >
+  >({});
+
+  // Invalidate quotes, supersede in-flight fetches, and disable burner immediately on network change
   useEffect(() => {
-    setFetchedAtMs(0);
-    setMarkets([]);
-    setPerpMarkets([]);
+    fetchEpochRef.current += 1;
+    refreshInFlightRef.current = false;
+    const snap = networkSnapshotRef.current[network];
+    if (snap && Date.now() - snap.fetchedAtMs < 120_000) {
+      setMarkets(snap.markets);
+      setPerpMarkets(snap.perpMarkets);
+      setFetchedAtMs(snap.fetchedAtMs);
+    } else {
+      setFetchedAtMs(0);
+      setMarkets([]);
+      setPerpMarkets([]);
+    }
     setPerpPositions([]);
     setPositions([]);
     setBalances(null);
+    setBurnerError(null);
     predictScanCacheRef.current = null;
     if (network === "mainnet") {
       setBurnerKeypair(null);
@@ -521,40 +559,41 @@ function InnerAppProvider({
       return;
     }
     try {
-      const ata = getAssociatedTokenAddressSync(quoteMint, activePubkey, true, TOKEN_PROGRAM_ID);
-      const [lamports, tokenBal] = await Promise.all([
-        connection.getBalance(activePubkey, "confirmed"),
-        connection
-          .getTokenAccountBalance(ata)
-          .then((b) => Number(b.value.uiAmount ?? 0))
-          .catch(() => 0),
-      ]);
-      setBalances({ sol: lamports / LAMPORTS_PER_SOL, usdc: tokenBal });
+      const live = await getBalances(connection, activePubkey, quoteMint);
+      setBalances(live);
     } catch {
-      // keep previous balance silently
+      // Preserve last confirmed balance on transient RPC rate-limits instead of flashing $0.00
     }
   }, [activePubkey, connection, quoteMint]);
 
-  const refreshInFlightRef = useRef(false);
+  useEffect(() => {
+    setBurnerError(null);
+    void refreshBalances();
+  }, [activePubkeyStr, refreshBalances]);
 
   /**
    * Fast Dynamic On-Chain Auto-Discovery Loader (Devnet & Mainnet):
    * 1. Reads ProtocolConfig + ALL deployed OptionSeries on-chain (`sdk.fetchAllSeries()`).
-   * 2. Dynamically discovers EVERY `$PREDICT` market that has active ProbOption OptionSeries,
-   *    merging curated 4-category seeds (`Crypto`, `Macro`, `Tech`, `Sports`) and user-listed PDAs.
+   * 2. Dynamically discovers EVERY live `$PREDICT` market that has active ProbOption OptionSeries
+   *    AND the top unexpired, liquid `$PREDICT` markets on-chain (cached 60s), merging curated
+   *    metadata and user-listed PDAs.
    * 3. Batches `$PREDICT` market reads + chunked SPL vault/position reads (<400ms).
    */
-  const fetchOnChainFallback = useCallback(async () => {
-    const clusterLabel = network === "mainnet" ? "mainnet-beta" : "devnet";
-    const curatedSeeds =
-      network === "mainnet" ? CURATED_MAINNET_MARKETS_META : CURATED_DEVNET_MARKETS_META;
-    const customListed = loadCustomListedMarkets(network);
+  const fetchOnChainFallback = useCallback(
+    async (reqEpoch?: number) => {
+      const epoch = reqEpoch ?? fetchEpochRef.current;
+      const isStaleEpoch = () => fetchEpochRef.current !== epoch;
+      const clusterLabel = network === "mainnet" ? "mainnet-beta" : "devnet";
+      const curatedSeeds =
+        network === "mainnet" ? CURATED_MAINNET_MARKETS_META : CURATED_DEVNET_MARKETS_META;
+      const customListed = loadCustomListedMarkets(network);
 
-    const [progInfo, cfg, allSeries] = await Promise.all([
-      connection.getAccountInfo(sdk.programId, "confirmed").catch(() => null),
-      sdk.fetchProtocolConfig().catch(() => null),
-      sdk.fetchAllSeries().catch(() => []),
-    ]);
+      const [progInfo, cfg, allSeries] = await Promise.all([
+        connection.getAccountInfo(sdk.programId, "confirmed").catch(() => null),
+        sdk.fetchProtocolConfig().catch(() => null),
+        sdk.fetchAllSeries().catch(() => []),
+      ]);
+      if (isStaleEpoch()) return;
 
     const isExec = Boolean(progInfo?.executable);
     setProgramExecutable(isExec);
@@ -573,7 +612,7 @@ function InnerAppProvider({
     const curatedByPda = new Map(curatedSeeds.map((m) => [m.marketPda, m]));
     const customByPda = new Map(customListed.map((m) => [m.marketPda, m]));
 
-    // Collect every unique $PREDICT market PDA: curated + custom + EVERY market with on-chain OptionSeries
+    // Collect every unique live $PREDICT market PDA: all on-chain OptionSeries + curated + custom + live discovery
     const uniqueMarketPdas: string[] = [];
     const seen = new Set<string>();
     const pushUnique = (pdaStr: string) => {
@@ -583,18 +622,34 @@ function InnerAppProvider({
       }
     };
 
+    for (const s of allSeries) pushUnique(s.pmAmmMarket.toBase58());
     for (const c of curatedSeeds) pushUnique(c.marketPda);
     for (const u of customListed) pushUnique(u.marketPda);
-    for (const s of allSeries) pushUnique(s.pmAmmMarket.toBase58());
 
-    // Mainnet: curated short-dated markets expire quickly. Always auto-discover live,
-    // unexpired, liquid $PREDICT markets so the selector reflects real on-chain state.
-    if (network === "mainnet") {
-      const liveMainnet = await sdk.pmAmm
-        .fetchActiveMarketsSummary({ minSecondsLeft: 3_600, limit: 6, excludeSyntheticFeeds: true })
+    // Dynamically auto-discover live, unexpired, liquid $PREDICT markets on BOTH Devnet & Mainnet
+    const nowDiscover = Date.now();
+    let discoveredPdas: string[] = [];
+    const cachedDiscover = liveDiscoverCacheRef.current[network];
+    if (cachedDiscover && cachedDiscover.expiresAtMs > nowDiscover) {
+      discoveredPdas = cachedDiscover.pdas;
+    } else {
+      const liveActive = await sdk.pmAmm
+        .fetchActiveMarketsSummary({
+          minSecondsLeft: 3_600,
+          limit: network === "devnet" ? 14 : 8,
+          excludeSyntheticFeeds: true,
+        })
         .catch(() => []);
-      for (const m of liveMainnet) pushUnique(m.marketPda.toBase58());
+      if (isStaleEpoch()) return;
+      discoveredPdas = liveActive.map((m) => m.marketPda.toBase58());
+      if (discoveredPdas.length > 0) {
+        liveDiscoverCacheRef.current[network] = {
+          expiresAtMs: nowDiscover + 60_000,
+          pdas: discoveredPdas,
+        };
+      }
     }
+    for (const pda of discoveredPdas) pushUnique(pda);
 
     const marketPubkeys = uniqueMarketPdas.map((p) => new PublicKey(p));
     const marketAccounts =
@@ -649,8 +704,8 @@ function InnerAppProvider({
       if (!mAcc && matchingSeries.length === 0) return;
 
       const st = mAcc ? marketState(mAcc, nowSec) : null;
-      // Expired/resolved markets with zero series have nothing to trade or exercise — hide them.
-      if (st && (st.expired || st.resolved) && matchingSeries.length === 0 && !custom) return;
+      // Expired/resolved markets with zero live series have nothing to trade or settle — hide them.
+      if (st && (st.expired || st.resolved) && matchingSeries.length === 0) return;
       const onChainQuestion = mAcc ? decodeMarketQuestion(mAcc.name) : "";
       const question =
         curated?.question ||
@@ -799,12 +854,19 @@ function InnerAppProvider({
       });
     });
 
-    // Prioritize markets with live OptionSeries & asks, then ready-to-deploy multi-category markets
+    // Prioritize markets with live OptionSeries & asks (preserving flagship curated order),
+    // then dynamically discovered live markets sorted by liquidity
+    const curatedRankByPda = new Map(curatedSeeds.map((m, idx) => [m.marketPda, idx]));
     builtMarkets.sort((a, b) => {
       const aLiveAsks = a.series.some((s) => s.asks.length > 0) ? 2 : a.series.length > 0 ? 1 : 0;
       const bLiveAsks = b.series.some((s) => s.asks.length > 0) ? 2 : b.series.length > 0 ? 1 : 0;
       if (bLiveAsks !== aLiveAsks) return bLiveAsks - aLiveAsks;
-      return 0;
+      const aRank = curatedRankByPda.get(a.marketPda);
+      const bRank = curatedRankByPda.get(b.marketPda);
+      if (aRank !== undefined && bRank !== undefined) return aRank - bRank;
+      if (aRank !== undefined) return -1;
+      if (bRank !== undefined) return 1;
+      return (b.lEff ?? 0) - (a.lEff ?? 0);
     });
 
     const allRpcReadsFailed =
@@ -813,11 +875,14 @@ function InnerAppProvider({
       allSeries.length === 0 &&
       marketAccounts.every((m) => m == null);
 
+    if (isStaleEpoch()) return;
+
     const loadPerpViews = async (sourceMarkets: MarketView[]) => {
       const nowSecPerp = Math.floor(Date.now() / 1000);
       const perpProgInfo = await connection
         .getAccountInfo(perpsSdk.programId, "confirmed")
         .catch(() => null);
+      if (isStaleEpoch()) return;
       const perpExec = Boolean(perpProgInfo?.executable);
       setPerpProgramExecutable(perpExec);
 
@@ -826,6 +891,7 @@ function InnerAppProvider({
         perpExec && activePubkey
           ? await perpsSdk.fetchAllPositions(activePubkey).catch(() => [])
           : [];
+      if (isStaleEpoch()) return;
 
       // Chunked SPL reads for deployed perp vaults + active wallet pLP share balances
       const perpSplKeys: PublicKey[] = [];
@@ -840,6 +906,7 @@ function InnerAppProvider({
       }
       const perpSplInfos =
         perpSplKeys.length > 0 ? await getMultipleAccountsChunked(connection, perpSplKeys, 90) : [];
+      if (isStaleEpoch()) return;
       const decodePerpSpl = (idx: number): bigint => {
         const info = perpSplInfos[idx];
         if (!info || info.data.length < AccountLayout.span) return 0n;
@@ -942,7 +1009,9 @@ function InnerAppProvider({
 
       // 2. Live $PREDICT markets without a deployed PerpMarket yet (exact PDAs + live oracle/envelope)
       for (const m of sourceMarkets) {
-        if (seenPmPdas.has(m.marketPda) || !m.yesMint) continue;
+        if (seenPmPdas.has(m.marketPda) || !m.yesMint || m.spotYes == null || m.expired || m.resolved) {
+          continue;
+        }
         const pmKey = new PublicKey(m.marketPda);
         const [perpPda] = derivePerpMarketPda(pmKey, perpsSdk.programId);
         const [vaultPda] = derivePerpVaultPda(perpPda, perpsSdk.programId);
@@ -951,7 +1020,7 @@ function InnerAppProvider({
         const eventExpiryTs = nowSecPerp + Math.max(0, m.secondsLeft);
         const resolutionCutoffTs = Math.max(nowSecPerp, eventExpiryTs - DEFAULT_CUTOFF_SECS);
         const secsToCutoff = Math.max(0, resolutionCutoffTs - nowSecPerp);
-        const indexPrice = m.spotYes ?? 0.5;
+        const indexPrice = m.spotYes;
         const lev = computeMaxLeverage(indexPrice, secsToCutoff, DEFAULT_RAMP_SECS, 5.0);
         const skew = computeGaussianSkewMark(indexPrice, 0, 100);
 
@@ -1003,9 +1072,13 @@ function InnerAppProvider({
         });
       }
 
-      if (builtPerps.length > 0) {
-        setPerpMarkets(builtPerps);
-      }
+      if (isStaleEpoch()) return;
+      setPerpMarkets(builtPerps);
+      networkSnapshotRef.current[network] = {
+        markets: sourceMarkets,
+        perpMarkets: builtPerps,
+        fetchedAtMs: completedAtMs,
+      };
 
       if (activePubkey) {
         const deployedByPerpPda = new Map(deployedAccs.map((d) => [d.address.toBase58(), d]));
@@ -1073,12 +1146,19 @@ function InnerAppProvider({
     if (!allRpcReadsFailed) {
       setMarkets(builtMarkets);
       setFetchedAtMs(completedAtMs);
+      networkSnapshotRef.current[network] = {
+        markets: builtMarkets,
+        perpMarkets: networkSnapshotRef.current[network]?.perpMarkets ?? [],
+        fetchedAtMs: completedAtMs,
+      };
       await loadPerpViews(builtMarkets).catch(() => {});
     } else {
       // Preserve previously loaded markets on transient RPC 429 rate-limits so UI never flashes empty,
       // while leaving fetchedAtMs untouched so quoteAgeMs honestly reflects staleness.
       setMarkets((prev) => (prev.length > 0 ? prev : builtMarkets));
     }
+
+    if (isStaleEpoch()) return;
 
     if (activePubkey) {
       const openPos: PositionView[] = [];
@@ -1129,9 +1209,12 @@ function InnerAppProvider({
       setPositions(openPos);
       setActivity(localActivityRef.current);
     }
-  }, [activePubkey, connection, network, perpsSdk, quoteMint, sdk]);
+    },
+    [activePubkey, connection, network, perpsSdk, quoteMint, sdk],
+  );
 
   const refreshAll = useCallback(async () => {
+    const reqEpoch = fetchEpochRef.current;
     if (refreshInFlightRef.current) return;
     refreshInFlightRef.current = true;
     const apiBase = resolveApiBaseUrl();
@@ -1139,7 +1222,7 @@ function InnerAppProvider({
       setApiOnline(false);
       try {
         await Promise.all([
-          fetchOnChainFallback(),
+          fetchOnChainFallback(reqEpoch),
           fetch("/api/metrics")
             .then((r) => (r.ok ? r.json() : null))
             .then((j) => {
@@ -1150,9 +1233,11 @@ function InnerAppProvider({
       } catch {
         // handled cleanly by empty/stale state
       } finally {
-        refreshInFlightRef.current = false;
-        setLoadingMarkets(false);
-        await refreshBalances();
+        if (fetchEpochRef.current === reqEpoch) {
+          refreshInFlightRef.current = false;
+          setLoadingMarkets(false);
+          await refreshBalances();
+        }
       }
       return;
     }
@@ -1161,6 +1246,7 @@ function InnerAppProvider({
       const healthRes = await fetch(`${apiBase}/api/health`, {
         signal: AbortSignal.timeout(4000),
       });
+      if (fetchEpochRef.current !== reqEpoch) return;
       if (!healthRes.ok) throw new Error("API unhealthy");
       const healthJson = await healthRes.json();
       const apiMatchesCluster =
@@ -1169,7 +1255,7 @@ function InnerAppProvider({
 
       if (!apiMatchesCluster) {
         setApiOnline(false);
-        await fetchOnChainFallback();
+        await fetchOnChainFallback(reqEpoch);
       } else {
         setApiOnline(true);
         setProgramExecutable(true);
@@ -1185,6 +1271,7 @@ function InnerAppProvider({
             ? fetch(`${apiBase}/api/perps/positions/${activePubkey.toBase58()}`).catch(() => null)
             : null,
         ]);
+        if (fetchEpochRef.current !== reqEpoch) return;
 
         let loadedMarkets: MarketView[] = [];
         if (mktsRes.ok) {
@@ -1205,11 +1292,14 @@ function InnerAppProvider({
 
         const apiPerps: PerpMarketView[] =
           perpMktsRes && perpMktsRes.ok ? ((await perpMktsRes.json()).markets ?? []) : [];
+        if (fetchEpochRef.current !== reqEpoch) return;
         const deployedPmSet = new Set(apiPerps.map((p) => p.pmAmmMarketPda));
         const nowSecApi = Math.floor(Date.now() / 1000);
         const mergedPerps: PerpMarketView[] = [...apiPerps];
         for (const m of loadedMarkets) {
-          if (deployedPmSet.has(m.marketPda) || !m.yesMint) continue;
+          if (deployedPmSet.has(m.marketPda) || !m.yesMint || m.spotYes == null || m.expired || m.resolved) {
+            continue;
+          }
           const pmKey = new PublicKey(m.marketPda);
           const [perpPda] = derivePerpMarketPda(pmKey, perpsSdk.programId);
           const [vaultPda] = derivePerpVaultPda(perpPda, perpsSdk.programId);
@@ -1217,7 +1307,7 @@ function InnerAppProvider({
           const eventExpiryTs = nowSecApi + Math.max(0, m.secondsLeft);
           const resolutionCutoffTs = Math.max(nowSecApi, eventExpiryTs - DEFAULT_CUTOFF_SECS);
           const secsToCutoff = Math.max(0, resolutionCutoffTs - nowSecApi);
-          const indexPrice = m.spotYes ?? 0.5;
+          const indexPrice = m.spotYes;
           const lev = computeMaxLeverage(indexPrice, secsToCutoff, DEFAULT_RAMP_SECS, 5.0);
           const skew = computeGaussianSkewMark(indexPrice, 0, 100);
           mergedPerps.push({
@@ -1275,12 +1365,16 @@ function InnerAppProvider({
         }
       }
     } catch {
-      setApiOnline(false);
-      await fetchOnChainFallback().catch(() => {});
+      if (fetchEpochRef.current === reqEpoch) {
+        setApiOnline(false);
+        await fetchOnChainFallback(reqEpoch).catch(() => {});
+      }
     } finally {
-      refreshInFlightRef.current = false;
-      setLoadingMarkets(false);
-      await refreshBalances();
+      if (fetchEpochRef.current === reqEpoch) {
+        refreshInFlightRef.current = false;
+        setLoadingMarkets(false);
+        await refreshBalances();
+      }
     }
   }, [activePubkey, fetchOnChainFallback, network, perpsSdk, quoteMint, refreshBalances]);
 
@@ -1307,109 +1401,140 @@ function InnerAppProvider({
     [markets, selectedMarketId],
   );
 
-  /** Requests Devnet SOL gas drip via /api/devnet-sol whenever Spark faucet skips SOL. */
-  const requestDevnetSolDrip = useCallback(async (pubkey: PublicKey) => {
-    try {
-      const res = await fetch("/api/devnet-sol", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ wallet: pubkey.toBase58() }),
-      });
-      return (await res.json()) as {
-        funded?: boolean;
-        sol?: number;
-        signature?: string;
-        reason?: string;
-      };
-    } catch {
-      return { funded: false, reason: "Unable to reach Devnet SOL faucet." };
-    }
-  }, []);
-
-  // Explicit 1-tap Devnet Browser Burner Wallet activation (NEVER called silently)
+  // Explicit 1-tap Devnet Browser Practice Wallet activation (NEVER called silently)
   const activateBurnerWallet = useCallback(async () => {
     if (network !== "devnet") return;
     setBurnerStatus("funding");
     setBurnerError(null);
     try {
+      // Disconnect any connected browser adapter first so activeWalletKind cleanly resolves to "burner"
+      if (walletAdapter.connected) {
+        await walletAdapter.disconnect().catch(() => {});
+      }
       const kp = loadOrCreateBurner(BURNER_STORAGE_KEY);
       setBurnerKeypair(kp);
-      const { balances: b0, fund } = await ensureFunded(connection, kp.publicKey);
-      let finalBal = b0;
-      let solRes: { funded?: boolean; sol?: number; reason?: string } | null = null;
 
-      if (finalBal.sol < 0.005) {
-        solRes = await requestDevnetSolDrip(kp.publicKey);
-        if (solRes?.funded) {
-          finalBal = await getBalances(connection, kp.publicKey);
-        }
-      }
-
+      const { balances: finalBal, fund } = await ensureFunded(connection, kp.publicKey);
       setBalances(finalBal);
       setBurnerStatus("ready");
       setWalletModalOpen(false);
 
-      if (finalBal.sol < 0.002) {
-        setBurnerError(solRes?.reason ?? "Practice wallet needs a small amount of test SOL for network fees.");
+      if (finalBal.usdc < 1) {
+        const reason =
+          fund?.usdcError ??
+          fund?.reason ??
+          "Testnet play-funds faucet is temporarily rate-limited. Tap Retry Top Up shortly.";
+        setBurnerError(reason);
+        pushToast({
+          tone: "warning",
+          title: "Practice Wallet Created — Faucet Rate-Limited",
+          description: reason,
+        });
+      } else if (finalBal.sol < 0.002) {
+        const reason =
+          fund?.solError ??
+          "Practice wallet needs a small amount of test SOL for network fees.";
+        setBurnerError(reason);
         pushToast({
           tone: "warning",
           title: "Practice Wallet Ready — Needs Test SOL",
-          description: `Balance: $${finalBal.usdc.toFixed(0)} play funds · 0.000 SOL. Use the top bar to get free test SOL.`,
-        });
-      } else if (fund && fund.funded) {
-        pushToast({
-          tone: "brand",
-          title: "Practice Wallet Funded",
-          description: `Balance: $${finalBal.usdc.toFixed(2)} play funds · ${finalBal.sol.toFixed(3)} SOL. Ready to trade.`,
-          signature: fund.signature,
+          description: `Balance: $${finalBal.usdc.toFixed(2)} play funds · ${finalBal.sol.toFixed(3)} SOL. Use the top bar to claim test SOL.`,
+          signature: fund?.signature,
           network: "devnet",
         });
       } else {
+        setBurnerError(null);
         pushToast({
           tone: "brand",
-          title: "Practice Wallet Connected",
-          description: `Balance: $${finalBal.usdc.toFixed(2)} play funds · ${finalBal.sol.toFixed(3)} SOL.`,
+          title: fund?.funded ? "Practice Wallet Funded" : "Practice Wallet Connected",
+          description: `Balance: $${finalBal.usdc.toFixed(2)} play funds · ${finalBal.sol.toFixed(3)} SOL. Ready to trade.`,
+          signature: fund?.signature,
+          network: "devnet",
         });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setBurnerError(msg);
       setBurnerStatus("error");
+      pushToast({ tone: "warning", title: "Practice Wallet Setup Failed", description: msg });
     }
-  }, [connection, network, pushToast, requestDevnetSolDrip]);
+  }, [connection, network, pushToast, walletAdapter]);
 
-  const fundBurnerWallet = useCallback(async () => {
-    if (network !== "devnet" || !burnerKeypair) return;
+  /**
+   * Funds the currently active Devnet wallet (Practice Wallet OR connected Phantom/Solflare/Backpack)
+   * with $1,000 play funds + SOL gas via `/api/devnet/faucet`, then updates confirmed balances.
+   */
+  const fundActiveWallet = useCallback(async () => {
+    if (network !== "devnet") return;
+    if (!activePubkey) {
+      await activateBurnerWallet();
+      return;
+    }
     setBurnerStatus("funding");
     setBurnerError(null);
-    const [usdcRes, currentBefore] = await Promise.all([
-      fundBurner(connection, burnerKeypair.publicKey),
-      getBalances(connection, burnerKeypair.publicKey),
-    ]);
+    try {
+      const res = await requestDevnetTestFunds(activePubkey, { forceTopUp: true });
+      const liveBal =
+        res.balances ??
+        (await getBalances(connection, activePubkey, quoteMint).catch(() => balances));
+      if (liveBal) setBalances(liveBal);
+      setBurnerStatus("ready");
 
-    let solRes: { funded?: boolean; sol?: number; signature?: string; reason?: string } | null = null;
-    if (currentBefore.sol < 0.005 || (usdcRes.funded && usdcRes.sol === 0)) {
-      solRes = await requestDevnetSolDrip(burnerKeypair.publicKey);
+      if (res.usdcFunded || res.solFunded) {
+        if (liveBal && liveBal.usdc < 1) {
+          const reason =
+            res.usdcError ??
+            res.reason ??
+            "Testnet play-funds faucet is temporarily rate-limited. Try again shortly.";
+          setBurnerError(reason);
+          pushToast({
+            tone: "warning",
+            title: res.solFunded ? "Test SOL Added — Play Funds Faucet Busy" : "Top-Up Notice",
+            description: reason,
+            signature: res.signature,
+            network: "devnet",
+          });
+        } else if (liveBal && liveBal.sol < 0.002) {
+          const reason =
+            res.solError ?? "Wallet needs a small amount of test SOL for network fees.";
+          setBurnerError(reason);
+          pushToast({
+            tone: "warning",
+            title: "Play Funds Added — Needs Test SOL",
+            description: `Balance: $${liveBal.usdc.toFixed(2)} play funds · ${liveBal.sol.toFixed(3)} SOL.`,
+            signature: res.signature,
+            network: "devnet",
+          });
+        } else {
+          setBurnerError(null);
+          pushToast({
+            tone: "brand",
+            title: "Play Funds Added",
+            description: liveBal
+              ? `Balance: $${liveBal.usdc.toFixed(2)} play funds · ${liveBal.sol.toFixed(3)} SOL`
+              : "Testnet play funds added to your wallet.",
+            signature: res.signature,
+            network: "devnet",
+          });
+        }
+      } else {
+        const reason =
+          res.usdcError ??
+          res.solError ??
+          res.reason ??
+          "Testnet faucet is temporarily busy. Please try again shortly.";
+        setBurnerError(reason);
+        pushToast({ tone: "warning", title: "Testnet Faucet Notice", description: reason });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setBurnerError(msg);
+      setBurnerStatus("error");
+      pushToast({ tone: "warning", title: "Top-Up Failed", description: msg });
     }
+  }, [activateBurnerWallet, activePubkey, balances, connection, network, pushToast, quoteMint]);
 
-    const b = await getBalances(connection, burnerKeypair.publicKey);
-    setBalances(b);
-    setBurnerStatus("ready");
-
-    if (usdcRes.funded || solRes?.funded) {
-      pushToast({
-        tone: "brand",
-        title: "Play Funds Added",
-        description: `Balance: $${b.usdc.toFixed(2)} play funds · ${b.sol.toFixed(3)} SOL`,
-        signature: solRes?.signature ?? (usdcRes.funded ? usdcRes.signature : undefined),
-        network: "devnet",
-      });
-    } else {
-      const reason = solRes?.reason || (!usdcRes.funded ? usdcRes.reason : "Please try again shortly");
-      setBurnerError(reason);
-      pushToast({ tone: "warning", title: "Top-Up Notice", description: reason });
-    }
-  }, [burnerKeypair, connection, network, pushToast, requestDevnetSolDrip]);
+  const fundBurnerWallet = fundActiveWallet;
 
   const resetBurnerWallet = useCallback(() => {
     if (network !== "devnet") return;
@@ -1432,6 +1557,7 @@ function InnerAppProvider({
       setBurnerKeypair(null);
       setBurnerStatus("idle");
     }
+    setBurnerError(null);
     setBalances(null);
   }, [activeWalletKind, walletAdapter]);
 
@@ -2440,6 +2566,7 @@ function InnerAppProvider({
     burnerStatus,
     burnerError,
     activateBurnerWallet,
+    fundActiveWallet,
     fundBurnerWallet,
     resetBurnerWallet,
     disconnectActiveWallet,

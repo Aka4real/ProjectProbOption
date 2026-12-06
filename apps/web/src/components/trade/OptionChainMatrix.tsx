@@ -129,22 +129,23 @@ export function OptionChainMatrix({
     );
   }
 
-  const spot = market.spotYes ?? 0.5;
-  const spotInsertIndex = rows.findIndex((r) => r.strikeBps / 10_000 >= spot);
+  const spot = market.spotYes;
+  const spotInsertIndex = spot != null ? rows.findIndex((r) => r.strikeBps / 10_000 >= spot) : -2;
 
-  const renderSpotDivider = () => (
-    <tr key="live-spot-divider" className="bg-surface-muted/60">
-      <td colSpan={7} className="px-3 py-1.5">
-        <div className="flex items-center gap-2.5">
-          <span className="h-[1px] flex-1 bg-accent/40" />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-accent-text">
-            CURRENT YES {(spot * 100).toFixed(1)}¢
-          </span>
-          <span className="h-[1px] flex-1 bg-accent/40" />
-        </div>
-      </td>
-    </tr>
-  );
+  const renderSpotDivider = () =>
+    spot != null ? (
+      <tr key="live-spot-divider" className="bg-surface-muted/60">
+        <td colSpan={7} className="px-3 py-1.5">
+          <div className="flex items-center gap-2.5">
+            <span className="h-[1px] flex-1 bg-accent/40" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-accent-text">
+              CURRENT YES {(spot * 100).toFixed(1)}¢
+            </span>
+            <span className="h-[1px] flex-1 bg-accent/40" />
+          </div>
+        </td>
+      </tr>
+    ) : null;
 
   return (
     <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
@@ -159,7 +160,7 @@ export function OptionChainMatrix({
         </div>
         <div className="flex items-center gap-1.5">
           <Badge tone="brand" className="font-mono tabular-nums">
-            YES {(spot * 100).toFixed(1)}¢
+            YES {spot != null ? `${(spot * 100).toFixed(1)}¢` : "—"}
           </Badge>
           <Badge tone="muted" className="font-mono tabular-nums">
             {market.series.length} OPTIONS
@@ -183,9 +184,9 @@ export function OptionChainMatrix({
           <tbody className="divide-y divide-border/70 font-mono tabular-nums">
             {rows.flatMap((r, idx) => {
               const k = r.strikeBps / 10_000;
-              const isAtm = Math.abs(spot - k) <= 0.08;
-              const callItm = k < spot;
-              const putItm = k > spot;
+              const isAtm = spot != null && Math.abs(spot - k) <= 0.08;
+              const callItm = spot != null && k < spot;
+              const putItm = spot != null && k > spot;
               const callAsk = r.call?.bestAskPriceRaw
                 ? Number(r.call.bestAskPriceRaw) / 1_000_000
                 : null;

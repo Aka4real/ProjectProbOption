@@ -7,7 +7,6 @@ import {
   Briefcase,
   Flame,
   Moon,
-  Plus,
   Search,
   ShieldCheck,
   Sun,
@@ -99,29 +98,19 @@ export function TopHeader() {
           </nav>
         </div>
 
-        {/* Right: Markets, Add Market, Network, Theme, Positions, Wallet */}
+        {/* Right: Markets, Network, Theme, Positions, Wallet */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={() => openMarketSelector("browse")}
             className="hidden min-h-[38px] items-center gap-2 rounded-xl border border-border bg-surface-muted/80 px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-elevated hover:text-ink xl:inline-flex"
-            title="Browse Markets (⌘K)"
+            title="Browse or Add Markets (⌘K)"
           >
             <Search className="h-3.5 w-3.5 text-ink-muted" />
             <span>Markets ({markets.length})</span>
             <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
               ⌘K
             </kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openMarketSelector("list")}
-            className="hidden min-h-[38px] items-center gap-1 rounded-xl border border-accent-border bg-accent-soft px-2.5 text-[12px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-white lg:inline-flex"
-            title="Add or create a prediction market"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Market</span>
           </button>
 
           {/* Network Switcher */}

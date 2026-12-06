@@ -30,7 +30,7 @@ export function UnifiedStrategyStrip({
     .filter((v): v is number => v != null && v > 0)
     .sort((a, b) => a - b)[0];
 
-  const maxLevLabel = perpMarket ? `Up to ${perpMarket.maxLeverage.toFixed(1)}x` : "Up to 5.0x";
+  const maxLevLabel = perpMarket ? `Up to ${perpMarket.maxLeverage.toFixed(1)}x` : "Leveraged";
 
   const activate = (target: ActiveInstrumentMode) => {
     if (target === "perps") {

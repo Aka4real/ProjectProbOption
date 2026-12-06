@@ -33,10 +33,28 @@ const KALSHI_CACHE_TTL_MS = 45_000;
 
 function mapKalshiCategory(kalshiCat: string, title: string): MarketCategory {
   const c = kalshiCat.toLowerCase();
-  if (c.includes("crypto")) return "Crypto";
+  const t = title.toLowerCase();
+  if (c.includes("crypto") || /\b(btc|bitcoin|eth|ethereum|sol|solana|crypto|xrp|doge)\b/.test(t)) {
+    return "Crypto";
+  }
   if (c.includes("sports")) return "Sports";
-  if (c.includes("science") || c.includes("tech")) return "Tech";
-  if (c.includes("economics") || c.includes("financial") || c.includes("fed")) return "Macro";
+  if (c.includes("science") || c.includes("tech") || /\b(ai|openai|spacex|mars|apple|google|tesla|nvidia)\b/.test(t)) {
+    return "Tech";
+  }
+  if (
+    c.includes("economics") ||
+    c.includes("financial") ||
+    c.includes("fed") ||
+    c.includes("politic") ||
+    c.includes("world") ||
+    c.includes("election") ||
+    c.includes("climate") ||
+    c.includes("companies") ||
+    c.includes("social") ||
+    c.includes("entertainment")
+  ) {
+    return "Macro";
+  }
   return inferMarketCategory(title);
 }
 
@@ -64,7 +82,7 @@ export async function GET() {
 
   try {
     const res = await fetch(
-      "https://api.elections.kalshi.com/trade-api/v2/events?status=open&limit=50&with_nested_markets=true",
+      "https://api.elections.kalshi.com/trade-api/v2/events?status=open&limit=100&with_nested_markets=true",
       {
         headers: { accept: "application/json" },
         cache: "no-store",
@@ -174,7 +192,7 @@ export async function GET() {
           }),
         });
 
-        if (items.length >= 12) break;
+        if (items.length >= 24) break;
       }
     }
   } catch {

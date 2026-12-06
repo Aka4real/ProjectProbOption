@@ -43,6 +43,7 @@ export default function TradePage() {
     setSelectedMarketId,
     loadingMarkets,
     quoteAgeMs,
+    refreshAll,
     openMarketSelector,
     setPositionsOpen,
   } = useApp();
@@ -134,7 +135,15 @@ export default function TradePage() {
           >
             Switch to Testnet
           </button>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            onClick={() => void refreshAll()}
+            className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
+          >
+            Refresh Live Markets
+          </button>
+        )}
       </div>
     );
   }

@@ -40,7 +40,7 @@ export const VENUE_ADAPTER_DESCRIPTORS: Record<MarketVenueSource, VenueAdapterDe
   "dflow-kalshi": {
     id: "dflow-kalshi",
     shortLabel: "Kalshi Markets",
-    badgeLabel: "PREVIEW",
+    badgeLabel: "LIVE FEED",
     status: "live_oracle_v3_2_adapter",
     collateralSpec: "Backed 1:1 by outcome shares and USDC",
     settlementSpec: "Direct settlement into outcome shares or USDC",
@@ -50,6 +50,11 @@ export const VENUE_ADAPTER_DESCRIPTORS: Record<MarketVenueSource, VenueAdapterDe
   },
 };
 
+/**
+ * Enrichment metadata for active, option-enabled Devnet markets.
+ * Every market is verified live on-chain via RPC; expired/missing accounts are
+ * automatically excluded and additional live markets are auto-discovered on-chain.
+ */
 export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
   {
     id: "devnet-btc-120k",
@@ -96,6 +101,17 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
       "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
   {
+    id: "devnet-macro-25bps",
+    marketPda: "Bn5NNHAiPDJ6xtN7F8h1ReVa2MtedKSY9o4ufnRqTKdZ",
+    question: "25 bps increase",
+    category: "Macro",
+    resolutionAuthority: "Market Creator",
+    resolutionAuthorityLabel: "Resolved by Market Creator",
+    resolutionSource: "Federal Reserve FOMC Official Policy Statement",
+    resolutionDisclosure:
+      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
+  },
+  {
     id: "devnet-tech-openai",
     marketPda: "GKDNtp2iYtbxUxRhTHXMhgN4sZoPt24zMugEsEg1Ztrn",
     question: "OpenAI ships a new frontier model this month",
@@ -103,17 +119,6 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     resolutionAuthority: "EaVMsvjjKQs7qT1uqv4K2vimnpA625XGRxtZg33BgNXd",
     resolutionAuthorityLabel: "Resolved by Market Creator",
     resolutionSource: "Official OpenAI Release Announcements",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-tech-apple-ios",
-    marketPda: "58Bnid8insFVAQrNZe2AAzE44wf7WjjfdcvkxEjg22RB",
-    question: "Apple releases iOS 26.2 by Dec 9?",
-    category: "Tech",
-    resolutionAuthority: "FLj2hrK9YXj8XyWKZ6NX4Fk38tnFsNLq6dJMokvNewQw",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Official Apple Software Release Feed",
     resolutionDisclosure:
       "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
@@ -128,32 +133,12 @@ export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
     resolutionDisclosure:
       "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
   },
-  {
-    id: "devnet-sports-arsenal",
-    marketPda: "4P3RWCuh7s9rwWiYjuKmfLThDqpPZP4SuSAGBcXdkTrZ",
-    question: "Arsenal beat Tottenham?",
-    category: "Sports",
-    resolutionAuthority: "FLj2hrK9YXj8XyWKZ6NX4Fk38tnFsNLq6dJMokvNewQw",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Premier League Official Full-Time Result",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
 ];
 
-export const CURATED_MAINNET_MARKETS_META: CuratedMarketSeedMeta[] = [
-  {
-    id: "mainnet-sol-up-5pct",
-    marketPda: "1hT4RUt8n2sawvHii5oKb1w2CuiYghenc5saioTFpHo",
-    question: "SOL +5% by Dec 4 16:00 UTC",
-    category: "Crypto",
-    resolutionAuthority: "Market Creator Authority",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Pyth Network SOL/USD Reference Feed",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Mainnet orders are capped at $25 per trade.",
-  },
-];
+/**
+ * Mainnet markets are discovered 100% dynamically on-chain — zero stale hardcoded seeds.
+ */
+export const CURATED_MAINNET_MARKETS_META: CuratedMarketSeedMeta[] = [];
 
 const CUSTOM_META_STORAGE_KEY = "prob-option-listed-markets-v1";
 
