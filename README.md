@@ -17,12 +17,16 @@
 | **Live Web App (30-Second Judge Sandbox)** | Vercel + Helius | [**https://project-prob-option.vercel.app**](https://project-prob-option.vercel.app) |
 | **ProbOption Core Program (9 Instructions)** | Solana Devnet (Live) | [`8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ`](https://solscan.io/account/8PyY684WKrUJnx4mztLt1a8PVvP23TyoCk9sbfrm65qQ?cluster=devnet) |
 | **Spark `$PREDICT` pm-AMM Program** | Devnet & Mainnet-beta | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://solscan.io/account/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y) |
-| **Seeded Market 1 (`BTC > $120k`)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE`](https://solscan.io/account/9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE?cluster=devnet) |
-| **Seeded Market 2 (`SOL > $200`)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D`](https://solscan.io/account/GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D?cluster=devnet) |
+| **Seeded Market 1 (`BTC > $120k` · Crypto)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE`](https://solscan.io/account/9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE?cluster=devnet) |
+| **Seeded Market 2 (`SOL > $200` · Crypto)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D`](https://solscan.io/account/GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D?cluster=devnet) |
+| **Seeded Market 3 (`Fed Cut Rates Dec 2026` · Macro)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`AjNF6Ta7M2gVBJSST5RFpR3LPrZepzgFLwQ7fdkQ75oa`](https://solscan.io/account/AjNF6Ta7M2gVBJSST5RFpR3LPrZepzgFLwQ7fdkQ75oa?cluster=devnet) |
+| **Seeded Market 4 (`Real Madrid UCL Top 8` · Sports)** | Solana Devnet (`35¢ / 50¢ / 65¢` Calls & Puts) | [`Gz4fv2TjFDzBrATjYA4PuFN871jyMurbNiJ77beGBeVG`](https://solscan.io/account/Gz4fv2TjFDzBrATjYA4PuFN871jyMurbNiJ77beGBeVG?cluster=devnet) |
+| **Permissionless `+ List Market` Studio** | All 756+ Live `$PREDICT` Markets | Paste any `$PREDICT` PDA or create a new market & deploy option chains in 1 click via `create_series` |
+| **Multi-Venue Adapter (`DFlow · Kalshi`)** | Live Indicative Feed + V3.2 SPL Adapter | Streams regulated Kalshi binary event probabilities mapped to bounded BVN Call & Put chains |
 | **Exit Gate 3: Live `$PREDICT` Swap** | Solana Devnet | [`593ULj…qH7o`](https://solscan.io/tx/593ULjyeWXWCiz3dU6EKQF7AMmEwbjBJbVTgZVr7dEJHwbhtZbrDn1C5peP2mquXz8o7FoMKrUvWTc4R8W6XqH7o?cluster=devnet) |
 | **Exit Gate 3: 1-Click Protected Bet (Swap + Put)** | Solana Devnet | [`2f7M1J…qCLf`](https://solscan.io/tx/2f7M1JLXXd5p1wQWu7saTHDk3jUpkA5A5EoMFTq2sC7uQVnjJBFoQCBKmhJLcnEESespZmASJbMnDxtU6MAwqCLf?cluster=devnet) |
 | **Exit Gate 3: Self-Funded Atomic Exercise** | Solana Devnet | [`63Jv1t…aJxm`](https://solscan.io/tx/63Jv1t8CeSLdWWzvfPDymHDnSbW55hF72i9XYqrWCo3CBSbRJAcEPChmFLo5w5nfPwX8mE51CsSAsteqsAAZaJxm?cluster=devnet) |
-| **Mainnet Beta Launch (`$25` Cap)** | Mainnet-beta (Prepared) | Seeder ready via [`scripts/seed_mainnet.ts`](./scripts/seed_mainnet.ts) (`max_notional_per_tx = 25_000_000`) |
+| **Mainnet Beta Launch (`$25` Cap)** | Mainnet-beta (Prepared) | 4-category 48h–72h seeder ready via [`scripts/seed_mainnet.ts`](./scripts/seed_mainnet.ts) (`max_notional_per_tx = 25_000_000`) |
 | **Source Repository & Specifications** | GitHub | [Master Spec](./PROBOPTION_V3_1_MASTER.md) · [Design Spec](./Master_Design_Specification.md) · [Build Plan](./PLAN.md) |
 
 ---
@@ -156,6 +160,7 @@ npm run test:anchor
 CLUSTER=devnet npm run start:api --workspace=@prob-option/services
 npm run dev --workspace=@prob-option/web
 
-# 4. Pre-flight check Mainnet Beta seeding (dry-run — sends 0 transactions)
+# 4. Seed or inspect 4-category Devnet chains & Mainnet Beta pre-flight (dry-run when no keypair)
+npm run seed:devnet:categories
 npm run seed:mainnet:dry
 ```

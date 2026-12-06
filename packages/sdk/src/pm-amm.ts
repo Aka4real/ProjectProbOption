@@ -540,12 +540,16 @@ export function inferMarketCategory(question: string): MarketCategory {
   if (
     /\b(fed|fomc|rate cut|rate hike|cuts rates|raises rates|bps|cpi|inflation|gdp|recession|unemployment|nonfarm|payroll|treasury|ecb|boj|tariff|fx|1 usd buy|ihsg|gold above)\b/i.test(
       q,
-    )
+    ) ||
+    /\bgold\s*>/i.test(q)
   ) {
     return "Macro";
   }
+  if (/\b(btc|bitcoin|sol|solana|eth|ethereum|doge|xrp|sui|bonk|jup|usdc depeg)\b/i.test(q)) {
+    return "Crypto";
+  }
   if (
-    /\b(openai|gpt|chatgpt|google|gemini|anthropic|claude|apple|ios|iphone|nvidia|nvda|jensen huang|microsoft|msft|msftx|spacex|falcon|starship|tesla|tsla|meta|llama|agi|flagship model|ai model|semiconductor|tsmc|gta|youtube|hackathon)\b/i.test(
+    /\b(openai|gpt|chatgpt|google|gemini|anthropic|claude|apple|ios|iphone|nvidia|nvda|jensen huang|microsoft|msft|msftx|spacex|falcon|starship|tesla|tsla|meta|llama|agi|flagship model|frontier model|ai model|semiconductor|tsmc|gta|youtube|hackathon)\b/i.test(
       q,
     )
   ) {

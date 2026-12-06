@@ -286,10 +286,11 @@ export function WalletConnectSheet() {
             return (
               <button
                 key={w.adapter.name}
+                id={`wallet-option-${lower.replace(/[^a-z0-9]+/g, "-")}`}
                 type="button"
                 disabled={Boolean(pendingName) && !isBusyThis}
                 onClick={() => void handleWalletClick(w)}
-                className="flex min-h-[54px] w-full items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-white px-4 py-2.5 text-left transition-colors hover:border-[#0F766E] hover:bg-[#FAF9F6] disabled:opacity-50"
+                className="editorial-card editorial-card-interactive flex min-h-[54px] w-full items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-left disabled:opacity-50"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {isMwa ? (
@@ -344,6 +345,7 @@ export function WalletConnectSheet() {
               Never used on Mainnet.
             </p>
             <button
+              id="wallet-activate-burner"
               type="button"
               disabled={burnerStatus === "funding"}
               onClick={() => void activateBurnerWallet()}

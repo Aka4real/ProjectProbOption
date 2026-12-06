@@ -84,6 +84,19 @@ export const DEFAULT_DEVNET_MARKETS: CuratedMarketConfig[] = [
       "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
   },
   {
+    id: "devnet-tech-openai",
+    cluster: "devnet",
+    source: "predict-pm-amm",
+    marketPda: "GKDNtp2iYtbxUxRhTHXMhgN4sZoPt24zMugEsEg1Ztrn",
+    question: "OpenAI ships a new frontier model this month",
+    category: "Tech",
+    resolutionAuthority: "EaVMsvjjKQs7qT1uqv4K2vimnpA625XGRxtZg33BgNXd",
+    resolutionAuthorityLabel: "Manual Resolver: Spark $PREDICT Creator (EaVM…gNXd)",
+    resolutionSource: "Official OpenAI Release Announcements",
+    resolutionDisclosure:
+      "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real value.",
+  },
+  {
     id: "devnet-tech-apple-ios",
     cluster: "devnet",
     source: "predict-pm-amm",

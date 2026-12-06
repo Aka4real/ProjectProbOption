@@ -25,8 +25,8 @@ export function Footer() {
           <p className="text-[13px] font-semibold text-[#141413]">ProbOption</p>
           <p className="max-w-md">
             The open options layer for Solana prediction markets. Fully collateralized Calls &amp;
-            Puts on any <span className="font-mono">$PREDICT</span> outcome, priced by Bachelier
-            Variance-Normal (BVN).
+            Puts on any <span className="font-mono">$PREDICT</span> outcome, priced in closed form
+            via Bivariate Normal (BVN) integration.
           </p>
           <p className="text-[#78716C]">
             V3.1 Beta · Unaudited smart contracts ·{" "}

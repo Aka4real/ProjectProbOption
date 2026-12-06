@@ -112,7 +112,7 @@ const CATEGORY_TARGETS: DevnetCategoryTarget[] = [
   {
     id: "devnet-tech-ai",
     category: "Tech",
-    existingMarketPda: "58Bnid8insFVAQrNZe2AAzE44wf7WjjfdcvkxEjg22RB",
+    existingMarketPda: "GKDNtp2iYtbxUxRhTHXMhgN4sZoPt24zMugEsEg1Ztrn",
     fallbackCreateSpec: {
       name: "Will OpenAI or Google ship a flagship AI model by Dec 15?",
       durationSecs: 12 * 86_400,

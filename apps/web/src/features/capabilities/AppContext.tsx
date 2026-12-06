@@ -716,8 +716,20 @@ function InnerAppProvider({
       return 0;
     });
 
-    setMarkets(builtMarkets);
-    setFetchedAtMs(completedAtMs);
+    const allRpcReadsFailed =
+      uniqueMarketPdas.length > 0 &&
+      builtMarkets.length === 0 &&
+      allSeries.length === 0 &&
+      marketAccounts.every((m) => m == null);
+
+    if (!allRpcReadsFailed) {
+      setMarkets(builtMarkets);
+      setFetchedAtMs(completedAtMs);
+    } else {
+      // Preserve previously loaded markets on transient RPC 429 rate-limits so UI never flashes empty,
+      // while leaving fetchedAtMs untouched so quoteAgeMs honestly reflects staleness.
+      setMarkets((prev) => (prev.length > 0 ? prev : builtMarkets));
+    }
 
     if (activePubkey) {
       const openPos: PositionView[] = [];
@@ -846,14 +858,14 @@ function InnerAppProvider({
     }
   }, [activePubkey, fetchOnChainFallback, network, refreshBalances]);
 
-  // Initial fetch & visibility-aware 8s polling
+  // Initial fetch & visibility-aware 12s polling (inside 15s freshness window, gentle on public RPC)
   useEffect(() => {
     setLoadingMarkets(true);
     void refreshAll();
     const id = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void refreshAll();
-    }, 8_000);
+    }, 12_000);
     return () => clearInterval(id);
   }, [refreshAll]);
 

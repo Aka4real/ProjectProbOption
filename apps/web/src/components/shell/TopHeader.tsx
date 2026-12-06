@@ -41,17 +41,17 @@ export function TopHeader() {
 
   return (
     <header className="sticky top-0 z-30 h-[58px] border-b border-[#E7E5E0] bg-white/92 backdrop-blur-md md:h-[66px]">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-4 md:px-6 lg:px-8">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-4 md:px-6 lg:px-8">
         {/* Left: Geometric Bounded-Curve Brand Mark + Primary Nav */}
-        <div className="flex items-center gap-5">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Link
             href="/"
-            className="group flex items-center gap-2.5 text-[17px] font-bold tracking-[-0.025em] text-[#141413]"
+            className="group flex shrink-0 items-center gap-1.5 text-[14px] font-bold tracking-[-0.025em] text-[#141413] min-[380px]:gap-2 min-[380px]:text-[15px] sm:gap-2.5 sm:text-[17px]"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-2xs transition-transform group-hover:scale-[1.03]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-2xs transition-transform group-hover:scale-[1.03] sm:h-8 sm:w-8">
               <svg
                 viewBox="0 0 24 24"
-                className="h-4 w-4"
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.4"
@@ -97,7 +97,7 @@ export function TopHeader() {
         </div>
 
         {/* Center/Right: Cmd+K Market Command Pill, + List, Network, Positions, Wallet */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Quick Market Explorer Trigger (Cmd+K) */}
           <button
             type="button"
@@ -146,7 +146,7 @@ export function TopHeader() {
             <button
               type="button"
               onClick={() => setNetwork("devnet")}
-              className={`min-h-[32px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-all sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
+              className={`min-h-[30px] whitespace-nowrap rounded-full px-1.5 text-[10.5px] font-semibold transition-all min-[380px]:px-2 min-[380px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
                 network === "devnet"
                   ? "bg-white text-[#B45309] shadow-2xs"
                   : "text-[#57534E] hover:text-[#141413]"
@@ -157,7 +157,7 @@ export function TopHeader() {
             <button
               type="button"
               onClick={() => setNetwork("mainnet")}
-              className={`min-h-[32px] whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition-all sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
+              className={`min-h-[30px] whitespace-nowrap rounded-full px-1.5 text-[10.5px] font-semibold transition-all min-[380px]:px-2 min-[380px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
                 network === "mainnet"
                   ? "bg-white text-[#0F766E] shadow-2xs"
                   : "text-[#57534E] hover:text-[#141413]"
@@ -185,13 +185,13 @@ export function TopHeader() {
             type="button"
             id="header-wallet-button"
             onClick={() => setWalletModalOpen(true)}
-            className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12px] font-semibold transition-all sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
+            className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[12px] font-semibold transition-all sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
               activePubkey
                 ? "border border-[#E7E5E0] bg-white text-[#141413] hover:border-[#0F766E]"
                 : "bg-[#0F766E] text-white hover:bg-[#0D5E58]"
             }`}
           >
-            <Wallet className="h-4 w-4 shrink-0" />
+            <Wallet className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             {activePubkey ? (
               <span className="flex items-center gap-1.5 font-mono text-[12px] tabular-nums">
                 <span className="hidden font-semibold text-[#0F766E] sm:inline">
