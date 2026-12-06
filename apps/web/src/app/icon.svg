@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#0F766E"/>
-  <text x="16" y="22" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" fill="#FFFFFF">P</text>
+  <rect width="32" height="32" rx="8" fill="#1E1E1C"/>
+  <rect x="2" y="2" width="28" height="28" rx="6.5" fill="none" stroke="#D8CBB3" stroke-opacity="0.28" stroke-width="1"/>
+  <path d="M8 21.5L13.5 14L17.8 18.2L24 10.5" fill="none" stroke="#2F6BFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="10.5" r="2.2" fill="#D8CBB3"/>
 </svg>

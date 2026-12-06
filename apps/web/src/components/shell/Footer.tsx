@@ -10,32 +10,28 @@ import {
   solscanAccountUrl,
 } from "../../lib/constants";
 
-/**
- * Global Compliance & Disclosures Footer (Section 5.3 of Master_Design_Specification.md).
- * Padded above Mobile Bottom Tab Bar on < 768px screens.
- */
 export function Footer() {
   const { network, openMarketSelector } = useApp();
 
-  const linkCls = "inline-flex items-center gap-1 transition-colors hover:text-[#141413]";
+  const linkCls = "inline-flex items-center gap-1 transition-colors hover:text-accent-text";
 
   return (
-    <footer className="mt-16 border-t border-[#E7E5E0] bg-white/70 pb-24 md:pb-8">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-[12px] leading-5 text-[#57534E] md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
+    <footer className="mt-16 border-t border-border bg-surface/80 pb-24 md:pb-8">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 text-[12px] leading-5 text-ink-secondary md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
         <div className="space-y-2">
-          <p className="text-[13px] font-semibold text-[#141413]">ProbOption</p>
+          <p className="text-[14px] font-bold tracking-[-0.02em] text-ink">ProbOption</p>
           <p className="max-w-md">
             Protected bets, options, and perpetuals on live prediction markets. Every position is
             non-custodial and backed 100% on Solana.
           </p>
-          <p className="text-[#78716C]">
+          <p className="text-ink-muted">
             Trading involves risk. Know your maximum loss before confirming any order. Mainnet
-            orders are capped at <span className="font-mono tabular-nums">$25</span> per trade.
+            orders are capped at <span className="font-mono tabular-nums text-ink-sand">$25</span> per trade.
           </p>
         </div>
 
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
             Product
           </p>
           <ul className="space-y-1.5 font-medium">
@@ -68,7 +64,7 @@ export function Footer() {
         </div>
 
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
             Transparency
           </p>
           <ul className="space-y-1.5 font-medium">

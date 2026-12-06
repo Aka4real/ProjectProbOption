@@ -8,10 +8,6 @@ import { UnderwritingTicket } from "../../components/earn/UnderwritingTicket";
 import { Badge } from "../../components/ui/Primitives";
 import { useApp } from "../../features/capabilities/AppContext";
 
-/**
- * View 2: Earn (/earn) — Direct P2P Options Underwriting & Event Perp LP Pools (pLP).
- * Capability-gated: Yield vault UI strictly omitted when capabilities.canUseYield === false.
- */
 export default function EarnPage() {
   const { capabilities, openMarketSelector } = useApp();
   const [earnTab, setEarnTab] = useState<"options" | "plp">("options");
@@ -20,13 +16,13 @@ export default function EarnPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-[#141413] md:text-[28px] md:leading-[34px]">
-              Earn Premiums &amp; Pool Fees
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-serif text-[32px] leading-[1.08] tracking-[-0.015em] text-ink md:text-[38px]">
+              Earn Premiums &amp; <span className="italic text-ink-sand">Pool Fees</span>
             </h1>
             <Badge tone="brand">100% BACKED</Badge>
           </div>
-          <p className="max-w-2xl text-[14px] leading-5 text-[#57534E]">
+          <p className="max-w-2xl text-[14px] leading-5 text-ink-secondary">
             Sell fully backed Call and Put options to earn upfront USDC, or supply USDC to
             perpetual liquidity pools to earn a share of trading fees.
           </p>
@@ -41,7 +37,7 @@ export default function EarnPage() {
           <button
             type="button"
             onClick={() => openMarketSelector("list")}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0F766E] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58]"
+            className="btn-electric inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
             Add New Market
@@ -51,7 +47,7 @@ export default function EarnPage() {
 
       {/* Mode Switcher: Sell Options vs Liquidity Pools */}
       <div
-        className="editorial-well inline-grid w-full max-w-lg grid-cols-2 gap-1 rounded-xl p-1"
+        className="editorial-well inline-grid w-full max-w-lg grid-cols-2 gap-1 rounded-xl border border-border p-1"
         role="tablist"
         aria-label="Earn mode selector"
       >
@@ -63,11 +59,11 @@ export default function EarnPage() {
           onClick={() => setEarnTab("options")}
           className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-bold transition-all ${
             earnTab === "options"
-              ? "bg-white text-[#141413] shadow-2xs"
-              : "text-[#57534E] hover:text-[#141413]"
+              ? "bg-surface-elevated text-ink shadow-2xs"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
-          <ShieldCheck className="h-4 w-4 text-[#0F766E]" />
+          <ShieldCheck className="h-4 w-4 text-accent-text" />
           Sell Options
         </button>
         <button
@@ -78,11 +74,11 @@ export default function EarnPage() {
           onClick={() => setEarnTab("plp")}
           className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-bold transition-all ${
             earnTab === "plp"
-              ? "bg-white text-[#141413] shadow-2xs"
-              : "text-[#57534E] hover:text-[#141413]"
+              ? "bg-surface-elevated text-ink shadow-2xs"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
-          <Flame className="h-4 w-4 text-[#0F766E]" />
+          <Flame className="h-4 w-4 text-accent-text" />
           Liquidity Pools
         </button>
       </div>
@@ -92,35 +88,35 @@ export default function EarnPage() {
           {/* 3-Step How It Works Strip */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="editorial-card rounded-2xl p-3.5">
-              <p className="font-mono text-[11px] font-bold text-[#0F766E]">STEP 1 · FULLY BACKED</p>
-              <p className="mt-1 text-[13px] font-bold text-[#141413]">
+              <p className="font-mono text-[11px] font-bold text-accent-text">STEP 1 · FULLY BACKED</p>
+              <p className="mt-1 text-[13px] font-bold text-ink">
                 No Leverage or Margin Calls
               </p>
-              <p className="mt-0.5 text-[12px] text-[#57534E]">
+              <p className="mt-0.5 text-[12px] text-ink-secondary">
                 Calls are backed by YES shares and Puts are backed by USDC. Your worst-case cost is
                 always fixed upfront.
               </p>
             </div>
             <div className="editorial-card rounded-2xl p-3.5">
-              <p className="font-mono text-[11px] font-bold text-[#0F766E]">
+              <p className="font-mono text-[11px] font-bold text-accent-text">
                 STEP 2 · PAID UPFRONT
               </p>
-              <p className="mt-1 text-[13px] font-bold text-[#141413]">
+              <p className="mt-1 text-[13px] font-bold text-ink">
                 Instant Premium to Your Wallet
               </p>
-              <p className="mt-0.5 text-[12px] text-[#57534E]">
+              <p className="mt-0.5 text-[12px] text-ink-secondary">
                 As soon as a buyer takes your offer, the full USDC premium goes straight to your
                 wallet.
               </p>
             </div>
             <div className="editorial-card rounded-2xl p-3.5">
-              <p className="font-mono text-[11px] font-bold text-[#0F766E]">
+              <p className="font-mono text-[11px] font-bold text-accent-text">
                 STEP 3 · FULL CONTROL
               </p>
-              <p className="mt-1 text-[13px] font-bold text-[#141413]">
+              <p className="mt-1 text-[13px] font-bold text-ink">
                 Cancel or Claim Anytime
               </p>
-              <p className="mt-0.5 text-[12px] text-[#57534E]">
+              <p className="mt-0.5 text-[12px] text-ink-secondary">
                 Cancel unfilled offers anytime to unlock funds, or claim your proceeds after expiry
                 or exercise.
               </p>

@@ -27,12 +27,6 @@ export type PayoffPreviewModel =
       eventExpiryTs: number;
     };
 
-/**
- * Interactive Editorial SVG Payoff & Live BVN Curve Chart with Hover/Touch Scenario Crosshair.
- * Plots terminal payoff at option expiry across P in [0%, 100%] plus either:
- * - Unhedged YES baseline (Protected Bet mode), or
- * - Live BVN mark-to-market curve (10x Options mode).
- */
 export function PayoffChart({
   model,
   idPrefix = "option",
@@ -42,7 +36,6 @@ export function PayoffChart({
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [hoverProb, setHoverProb] = useState<number | null>(null);
-  // Deribit Position Builder-inspired Time-Shift Simulator (0 = Now, 100 = Option Expiry)
   const [timeShiftPct, setTimeShiftPct] = useState<number>(0);
 
   const chart = useMemo(() => {
@@ -60,8 +53,8 @@ export function PayoffChart({
     const N = 80;
     const xs = Array.from({ length: N + 1 }, (_, i) => i / N);
 
-    let primaryYs: number[] = [];
-    let secondaryYs: number[] = [];
+    const primaryYs: number[] = [];
+    const secondaryYs: number[] = [];
     let breakevenProb: number | null = null;
     let secondaryLabel = "";
 
@@ -115,7 +108,8 @@ export function PayoffChart({
         breakevenProb = be >= 0 && be <= 1 ? be : null;
       }
     } else {
-      secondaryLabel = timeShiftPct === 0 ? "Est. Value Today" : `Est. Value (+${timeShiftPct}% time)`;
+      secondaryLabel =
+        timeShiftPct === 0 ? "Est. Value Today" : `Est. Value (+${timeShiftPct}% time)`;
       if (model.qty > 0) {
         const costPerUnit = model.upfrontCostUsdc / model.qty;
         const be =
@@ -193,15 +187,23 @@ export function PayoffChart({
   if (!model || !chart) {
     return (
       <div className="editorial-card rounded-2xl p-5">
-        <p className="text-[13px] font-medium text-[#57534E]">
+        <p className="text-[13px] font-medium text-ink-secondary">
           Choose a strike and amount to preview your potential profit and loss.
         </p>
       </div>
     );
   }
 
-  const accentColor =
-    model.mode === "option" && model.side === "put" ? "#B91C1C" : "#0F766E";
+  // Primary curve uses Electric Blue for Protected Bet, Call Emerald for Calls, Put Crimson for Puts
+  const primaryStroke =
+    model.mode === "protected-bet"
+      ? "var(--color-accent)"
+      : model.side === "call"
+        ? "var(--color-call)"
+        : "var(--color-put)";
+
+  const secondaryStroke =
+    model.mode === "protected-bet" ? "var(--color-ink-muted)" : "var(--color-accent-text)";
 
   const updatePointerProb = (clientX: number) => {
     const svg = svgRef.current;
@@ -220,31 +222,34 @@ export function PayoffChart({
   const inspectedSecondaryY = chart.toY(inspected.secondary);
 
   return (
-    <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3.5">
+    <section className="editorial-card space-y-3.5 rounded-2xl p-4 md:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
+          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-ink">
             {model.mode === "protected-bet"
               ? "Protected Bet vs. Unprotected YES"
               : `${model.side === "call" ? "Call" : "Put"} Payoff Preview`}
           </h2>
-          <p className="inline-flex items-center gap-1.5 text-[12px] text-[#57534E]">
-            <Crosshair className="h-3.5 w-3.5 text-[#8A8680]" />
+          <p className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
+            <Crosshair className="h-3.5 w-3.5 text-ink-muted" />
             Hover or drag across <span className="font-mono tabular-nums">0%–100%</span> to
             preview outcomes
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#57534E]">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-ink-secondary">
           <span className="inline-flex items-center gap-1.5">
             <span
               className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: accentColor }}
+              style={{ backgroundColor: primaryStroke }}
             />
             At Expiry
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3.5 border-t-2 border-dashed border-[#425F9B]" />
+            <span
+              className="h-0.5 w-3.5 border-t-2 border-dashed"
+              style={{ borderColor: secondaryStroke }}
+            />
             {chart.secondaryLabel}
           </span>
         </div>
@@ -252,12 +257,12 @@ export function PayoffChart({
 
       {/* Time-Shift Preview (Options Mode) */}
       {model.mode === "option" ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-[12px]">
-          <label htmlFor={`${idPrefix}-timeshift-slider`} className="font-semibold text-[#141413]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2 text-[12px]">
+          <label htmlFor={`${idPrefix}-timeshift-slider`} className="font-semibold text-ink">
             Time Preview
           </label>
-          <div className="flex flex-1 items-center gap-2.5 min-w-[180px]">
-            <span className="font-mono text-[10.5px] text-[#8A8680]">Now</span>
+          <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
+            <span className="font-mono text-[10.5px] text-ink-muted">Now</span>
             <input
               id={`${idPrefix}-timeshift-slider`}
               type="range"
@@ -268,39 +273,39 @@ export function PayoffChart({
               onChange={(e) => setTimeShiftPct(Number(e.target.value))}
               className="editorial-range flex-1"
             />
-            <span className="font-mono text-[10.5px] text-[#8A8680]">Expiry</span>
+            <span className="font-mono text-[10.5px] text-ink-muted">Expiry</span>
           </div>
-          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#425F9B]">
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-accent-text">
             {timeShiftPct === 0 ? "Today" : timeShiftPct >= 99 ? "At Expiry" : `+${timeShiftPct}% elapsed`}
           </span>
         </div>
       ) : null}
 
       {/* Live Scenario Readout Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3.5 py-2 text-[12px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/75 px-3.5 py-2 text-[12px]">
         <div className="flex items-center gap-2">
-          <span className="text-[#57534E]">
+          <span className="text-ink-secondary">
             {hoverProb != null ? "If YES is" : "Current YES"}
           </span>
-          <span className="font-mono font-bold tabular-nums text-[#141413]">
+          <span className="font-mono font-bold tabular-nums text-ink">
             {formatProbPct(activeProb, 1)}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
           <span>
-            <span className="font-sans text-[#8A8680]">At Expiry: </span>
+            <span className="font-sans text-ink-muted">At Expiry: </span>
             <span
               className={`font-bold ${
-                inspected.primary >= 0 ? "text-[#0F766E]" : "text-[#B91C1C]"
+                inspected.primary >= 0 ? "text-call" : "text-put"
               }`}
             >
               {formatSignedUsdc(inspected.primary, 2)}
             </span>
           </span>
           <span>
-            <span className="font-sans text-[#8A8680]">{chart.secondaryLabel}: </span>
-            <span className="font-semibold text-[#425F9B]">
+            <span className="font-sans text-ink-muted">{chart.secondaryLabel}: </span>
+            <span className="font-semibold text-accent-text">
               {formatSignedUsdc(inspected.secondary, 2)}
             </span>
           </span>
@@ -334,7 +339,7 @@ export function PayoffChart({
                   x2={chart.W - chart.padR}
                   y1={y}
                   y2={y}
-                  stroke={isZero ? "#8A8680" : "#E7E5E0"}
+                  stroke={isZero ? "var(--color-border-strong)" : "var(--color-border)"}
                   strokeWidth={isZero ? 1.2 : 1}
                   strokeDasharray={isZero ? undefined : "3 3"}
                 />
@@ -342,7 +347,8 @@ export function PayoffChart({
                   x={chart.padL - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#57534E] font-mono text-[10px]"
+                  fill="var(--color-ink-muted)"
+                  className="font-mono text-[10px]"
                 >
                   {formatSignedUsdc(val, Math.abs(val) >= 10 ? 0 : 1)}
                 </text>
@@ -351,8 +357,8 @@ export function PayoffChart({
           })}
 
           {/* Shaded profit & loss regions */}
-          <polygon points={chart.profitPolygonPoints} fill="#0F766E" fillOpacity={0.09} />
-          <polygon points={chart.lossPolygonPoints} fill="#B91C1C" fillOpacity={0.045} />
+          <polygon points={chart.profitPolygonPoints} fill="var(--color-call)" fillOpacity={0.11} />
+          <polygon points={chart.lossPolygonPoints} fill="var(--color-put)" fillOpacity={0.07} />
 
           {/* Current YES vertical marker */}
           <line
@@ -360,14 +366,15 @@ export function PayoffChart({
             x2={chart.spotX}
             y1={chart.padT}
             y2={chart.H - chart.padB}
-            stroke="#425F9B"
+            stroke="var(--color-accent-text)"
             strokeWidth={1.2}
             strokeDasharray="3 3"
           />
           <text
             x={Math.min(chart.W - 62, Math.max(chart.padL + 4, chart.spotX + 4))}
             y={chart.padT + 11}
-            className="fill-[#425F9B] font-mono text-[10px] font-semibold"
+            fill="var(--color-accent-text)"
+            className="font-mono text-[10px] font-semibold"
           >
             Now {formatProbPct(model.spotYes, 0)}
           </text>
@@ -378,14 +385,16 @@ export function PayoffChart({
             x2={chart.strikeX}
             y1={chart.padT}
             y2={chart.H - chart.padB}
-            stroke="#B45309"
+            stroke="var(--color-ink-sand)"
+            strokeOpacity={0.65}
             strokeWidth={1}
             strokeDasharray="2 3"
           />
           <text
-            x={Math.min(chart.W - 62, Math.max(chart.padL + 4, chart.strikeX + 4))}
+            x={Math.min(chart.W - 66, Math.max(chart.padL + 4, chart.strikeX + 4))}
             y={chart.H - chart.padB - 6}
-            className="fill-[#B45309] font-mono text-[10px] font-semibold"
+            fill="var(--color-ink-sand)"
+            className="font-mono text-[10px] font-semibold"
           >
             Strike {formatCents(model.strike, 0)}
           </text>
@@ -394,7 +403,7 @@ export function PayoffChart({
           <path
             d={chart.secondaryPath}
             fill="none"
-            stroke="#425F9B"
+            stroke={secondaryStroke}
             strokeWidth={1.8}
             strokeDasharray="5 4"
           />
@@ -403,8 +412,8 @@ export function PayoffChart({
           <path
             d={chart.primaryPath}
             fill="none"
-            stroke={accentColor}
-            strokeWidth={2.6}
+            stroke={primaryStroke}
+            strokeWidth={2.7}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -415,8 +424,8 @@ export function PayoffChart({
               cx={chart.breakevenX}
               cy={chart.zeroY}
               r={4}
-              fill="#FFFFFF"
-              stroke={accentColor}
+              fill="var(--color-surface)"
+              stroke={primaryStroke}
               strokeWidth={2}
             />
           ) : null}
@@ -429,24 +438,24 @@ export function PayoffChart({
                 x2={inspectedX}
                 y1={chart.padT}
                 y2={chart.H - chart.padB}
-                stroke="#141413"
-                strokeOpacity={0.35}
+                stroke="var(--color-ink-sand)"
+                strokeOpacity={0.4}
                 strokeWidth={1}
               />
               <circle
                 cx={inspectedX}
                 cy={inspectedSecondaryY}
                 r={3.5}
-                fill="#425F9B"
-                stroke="#FFFFFF"
+                fill={secondaryStroke}
+                stroke="var(--color-surface)"
                 strokeWidth={1.5}
               />
               <circle
                 cx={inspectedX}
                 cy={inspectedPrimaryY}
                 r={5}
-                fill={accentColor}
-                stroke="#FFFFFF"
+                fill={primaryStroke}
+                stroke="var(--color-surface)"
                 strokeWidth={2}
               />
             </g>
@@ -459,7 +468,8 @@ export function PayoffChart({
               x={chart.toX(p)}
               y={chart.H - 10}
               textAnchor="middle"
-              className="fill-[#8A8680] font-mono text-[10px]"
+              fill="var(--color-ink-muted)"
+              className="font-mono text-[10px]"
             >
               {Math.round(p * 100)}%
             </text>
@@ -468,28 +478,28 @@ export function PayoffChart({
       </div>
 
       {/* Bottom Metric Strip */}
-      <div className="grid grid-cols-3 gap-2 border-t border-[#E7E5E0] pt-3 text-[12px]">
+      <div className="grid grid-cols-3 gap-2 border-t border-border pt-3 text-[12px]">
         <div>
-          <p className="text-[#8A8680]">
+          <p className="text-ink-muted">
             {model.mode === "protected-bet" ? "Protection Floor" : "Strike"}
           </p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#141413]">
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink-sand">
             {formatCents(model.strike, 0)}
           </p>
         </div>
         <div>
-          <p className="text-[#8A8680]">Break-Even YES</p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-[#141413]">
+          <p className="text-ink-muted">Break-Even YES</p>
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
             {chart.breakevenProb != null ? formatProbPct(chart.breakevenProb, 1) : "—"}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[#8A8680]">
+          <p className="text-ink-muted">
             {model.mode === "protected-bet" ? "Guaranteed Floor" : "Max Loss"}
           </p>
           <p
             className={`mt-0.5 font-mono font-semibold tabular-nums ${
-              model.mode === "protected-bet" ? "text-[#0F766E]" : "text-[#B91C1C]"
+              model.mode === "protected-bet" ? "text-accent-text" : "text-put"
             }`}
           >
             {model.mode === "protected-bet"

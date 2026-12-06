@@ -11,14 +11,11 @@ import { SystemBanners } from "./SystemBanners";
 import { TopHeader } from "./TopHeader";
 import { WalletConnectSheet } from "./WalletConnectSheet";
 
-/**
- * Global Mobile-First Editorial AppShell (Section 3 of Master_Design_Specification.md).
- */
 export function AppShell({ children }: { children: ReactNode }) {
   const { toasts, dismissToast } = useApp();
 
   return (
-    <div className="flex min-h-[100dvh] flex-col overflow-x-clip text-[#141413]">
+    <div className="flex min-h-[100dvh] flex-col overflow-x-clip text-ink">
       <TopHeader />
       <SystemBanners />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-6 md:py-7 lg:px-8">

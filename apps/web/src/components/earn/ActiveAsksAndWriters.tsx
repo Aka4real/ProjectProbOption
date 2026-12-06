@@ -97,7 +97,6 @@ export function ActiveAsksAndWriters() {
     return { myAsks: mineAsks, allAsks: bookAsks, myWriters: mineWriters };
   }, [markets, walletStr]);
 
-  // Cancel Ask is UNPAUSABLE (Section 3.3 & Section 4.3.B)
   const handleCancelAsk = async (seriesPda: string, marketPda: string, slotId: string) => {
     if (!activePubkey) return;
     const key = `cancel-${seriesPda}-${slotId}`;
@@ -117,7 +116,7 @@ export function ActiveAsksAndWriters() {
         if (!res.ok) throw new Error(data.error ?? "Cancel Ask failed");
 
         await executeSignedV0Base64({
-          label: "Cancel Ask",
+          label: "Cancel Offer",
           txBase64: data.transactionBase64,
           blockhash: data.blockhash,
           lastValidBlockHeight: data.lastValidBlockHeight,
@@ -213,11 +212,11 @@ export function ActiveAsksAndWriters() {
   return (
     <div className="space-y-5">
       {/* Open Offers */}
-      <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+      <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#141413]">Your Open Offers</h2>
-            <p className="text-[12px] text-[#57534E]">
+            <h2 className="text-[16px] font-semibold text-ink">Your Open Offers</h2>
+            <p className="text-[12px] text-ink-secondary">
               Cancel anytime to immediately unlock your collateral.
             </p>
           </div>
@@ -227,7 +226,7 @@ export function ActiveAsksAndWriters() {
         </div>
 
         {myAsks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-4 text-[13px] text-[#57534E]">
+          <div className="rounded-xl border border-dashed border-border bg-surface-muted/50 p-4 text-[13px] text-ink-secondary">
             {activePubkey
               ? "You have no open offers. Sell a Covered Call or Cash-Secured Put on the left to earn upfront USDC."
               : "Connect your wallet to view and manage your open offers."}
@@ -239,19 +238,19 @@ export function ActiveAsksAndWriters() {
               return (
                 <div
                   key={key}
-                  className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-2.5"
+                  className="space-y-2.5 rounded-xl border border-border bg-surface-muted/60 p-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={a.side === "call" ? "brand" : "danger"}>
+                        <Badge tone={a.side === "call" ? "call" : "put"}>
                           {a.side === "call" ? "CALL" : "PUT"} {formatStrikeCents(a.strikeBps)}
                         </Badge>
-                        <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
+                        <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                           Expires {formatCountdown(a.optionExpiryTs)}
                         </span>
                       </div>
-                      <p className="mt-1 text-[13px] font-semibold text-[#141413] line-clamp-1">
+                      <p className="mt-1 line-clamp-1 text-[13px] font-semibold text-ink">
                         {a.marketQuestion}
                       </p>
                     </div>
@@ -259,7 +258,7 @@ export function ActiveAsksAndWriters() {
                       type="button"
                       disabled={busyKey === key}
                       onClick={() => void handleCancelAsk(a.seriesPda, a.marketPda, a.slotId)}
-                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-[#B91C1C]/30 bg-white px-3 text-[12px] font-semibold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] disabled:opacity-50"
+                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-put-border bg-surface-elevated px-3 text-[12px] font-semibold text-put transition-colors hover:bg-put-soft disabled:opacity-50"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       {busyKey === key ? "Cancelling..." : "Cancel"}
@@ -268,20 +267,20 @@ export function ActiveAsksAndWriters() {
 
                   <div className="grid grid-cols-3 gap-2 text-[12px]">
                     <div>
-                      <span className="text-[#8A8680]">Offer Price</span>
-                      <p className="font-mono font-semibold tabular-nums text-[#141413]">
+                      <span className="text-ink-muted">Offer Price</span>
+                      <p className="font-mono font-semibold tabular-nums text-ink">
                         {formatCents(Number(a.pricePerUnitRaw) / 1_000_000, 2)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#8A8680]">Remaining</span>
-                      <p className="font-mono font-semibold tabular-nums text-[#141413]">
+                      <span className="text-ink-muted">Remaining</span>
+                      <p className="font-mono font-semibold tabular-nums text-ink">
                         {formatRawQty(a.remainingQtyRaw)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[#8A8680]">Locked</span>
-                      <p className="font-mono font-semibold tabular-nums text-[#141413]">
+                      <span className="text-ink-muted">Locked</span>
+                      <p className="font-mono font-semibold tabular-nums text-ink">
                         {a.side === "call"
                           ? `${formatRawQty(a.lockedCollateralRaw)} YES`
                           : formatRawUsdc(a.lockedCollateralRaw)}
@@ -296,11 +295,11 @@ export function ActiveAsksAndWriters() {
       </section>
 
       {/* Sold Options */}
-      <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+      <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#141413]">Your Sold Options</h2>
-            <p className="text-[12px] text-[#57534E]">
+            <h2 className="text-[16px] font-semibold text-ink">Your Sold Options</h2>
+            <p className="text-[12px] text-ink-secondary">
               Claim proceeds if exercised or unlock your collateral after expiry.
             </p>
           </div>
@@ -310,7 +309,7 @@ export function ActiveAsksAndWriters() {
         </div>
 
         {myWriters.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-4 text-[13px] text-[#57534E]">
+          <div className="rounded-xl border border-dashed border-border bg-surface-muted/50 p-4 text-[13px] text-ink-secondary">
             No filled option sales under the connected wallet.
           </div>
         ) : (
@@ -320,19 +319,19 @@ export function ActiveAsksAndWriters() {
               return (
                 <div
                   key={key}
-                  className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-2.5"
+                  className="space-y-2.5 rounded-xl border border-border bg-surface-muted/60 p-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={w.side === "call" ? "brand" : "danger"}>
+                        <Badge tone={w.side === "call" ? "call" : "put"}>
                           {w.side === "call" ? "CALL" : "PUT"} {formatStrikeCents(w.strikeBps)}
                         </Badge>
                         <Badge tone={w.settleable ? "brand" : "muted"}>
                           {w.settleable ? "READY TO CLAIM" : "ACTIVE"}
                         </Badge>
                       </div>
-                      <p className="mt-1 text-[13px] font-semibold text-[#141413] line-clamp-1">
+                      <p className="mt-1 line-clamp-1 text-[13px] font-semibold text-ink">
                         {w.marketQuestion}
                       </p>
                     </div>
@@ -340,7 +339,7 @@ export function ActiveAsksAndWriters() {
                       type="button"
                       disabled={!w.settleable || busyKey === key}
                       onClick={() => void handleSettleWriter(w.seriesPda, w.marketPda, w.writer)}
-                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl bg-[#0F766E] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
+                      className="btn-electric inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-3 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {busyKey === key ? "Claiming..." : "Claim"}
@@ -349,20 +348,20 @@ export function ActiveAsksAndWriters() {
 
                   <div className="grid grid-cols-3 gap-2 text-[12px]">
                     <div>
-                      <span className="text-[#8A8680]">Open</span>
-                      <p className="font-mono font-semibold tabular-nums text-[#141413]">
+                      <span className="text-ink-muted">Open</span>
+                      <p className="font-mono font-semibold tabular-nums text-ink">
                         {formatRawQty(w.unassignedContractsRaw)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[#8A8680]">Exercised</span>
-                      <p className="font-mono font-semibold tabular-nums text-[#0F766E]">
+                      <span className="text-ink-muted">Exercised</span>
+                      <p className="font-mono font-semibold tabular-nums text-accent-text">
                         {formatRawQty(w.assignedContractsRaw)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[#8A8680]">Expires</span>
-                      <p className="font-mono font-medium tabular-nums text-[#57534E]">
+                      <span className="text-ink-muted">Expires</span>
+                      <p className="font-mono font-medium tabular-nums text-ink-secondary">
                         {formatCountdown(w.optionExpiryTs)}
                       </p>
                     </div>
@@ -375,45 +374,45 @@ export function ActiveAsksAndWriters() {
       </section>
 
       {/* Active Market Offers */}
-      <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+      <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
         <div className="flex items-center justify-between">
-          <h3 className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#141413]">
-            <Layers className="h-4 w-4 text-[#0F766E]" />
+          <h3 className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+            <Layers className="h-4 w-4 text-accent-text" />
             Live Market Offers
           </h3>
-          <span className="font-mono text-[12px] tabular-nums text-[#8A8680]">
+          <span className="font-mono text-[12px] tabular-nums text-ink-muted">
             {allAsks.length} active
           </span>
         </div>
 
         {allAsks.length === 0 ? (
-          <p className="text-[12px] text-[#57534E]">No active offers right now.</p>
+          <p className="text-[12px] text-ink-secondary">No active offers right now.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead>
-                <tr className="border-b border-[#E7E5E0] text-[#8A8680]">
+                <tr className="border-b border-border text-ink-muted">
                   <th className="py-2 pr-2 font-medium">Option</th>
                   <th className="py-2 px-2 font-medium">Price</th>
                   <th className="py-2 px-2 font-medium">Available</th>
                   <th className="py-2 pl-2 text-right font-medium">Seller</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E0]/70">
+              <tbody className="divide-y divide-border/70">
                 {allAsks.slice(0, 8).map((a) => (
                   <tr key={`${a.seriesPda}-${a.slotId}`}>
                     <td className="py-2 pr-2">
-                      <Badge tone={a.side === "call" ? "brand" : "danger"}>
+                      <Badge tone={a.side === "call" ? "call" : "put"}>
                         {a.side === "call" ? "CALL" : "PUT"} {formatStrikeCents(a.strikeBps)}
                       </Badge>
                     </td>
-                    <td className="py-2 px-2 font-mono font-semibold tabular-nums text-[#141413]">
+                    <td className="py-2 px-2 font-mono font-semibold tabular-nums text-ink">
                       {formatCents(Number(a.pricePerUnitRaw) / 1_000_000, 2)}
                     </td>
-                    <td className="py-2 px-2 font-mono tabular-nums text-[#57534E]">
+                    <td className="py-2 px-2 font-mono tabular-nums text-ink-secondary">
                       {formatRawQty(a.remainingQtyRaw)}
                     </td>
-                    <td className="py-2 pl-2 text-right font-mono tabular-nums text-[#8A8680]">
+                    <td className="py-2 pl-2 text-right font-mono tabular-nums text-ink-muted">
                       {truncatePubkey(a.maker, 3)}
                     </td>
                   </tr>

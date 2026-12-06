@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Loader2, PlusCircle, ShieldAlert, XCircle } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Loader2,
+  PlusCircle,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 import type { PerpPositionView } from "../../features/capabilities/types";
 import { formatProbPct, formatRawUsdc, formatSignedUsdc, formatUsdc } from "../../lib/format";
@@ -68,13 +75,13 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
   };
 
   return (
-    <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+    <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
+          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-ink">
             Open Perpetual Positions
           </h2>
-          <p className="text-[12px] text-[#57534E]">
+          <p className="text-[12px] text-ink-secondary">
             Close anytime, add margin, or settle before event close
           </p>
         </div>
@@ -84,21 +91,21 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
       </div>
 
       {!activePubkey ? (
-        <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-5 text-center space-y-2.5">
-          <p className="text-[13px] font-semibold text-[#141413]">
+        <div className="space-y-2.5 rounded-xl border border-dashed border-border bg-surface-muted/50 p-5 text-center">
+          <p className="text-[13px] font-semibold text-ink">
             Connect a wallet to view your perpetual positions
           </p>
           <button
             type="button"
             onClick={() => setWalletModalOpen(true)}
-            className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-[#0F766E] px-4 text-[12px] font-semibold text-white hover:bg-[#0D5E58]"
+            className="btn-electric inline-flex min-h-[38px] items-center justify-center rounded-xl px-4 text-[12px] font-semibold"
           >
             Connect Wallet
           </button>
         </div>
       ) : perpPositions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-5 text-center">
-          <p className="text-[13px] text-[#57534E]">
+        <div className="rounded-xl border border-dashed border-border bg-surface-muted/50 p-5 text-center">
+          <p className="text-[13px] text-ink-secondary">
             You have no open perpetual positions yet.
           </p>
         </div>
@@ -115,11 +122,11 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
             return (
               <div
                 key={pos.positionPda}
-                className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6]/65 p-3.5 space-y-2.5"
+                className="space-y-2.5 rounded-xl border border-border bg-surface-muted/60 p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Badge tone={pos.side === "long" ? "brand" : "danger"}>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Badge tone={pos.side === "long" ? "call" : "put"}>
                       <span className="inline-flex items-center gap-0.5">
                         {pos.side === "long" ? (
                           <ArrowUpRight className="h-3 w-3" />
@@ -129,11 +136,11 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                         {pos.side === "long" ? "LONG" : "SHORT"} {pos.leverage.toFixed(1)}x
                       </span>
                     </Badge>
-                    <p className="truncate text-[13px] font-bold text-[#141413]">{pos.question}</p>
+                    <p className="truncate text-[13px] font-bold text-ink">{pos.question}</p>
                   </div>
                   <span
                     className={`font-mono text-[14px] font-bold tabular-nums ${
-                      pnl >= 0 ? "text-[#0F766E]" : "text-[#B91C1C]"
+                      pnl >= 0 ? "text-call" : "text-put"
                     }`}
                   >
                     {formatSignedUsdc(pnl)}
@@ -146,28 +153,28 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                   }`}
                 >
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Size</p>
-                    <p className="font-semibold text-[#141413]">{qty.toFixed(2)} ct</p>
+                    <p className="font-sans text-[10.5px] text-ink-muted">Size</p>
+                    <p className="font-semibold text-ink">{qty.toFixed(2)} ct</p>
                   </div>
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Margin</p>
-                    <p className="font-semibold text-[#141413]">{formatRawUsdc(pos.marginUsdcRaw)}</p>
+                    <p className="font-sans text-[10.5px] text-ink-muted">Margin</p>
+                    <p className="font-semibold text-ink">{formatRawUsdc(pos.marginUsdcRaw)}</p>
                   </div>
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Entry → Now</p>
-                    <p className="font-semibold text-[#141413]">
+                    <p className="font-sans text-[10.5px] text-ink-muted">Entry → Now</p>
+                    <p className="font-semibold text-ink">
                       {(pos.entryPriceBps / 100).toFixed(1)}¢ → {(pos.markPriceBps / 100).toFixed(1)}¢
                     </p>
                   </div>
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Liquidation</p>
-                    <p className="font-semibold text-[#B91C1C]">
+                    <p className="font-sans text-[10.5px] text-ink-muted">Liquidation</p>
+                    <p className="font-semibold text-put">
                       {pos.leverage <= 1.01 ? "None" : formatProbPct(pos.liquidationPrice, 1)}
                     </p>
                   </div>
                   <div>
-                    <p className="font-sans text-[10.5px] text-[#8A8680]">Funding</p>
-                    <p className={fund > 0 ? "font-semibold text-[#B91C1C]" : "font-semibold text-[#0F766E]"}>
+                    <p className="font-sans text-[10.5px] text-ink-muted">Funding</p>
+                    <p className={fund > 0 ? "font-semibold text-put" : "font-semibold text-call"}>
                       {fund > 0 ? `-${formatUsdc(fund, 3)}` : `+${formatUsdc(-fund, 3)}`}
                     </p>
                   </div>
@@ -178,12 +185,12 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                     type="button"
                     disabled={Boolean(busyKey)}
                     onClick={() => void handleTopUp(pos)}
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E7E5E0] bg-white px-3 text-[12px] font-semibold text-[#141413] hover:border-[#0F766E] disabled:opacity-50"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-border bg-surface-elevated px-3 text-[12px] font-semibold text-ink hover:border-accent disabled:opacity-50"
                   >
                     {isAdding ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <PlusCircle className="h-3.5 w-3.5 text-[#0F766E]" />
+                      <PlusCircle className="h-3.5 w-3.5 text-accent-text" />
                     )}
                     +$5 Margin
                   </button>
@@ -193,7 +200,7 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                       type="button"
                       disabled={Boolean(busyKey)}
                       onClick={() => void handleSettle(pos)}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#0F766E] px-3 text-[12px] font-semibold text-white hover:bg-[#0D5E58] disabled:opacity-50"
+                      className="btn-electric inline-flex min-h-[36px] items-center gap-1 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-50"
                     >
                       {isSettling ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -207,7 +214,7 @@ export function PerpPositionsPanel({ compact = false }: { compact?: boolean }) {
                       type="button"
                       disabled={Boolean(busyKey)}
                       onClick={() => void handleClose(pos)}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#B91C1C]/30 bg-white px-3 text-[12px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] disabled:opacity-50"
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-put-border bg-surface-elevated px-3 text-[12px] font-semibold text-put hover:bg-put-soft disabled:opacity-50"
                     >
                       {isClosing ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

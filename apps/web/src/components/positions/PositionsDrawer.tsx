@@ -63,55 +63,55 @@ export function PositionCard({
   const forfeited = BigInt(position.forfeitedTimeValueUsdcRaw);
 
   return (
-    <div className="editorial-card rounded-2xl p-4 space-y-3">
+    <div className="editorial-card space-y-3 rounded-2xl p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone={isCall ? "brand" : "danger"}>
+            <Badge tone={isCall ? "call" : "put"}>
               {isCall ? `CALL ${strikeLabel}` : `PUT ${strikeLabel}`}
             </Badge>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[#8A8680]">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-ink-muted">
               <Clock className="h-3 w-3" />
               {formatCountdown(position.optionExpiryTs)}
             </span>
           </div>
-          <p className="text-[14px] font-semibold leading-5 text-[#141413] line-clamp-2">
+          <p className="line-clamp-2 text-[14px] font-semibold leading-5 text-ink">
             {marketQuestion}
           </p>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-[11px] font-medium text-[#8A8680]">Est. Value</p>
-          <p className="font-mono text-[16px] font-semibold tabular-nums text-[#0F766E]">
+        <div className="shrink-0 text-right">
+          <p className="text-[11px] font-medium text-ink-muted">Est. Value</p>
+          <p className="font-mono text-[16px] font-semibold tabular-nums text-accent-text">
             {formatRawUsdc(position.bvnValueUsdcRaw)}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#FAF9F6] p-2.5 text-[12px]">
+      <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-surface-muted/75 p-2.5 text-[12px]">
         <div>
-          <p className="text-[#8A8680]">Contracts</p>
-          <p className="mt-0.5 font-mono font-medium tabular-nums text-[#141413]">
+          <p className="text-ink-muted">Contracts</p>
+          <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
             {formatRawQty(position.qtyRaw)}
           </p>
         </div>
         <div>
-          <p className="text-[#8A8680]">Instant Sell</p>
-          <p className="mt-0.5 font-mono font-medium tabular-nums text-[#0F766E]">
+          <p className="text-ink-muted">Instant Sell</p>
+          <p className="mt-0.5 font-mono font-medium tabular-nums text-call">
             {formatRawUsdc(position.earlyTakeProfitUsdcRaw)}
           </p>
         </div>
         <div>
-          <p className="text-[#8A8680]">Exercise Value</p>
-          <p className="mt-0.5 font-mono font-medium tabular-nums text-[#141413]">
+          <p className="text-ink-muted">Exercise Value</p>
+          <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
             {formatRawUsdc(position.executableIntrinsicUsdcRaw)}
           </p>
         </div>
       </div>
 
       {forfeited > 0n ? (
-        <p className="text-[11px] leading-4 text-[#57534E]">
+        <p className="text-[11px] leading-4 text-ink-secondary">
           Exercising early gives up{" "}
-          <span className="font-mono font-semibold tabular-nums text-[#B91C1C]">
+          <span className="font-mono font-semibold tabular-nums text-put">
             {formatRawUsdc(forfeited, 4)}
           </span>{" "}
           of time value. Use Instant Sell to keep it.
@@ -128,7 +128,7 @@ export function PositionCard({
               ? "Updating live prices..."
               : "Sell your option early at current market value"
           }
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
+          className="btn-electric inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{tpBusy && tpLabel ? tpLabel : "Instant Sell"}</span>
@@ -138,7 +138,7 @@ export function PositionCard({
           type="button"
           disabled={isExpired}
           onClick={() => onOpenExercise(position)}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 text-[13px] font-semibold text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#FAF9F6] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 text-[13px] font-semibold text-ink transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-45"
         >
           Exercise
         </button>
@@ -169,8 +169,8 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
             onClick={() => setFilter(f)}
             className={`min-h-[34px] rounded-full px-3 text-[12px] font-medium capitalize transition-colors ${
               filter === f
-                ? "bg-[#141413] text-white"
-                : "border border-[#E7E5E0] bg-white text-[#57534E] hover:text-[#141413]"
+                ? "bg-contrast text-contrast-ink"
+                : "border border-border bg-surface text-ink-secondary hover:text-ink"
             }`}
           >
             {f === "underwriting" ? "Earn" : f}
@@ -179,15 +179,15 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center">
-          <p className="text-[14px] font-medium text-[#141413]">No activity yet</p>
-          <p className="mt-1 text-[12px] text-[#57534E]">
+        <div className="rounded-2xl border border-dashed border-border bg-surface-muted/50 p-6 text-center">
+          <p className="text-[14px] font-medium text-ink">No activity yet</p>
+          <p className="mt-1 text-[12px] text-ink-secondary">
             Your confirmed trades, exercises, and pool activity will appear here with Solscan
             receipts.
           </p>
         </div>
       ) : (
-        <div className="editorial-card rounded-2xl divide-y divide-[#E7E5E0] overflow-hidden">
+        <div className="editorial-card divide-y divide-border overflow-hidden rounded-2xl">
           {filtered.map((item) => {
             const meta = TX_TYPE_LABELS[item.txType] ?? {
               label: item.txType,
@@ -201,10 +201,10 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[#141413]">{meta.label}</span>
-                    {item.isPmAmmSwap ? <Badge tone="info">Market Swap</Badge> : null}
+                    <span className="text-[13px] font-semibold text-ink">{meta.label}</span>
+                    {item.isPmAmmSwap ? <Badge tone="brand">Market Swap</Badge> : null}
                   </div>
-                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#8A8680]">
+                  <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
                     {formatRelativeTime(item.blockTime)}
                     {item.notionalUsdcRaw && item.notionalUsdcRaw !== "0"
                       ? ` · ${formatRawUsdc(item.notionalUsdcRaw)}`
@@ -215,7 +215,7 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
                   href={solscanTxUrl(item.signature, clusterMode ?? network)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#E7E5E0] px-2.5 font-mono text-[11px] font-medium text-[#0F766E] transition-colors hover:border-[#0F766E]"
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 font-mono text-[11px] font-medium text-accent-text transition-colors hover:border-accent"
                 >
                   Solscan
                   <ExternalLink className="h-3 w-3" />
@@ -323,14 +323,14 @@ export function PositionsDrawer() {
       >
         <div className="space-y-4">
           {/* Tabs */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F3F2EE] p-1">
+          <div className="editorial-well grid grid-cols-3 gap-1 rounded-xl border border-border p-1">
             <button
               type="button"
               onClick={() => setTab("positions")}
               className={`min-h-[40px] rounded-lg text-[12px] font-semibold transition-colors ${
                 tab === "positions"
-                  ? "bg-white text-[#141413] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-ink shadow-2xs"
+                  : "text-ink-secondary hover:text-ink"
               }`}
             >
               Options <span className="font-mono tabular-nums">({positions.length})</span>
@@ -340,8 +340,8 @@ export function PositionsDrawer() {
               onClick={() => setTab("perps")}
               className={`min-h-[40px] rounded-lg text-[12px] font-semibold transition-colors ${
                 tab === "perps"
-                  ? "bg-white text-[#141413] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-ink shadow-2xs"
+                  : "text-ink-secondary hover:text-ink"
               }`}
             >
               Perps <span className="font-mono tabular-nums">({perpPositions.length})</span>
@@ -351,8 +351,8 @@ export function PositionsDrawer() {
               onClick={() => setTab("activity")}
               className={`min-h-[40px] rounded-lg text-[12px] font-semibold transition-colors ${
                 tab === "activity"
-                  ? "bg-white text-[#141413] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-ink shadow-2xs"
+                  : "text-ink-secondary hover:text-ink"
               }`}
             >
               Activity <span className="font-mono tabular-nums">({activity.length})</span>
@@ -360,11 +360,13 @@ export function PositionsDrawer() {
           </div>
 
           {!activePubkey ? (
-            <div className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center space-y-3">
-              <Briefcase className="mx-auto h-7 w-7 text-[#8A8680]" />
+            <div className="space-y-3 rounded-2xl border border-border bg-surface-muted/60 p-6 text-center">
+              <Briefcase className="mx-auto h-7 w-7 text-ink-muted" />
               <div>
-                <p className="text-[14px] font-semibold text-[#141413]">Connect wallet to view positions</p>
-                <p className="mt-1 text-[12px] text-[#57534E]">
+                <p className="text-[14px] font-semibold text-ink">
+                  Connect wallet to view positions
+                </p>
+                <p className="mt-1 text-[12px] text-ink-secondary">
                   Your options and perpetual positions are held directly in your Solana wallet.
                 </p>
               </div>
@@ -374,16 +376,16 @@ export function PositionsDrawer() {
                   setPositionsOpen(false);
                   setWalletModalOpen(true);
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D5E58]"
+                className="btn-electric inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-[13px] font-semibold"
               >
                 Connect Wallet
               </button>
             </div>
           ) : tab === "positions" ? (
             positions.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center">
-                <p className="text-[14px] font-semibold text-[#141413]">No open option positions</p>
-                <p className="mt-1 text-[12px] text-[#57534E]">
+              <div className="rounded-2xl border border-dashed border-border bg-surface-muted/50 p-6 text-center">
+                <p className="text-[14px] font-semibold text-ink">No open option positions</p>
+                <p className="mt-1 text-[12px] text-ink-secondary">
                   Open a Protected Bet or Call/Put option on the Trade screen to see live values and
                   early exit controls here.
                 </p>
@@ -425,9 +427,6 @@ export function PositionsDrawer() {
   );
 }
 
-/**
- * Desktop inline Open Positions section rendered directly beneath the Trade Payoff Chart.
- */
 export function InlinePositionsPanel() {
   const { activePubkey, markets, positions, setPositionsOpen } = useApp();
   const [exerciseTarget, setExerciseTarget] = useState<PositionView | null>(null);
@@ -440,10 +439,10 @@ export function InlinePositionsPanel() {
   }, [markets]);
 
   return (
-    <section className="editorial-card rounded-2xl hidden p-5 lg:block">
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E7E5E0]">
+    <section className="editorial-card hidden rounded-2xl p-5 lg:block">
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-[16px] font-semibold text-[#141413]">Your Open Positions</h2>
+          <h2 className="text-[16px] font-semibold text-ink">Your Open Positions</h2>
           <Badge tone={positions.length > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
             {positions.length}
           </Badge>
@@ -451,7 +450,7 @@ export function InlinePositionsPanel() {
         <button
           type="button"
           onClick={() => setPositionsOpen(true)}
-          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F766E] hover:underline"
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent-text hover:underline"
         >
           View Activity <ArrowUpRight className="h-3.5 w-3.5" />
         </button>
@@ -459,12 +458,12 @@ export function InlinePositionsPanel() {
 
       <div className="pt-4">
         {!activePubkey ? (
-          <p className="text-[13px] text-[#57534E]">
+          <p className="text-[13px] text-ink-secondary">
             Connect a Solana wallet or try the Practice Wallet to track live option values and
             Instant Sell prices.
           </p>
         ) : positions.length === 0 ? (
-          <p className="text-[13px] text-[#57534E]">
+          <p className="text-[13px] text-ink-secondary">
             No open option positions yet. Open a Protected Bet or Option on the right to get
             started.
           </p>

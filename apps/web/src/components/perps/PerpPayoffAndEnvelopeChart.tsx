@@ -18,11 +18,6 @@ export interface PerpPayoffPreviewModel {
   baseMaxLeverage?: number;
 }
 
-/**
- * Dual-mode Institutional SVG Analytics Chart for Event Perps:
- * - Tab 1: Interactive Payoff & Knockout Curve (Perp PnL vs 1x Spot across P in [0%, 100%])
- * - Tab 2: Resolution-Aware Leverage Envelope L_max(P, tau) showing boundary + time compression
- */
 export function PerpPayoffAndEnvelopeChart({
   model,
   idPrefix = "perp-chart",
@@ -32,7 +27,6 @@ export function PerpPayoffAndEnvelopeChart({
 }) {
   const [tab, setTab] = useState<"payoff" | "envelope">("payoff");
   const [hoverProb, setHoverProb] = useState<number | null>(null);
-  // Deribit-inspired Time-to-Cutoff Stress Simulator (hours before 2h cutoff, 0..48h; null = live)
   const [simHoursToCutoff, setSimHoursToCutoff] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
@@ -57,13 +51,11 @@ export function PerpPayoffAndEnvelopeChart({
     [innerW],
   );
 
-  // Payoff evaluation for any terminal / exit probability P in [0, 1]
   const evalPnl = useCallback(
     (p: number) => {
       if (!model) return { perpPnl: 0, spotPnl: 0 };
       const diff = model.side === "long" ? p - model.entryMark : model.entryMark - p;
       const rawPerp = model.qtyContracts * diff;
-      // Zero-bad-debt isolated margin floor: loss strictly capped at -marginUsdc
       const knockedOut =
         model.leverage > 1.001 &&
         (model.side === "long" ? p <= model.liqPrice : p >= model.liqPrice);
@@ -71,7 +63,6 @@ export function PerpPayoffAndEnvelopeChart({
         ? -model.marginUsdc
         : Math.max(-model.marginUsdc, Math.min(model.maxProfitUsdc, rawPerp));
 
-      // 1x unlevered spot benchmark using the exact same margin capital
       const unit1x = model.side === "long" ? model.entryMark : 1 - model.entryMark;
       const spotQty = unit1x > 0 ? model.marginUsdc / unit1x : 0;
       const spotPnl = spotQty * diff;
@@ -122,7 +113,7 @@ export function PerpPayoffAndEnvelopeChart({
   if (!model || !payoffData) {
     return (
       <section className="editorial-card rounded-2xl p-5">
-        <p className="text-[13px] font-semibold text-[#57534E]">
+        <p className="text-[13px] font-semibold text-ink-secondary">
           Select a market to preview your potential profit, liquidation price, and max leverage.
         </p>
       </section>
@@ -144,7 +135,6 @@ export function PerpPayoffAndEnvelopeChart({
       ? simHoursToCutoff
       : Math.min(48, Math.round((model.secsToCutoff / 3_600) * 10) / 10);
 
-  // Payoff SVG paths
   const yOfPnl = (v: number) =>
     padT + ((payoffData.yHi - v) / Math.max(0.0001, payoffData.yHi - payoffData.yLo)) * innerH;
   const zeroY = yOfPnl(0);
@@ -156,35 +146,38 @@ export function PerpPayoffAndEnvelopeChart({
     .join(" ");
   const areaPath = `${perpPath} L${xOf(1).toFixed(1)},${zeroY.toFixed(1)} L${xOf(0).toFixed(1)},${zeroY.toFixed(1)} Z`;
 
-  // Leverage limit SVG paths
   const yOfLev = (lev: number) =>
     padT + ((envelopeData.baseMax + 0.3 - lev) / (envelopeData.baseMax - 0.5)) * innerH;
   const toEnvPath = (arr: Array<{ p: number; lev: number }>) =>
     arr.map((d, i) => `${i === 0 ? "M" : "L"}${xOf(d.p).toFixed(1)},${yOfLev(d.lev).toFixed(1)}`).join(" ");
 
+  const gradId = `${idPrefix}-electric-fill`;
+
   return (
-    <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+    <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
+          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-ink">
             {tab === "payoff"
               ? "Perpetual Payoff vs. 1x Trade"
               : "Max Leverage by Market Odds"}
           </h2>
-          <p className="text-[12px] text-[#57534E]">
+          <p className="text-[12px] text-ink-secondary">
             {tab === "payoff"
               ? "Hover or drag across 0%–100% · Your max loss is capped at posted margin"
               : "Adjust hours remaining to see how max leverage tapers down near close"}
           </p>
         </div>
 
-        <div className="editorial-well inline-flex rounded-xl p-0.5 text-[11px] font-semibold">
+        <div className="editorial-well inline-flex rounded-xl border border-border p-0.5 text-[11px] font-semibold">
           <button
             id={`${idPrefix}-tab-payoff`}
             type="button"
             onClick={() => setTab("payoff")}
             className={`min-h-[32px] rounded-lg px-2.5 transition-all ${
-              tab === "payoff" ? "bg-white text-[#141413] shadow-2xs" : "text-[#57534E]"
+              tab === "payoff"
+                ? "bg-surface-elevated text-ink shadow-2xs"
+                : "text-ink-secondary hover:text-ink"
             }`}
           >
             Payoff Preview
@@ -194,7 +187,9 @@ export function PerpPayoffAndEnvelopeChart({
             type="button"
             onClick={() => setTab("envelope")}
             className={`min-h-[32px] rounded-lg px-2.5 transition-all ${
-              tab === "envelope" ? "bg-white text-[#141413] shadow-2xs" : "text-[#57534E]"
+              tab === "envelope"
+                ? "bg-surface-elevated text-ink shadow-2xs"
+                : "text-ink-secondary hover:text-ink"
             }`}
           >
             Max Leverage
@@ -204,12 +199,12 @@ export function PerpPayoffAndEnvelopeChart({
 
       {/* Time-Remaining Preview Slider */}
       {tab === "envelope" ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2 text-[12px]">
-          <label htmlFor={`${idPrefix}-tau-slider`} className="font-semibold text-[#141413]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2 text-[12px]">
+          <label htmlFor={`${idPrefix}-tau-slider`} className="font-semibold text-ink">
             Hours Before Close
           </label>
-          <div className="flex flex-1 items-center gap-2.5 min-w-[180px]">
-            <span className="font-mono text-[10.5px] text-[#8A8680]">0h</span>
+          <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
+            <span className="font-mono text-[10.5px] text-ink-muted">0h</span>
             <input
               id={`${idPrefix}-tau-slider`}
               type="range"
@@ -220,17 +215,17 @@ export function PerpPayoffAndEnvelopeChart({
               onChange={(e) => setSimHoursToCutoff(Number(e.target.value))}
               className="editorial-range flex-1"
             />
-            <span className="font-mono text-[10.5px] text-[#8A8680]">48h+</span>
+            <span className="font-mono text-[10.5px] text-ink-muted">48h+</span>
           </div>
           <div className="flex items-center gap-2 font-mono text-[11.5px] tabular-nums">
-            <span className="font-bold text-[#0F766E]">
+            <span className="font-bold text-accent-text">
               {simHoursToCutoff == null ? "Live" : `${simHoursToCutoff}h left`}
             </span>
             {simHoursToCutoff != null ? (
               <button
                 type="button"
                 onClick={() => setSimHoursToCutoff(null)}
-                className="font-sans text-[11px] font-semibold text-[#425F9B] hover:underline"
+                className="font-sans text-[11px] font-semibold text-ink-sand hover:underline"
               >
                 Reset
               </button>
@@ -240,35 +235,32 @@ export function PerpPayoffAndEnvelopeChart({
       ) : null}
 
       {/* Scenario Readout Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 font-mono text-[12px] tabular-nums">
-        <span className="font-semibold text-[#141413]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/75 px-3 py-2 font-mono text-[12px] tabular-nums">
+        <span className="font-semibold text-ink">
           {hoverProb != null ? "If YES is" : "Entry YES"} {formatProbPct(inspectP, 1)}
         </span>
         {tab === "payoff" ? (
           <div className="flex flex-wrap items-center gap-3">
             <span>
               Perp ({model.leverage.toFixed(1)}x):{" "}
-              <strong
-                className={inspectPayoff.perpPnl >= 0 ? "text-[#0F766E]" : "text-[#B91C1C]"}
-              >
+              <strong className={inspectPayoff.perpPnl >= 0 ? "text-call" : "text-put"}>
                 {formatSignedUsdc(inspectPayoff.perpPnl)}
               </strong>
             </span>
-            <span className="text-[#57534E]">
+            <span className="text-ink-secondary">
               1x Trade:{" "}
-              <strong className="text-[#425F9B]">{formatSignedUsdc(inspectPayoff.spotPnl)}</strong>
+              <strong className="text-ink-sand">{formatSignedUsdc(inspectPayoff.spotPnl)}</strong>
             </span>
             {model.leverage > 1.001 ? (
-              <span className="text-[#B45309]">
+              <span className="text-put">
                 Liq: <strong>{formatProbPct(model.liqPrice, 1)}</strong>
               </span>
             ) : null}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[#0F766E]">
-              Max Leverage:{" "}
-              <strong>{inspectEnv.maxLeverage.toFixed(2)}x</strong>
+            <span className="text-accent-text">
+              Max Leverage: <strong>{inspectEnv.maxLeverage.toFixed(2)}x</strong>
             </span>
           </div>
         )}
@@ -292,9 +284,9 @@ export function PerpPayoffAndEnvelopeChart({
         onTouchEnd={() => setHoverProb(null)}
       >
         <defs>
-          <linearGradient id="perpFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0F766E" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#0F766E" stopOpacity="0.01" />
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2F6BFF" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#2F6BFF" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -306,7 +298,7 @@ export function PerpPayoffAndEnvelopeChart({
               y1={zeroY}
               x2={W - padR}
               y2={zeroY}
-              stroke="#D6D3CD"
+              stroke="var(--color-border-strong)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -314,7 +306,8 @@ export function PerpPayoffAndEnvelopeChart({
               x={padL - 6}
               y={zeroY + 4}
               textAnchor="end"
-              className="fill-[#8A8680] font-mono text-[10px]"
+              fill="var(--color-ink-muted)"
+              className="font-mono text-[10px]"
             >
               $0
             </text>
@@ -322,7 +315,8 @@ export function PerpPayoffAndEnvelopeChart({
               x={padL - 6}
               y={yOfPnl(payoffData.yHi * 0.9) + 4}
               textAnchor="end"
-              className="fill-[#0F766E] font-mono text-[10px]"
+              fill="var(--color-call)"
+              className="font-mono text-[10px]"
             >
               +{formatUsdc(payoffData.yHi * 0.9, 1)}
             </text>
@@ -330,12 +324,13 @@ export function PerpPayoffAndEnvelopeChart({
               x={padL - 6}
               y={yOfPnl(-model.marginUsdc) + 4}
               textAnchor="end"
-              className="fill-[#B91C1C] font-mono text-[10px]"
+              fill="var(--color-put)"
+              className="font-mono text-[10px]"
             >
               -{formatUsdc(model.marginUsdc, 1)}
             </text>
 
-            {/* Knockout barrier vertical marker */}
+            {/* Liquidation vertical marker */}
             {model.leverage > 1.001 && model.liqPrice > 0.01 && model.liqPrice < 0.99 ? (
               <g>
                 <line
@@ -343,7 +338,7 @@ export function PerpPayoffAndEnvelopeChart({
                   y1={padT}
                   x2={xOf(model.liqPrice)}
                   y2={H - padB}
-                  stroke="#B91C1C"
+                  stroke="var(--color-put)"
                   strokeWidth="1.25"
                   strokeDasharray="4 3"
                 />
@@ -352,31 +347,32 @@ export function PerpPayoffAndEnvelopeChart({
                   y={padT + 10}
                   textAnchor={model.liqPrice > 0.78 ? "end" : "start"}
                   dx={model.liqPrice > 0.78 ? -4 : 4}
-                  className="fill-[#B91C1C] font-mono text-[9.5px] font-semibold"
+                  fill="var(--color-put)"
+                  className="font-mono text-[9.5px] font-semibold"
                 >
                   Liq {formatProbPct(model.liqPrice, 0)}
                 </text>
               </g>
             ) : null}
 
-            {/* Area + Curves */}
-            <path d={areaPath} fill="url(#perpFill)" />
+            {/* Area + Curves (Electric Blue hero line + Sand baseline) */}
+            <path d={areaPath} fill={`url(#${gradId})`} />
             <path
               d={spotPath}
               fill="none"
-              stroke="#425F9B"
+              stroke="var(--color-ink-muted)"
               strokeWidth="1.6"
               strokeDasharray="5 4"
             />
-            <path d={perpPath} fill="none" stroke="#0F766E" strokeWidth="2.4" />
+            <path d={perpPath} fill="none" stroke="var(--color-accent)" strokeWidth="2.6" />
 
             {/* Entry dot */}
             <circle
               cx={xOf(model.entryMark)}
               cy={yOfPnl(0)}
               r="4"
-              fill="#FFFFFF"
-              stroke="#141413"
+              fill="var(--color-surface)"
+              stroke="var(--color-ink-sand)"
               strokeWidth="2"
             />
 
@@ -388,7 +384,7 @@ export function PerpPayoffAndEnvelopeChart({
                   y1={padT}
                   x2={xOf(hoverProb)}
                   y2={H - padB}
-                  stroke="#141413"
+                  stroke="var(--color-ink-sand)"
                   strokeWidth="1"
                   strokeOpacity="0.4"
                 />
@@ -396,16 +392,16 @@ export function PerpPayoffAndEnvelopeChart({
                   cx={xOf(hoverProb)}
                   cy={yOfPnl(inspectPayoff.perpPnl)}
                   r="4.5"
-                  fill="#0F766E"
-                  stroke="#FFFFFF"
+                  fill="var(--color-accent)"
+                  stroke="var(--color-surface)"
                   strokeWidth="1.5"
                 />
                 <circle
                   cx={xOf(hoverProb)}
                   cy={yOfPnl(inspectPayoff.spotPnl)}
                   r="3.5"
-                  fill="#425F9B"
-                  stroke="#FFFFFF"
+                  fill="var(--color-ink-muted)"
+                  stroke="var(--color-surface)"
                   strokeWidth="1.5"
                 />
               </g>
@@ -413,7 +409,7 @@ export function PerpPayoffAndEnvelopeChart({
           </>
         ) : (
           <>
-            {/* Horizontal grid lines for 1x, 3x, 5x */}
+            {/* Horizontal grid lines for 1x..5x */}
             {[1, 2, 3, 4, 5].map((lv) => (
               <g key={lv}>
                 <line
@@ -421,7 +417,7 @@ export function PerpPayoffAndEnvelopeChart({
                   y1={yOfLev(lv)}
                   x2={W - padR}
                   y2={yOfLev(lv)}
-                  stroke="#E7E5E0"
+                  stroke="var(--color-border)"
                   strokeWidth="1"
                   strokeDasharray={lv === 1 ? undefined : "3 3"}
                 />
@@ -429,29 +425,37 @@ export function PerpPayoffAndEnvelopeChart({
                   x={padL - 6}
                   y={yOfLev(lv) + 3.5}
                   textAnchor="end"
-                  className="fill-[#8A8680] font-mono text-[10px]"
+                  fill="var(--color-ink-muted)"
+                  className="font-mono text-[10px]"
                 >
                   {lv}x
                 </text>
               </g>
             ))}
 
-            {/* 48h+ ceiling curve, 12h compressed curve, and live market curve */}
+            {/* 48h+ ceiling curve, 12h curve, and Electric Blue live curve */}
             <path
               d={toEnvPath(envelopeData.full48h)}
               fill="none"
-              stroke="#C5C1B8"
+              stroke="var(--color-ink-muted)"
+              strokeOpacity={0.55}
               strokeWidth="1.4"
               strokeDasharray="4 4"
             />
             <path
               d={toEnvPath(envelopeData.mid12h)}
               fill="none"
-              stroke="#425F9B"
+              stroke="var(--color-ink-sand)"
+              strokeOpacity={0.75}
               strokeWidth="1.5"
               strokeDasharray="6 3"
             />
-            <path d={toEnvPath(envelopeData.live)} fill="none" stroke="#0F766E" strokeWidth="2.5" />
+            <path
+              d={toEnvPath(envelopeData.live)}
+              fill="none"
+              stroke="var(--color-accent)"
+              strokeWidth="2.6"
+            />
 
             {/* Active Market Dot */}
             <circle
@@ -465,8 +469,8 @@ export function PerpPayoffAndEnvelopeChart({
                 ).maxLeverage,
               )}
               r="5"
-              fill="#0F766E"
-              stroke="#FFFFFF"
+              fill="var(--color-accent)"
+              stroke="var(--color-surface)"
               strokeWidth="2"
             />
 
@@ -477,7 +481,7 @@ export function PerpPayoffAndEnvelopeChart({
                   y1={padT}
                   x2={xOf(hoverProb)}
                   y2={H - padB}
-                  stroke="#141413"
+                  stroke="var(--color-ink-sand)"
                   strokeWidth="1"
                   strokeOpacity="0.4"
                 />
@@ -485,8 +489,8 @@ export function PerpPayoffAndEnvelopeChart({
                   cx={xOf(hoverProb)}
                   cy={yOfLev(inspectEnv.maxLeverage)}
                   r="4.5"
-                  fill="#0F766E"
-                  stroke="#FFFFFF"
+                  fill="var(--color-accent)"
+                  stroke="var(--color-surface)"
                   strokeWidth="1.5"
                 />
               </g>
@@ -501,7 +505,8 @@ export function PerpPayoffAndEnvelopeChart({
             x={xOf(p)}
             y={H - 8}
             textAnchor="middle"
-            className="fill-[#8A8680] font-mono text-[10px]"
+            fill="var(--color-ink-muted)"
+            className="font-mono text-[10px]"
           >
             {Math.round(p * 100)}¢
           </text>
@@ -509,34 +514,34 @@ export function PerpPayoffAndEnvelopeChart({
       </svg>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 border-t border-[#E7E5E0]/70 pt-2.5 text-[11px] text-[#57534E]">
+      <div className="flex flex-wrap items-center gap-4 border-t border-border pt-2.5 text-[11px] text-ink-secondary">
         {tab === "payoff" ? (
           <>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
+              <span className="h-2 w-2 rounded-full bg-accent" />
               Perpetual ({model.leverage.toFixed(1)}x)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3 border-t-2 border-dashed border-[#425F9B]" />
+              <span className="h-0.5 w-3 border-t-2 border-dashed border-ink-muted" />
               1x Trade
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3 border-t-2 border-dashed border-[#B91C1C]" />
+              <span className="h-0.5 w-3 border-t-2 border-dashed border-put" />
               Liquidation Price
             </span>
           </>
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
+              <span className="h-2 w-2 rounded-full bg-accent" />
               Current Limit
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3 border-t-2 border-dashed border-[#425F9B]" />
+              <span className="h-0.5 w-3 border-t-2 border-dashed border-ink-sand" />
               12h Before Close
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-3 border-t-2 border-dashed border-[#C5C1B8]" />
+              <span className="h-0.5 w-3 border-t-2 border-dashed border-ink-muted" />
               48h+ Before Close (5x)
             </span>
           </>

@@ -303,15 +303,15 @@ export function OptionsTicket({
 
   return (
     <div className="space-y-4">
-      {/* Side Toggle: Buy Call | Buy Put */}
+      {/* Side Toggle: Distinct Call (Emerald) vs Put (Crimson) */}
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Option side">
         <button
           type="button"
           onClick={() => handleSideSwitch("call")}
           className={`min-h-[46px] rounded-xl border text-[13px] font-bold transition-all ${
             side === "call"
-              ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] shadow-2xs"
-              : "border-[#E7E5E0] bg-white text-[#57534E] hover:text-[#141413]"
+              ? "border-call bg-call-soft text-call shadow-2xs"
+              : "border-border bg-surface-elevated/60 text-ink-secondary hover:border-border-strong hover:text-ink"
           }`}
         >
           Buy Call (YES Up)
@@ -321,8 +321,8 @@ export function OptionsTicket({
           onClick={() => handleSideSwitch("put")}
           className={`min-h-[46px] rounded-xl border text-[13px] font-bold transition-all ${
             side === "put"
-              ? "border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C] shadow-2xs"
-              : "border-[#E7E5E0] bg-white text-[#57534E] hover:text-[#141413]"
+              ? "border-put bg-put-soft text-put shadow-2xs"
+              : "border-border bg-surface-elevated/60 text-ink-secondary hover:border-border-strong hover:text-ink"
           }`}
         >
           Buy Put (YES Down)
@@ -331,11 +331,11 @@ export function OptionsTicket({
 
       {/* Strike Selector */}
       {sideSeries.length === 0 ? (
-        <div className="rounded-2xl border border-[#B45309]/25 bg-[#FFFBEB] p-4 space-y-2.5 text-[13px]">
-          <p className="font-bold text-[#141413]">
+        <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4 text-[13px]">
+          <p className="font-bold text-ink">
             No {side === "call" ? "Call" : "Put"} Options Listed Yet
           </p>
-          <p className="text-[12px] text-[#57534E]">
+          <p className="text-[12px] text-ink-secondary">
             Enable 35¢ / 50¢ / 65¢ Call and Put options on this market in one click.
           </p>
           {network === "devnet" || programExecutable ? (
@@ -343,7 +343,7 @@ export function OptionsTicket({
               type="button"
               disabled={deployBusy}
               onClick={() => void handleDeployChainInline()}
-              className="inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D5E58] disabled:opacity-50"
+              className="btn-electric inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold disabled:opacity-50"
             >
               {deployBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -357,10 +357,10 @@ export function OptionsTicket({
       ) : (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-[#57534E]">
+            <span className="text-[13px] font-semibold text-ink-secondary">
               Strike &amp; Price
             </span>
-            <span className="text-[11px] font-medium text-[#8A8680]">Live offers</span>
+            <span className="text-[11px] font-medium text-ink-muted">Live offers</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {sideSeries.map((s) => {
@@ -377,15 +377,19 @@ export function OptionsTicket({
                   className={`flex min-h-[52px] flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition-all ${
                     active
                       ? side === "call"
-                        ? "border-[#0F766E] bg-[#F0FDFA] shadow-2xs"
-                        : "border-[#B91C1C] bg-[#FEF2F2] shadow-2xs"
-                      : "border-[#E7E5E0] bg-white hover:border-[#141413]/40"
+                        ? "border-call bg-call-soft shadow-2xs"
+                        : "border-put bg-put-soft shadow-2xs"
+                      : "border-border bg-surface-elevated/60 hover:border-border-strong"
                   }`}
                 >
-                  <span className="font-mono text-[13px] font-bold tabular-nums text-[#141413]">
+                  <span className="font-mono text-[13px] font-bold tabular-nums text-ink">
                     {formatStrikeCents(s.strikeBps)} {side === "call" ? "Call" : "Put"}
                   </span>
-                  <span className="font-mono text-[11px] tabular-nums text-[#57534E]">
+                  <span
+                    className={`font-mono text-[11px] font-semibold tabular-nums ${
+                      side === "call" ? "text-call" : "text-put"
+                    }`}
+                  >
                     {bestAsk != null ? formatCents(bestAsk, 1) : "Unavailable"}
                   </span>
                 </button>
@@ -415,36 +419,36 @@ export function OptionsTicket({
       {/* 2x2 Metrics Grid */}
       {preview && selectedSeries ? (
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Total Cost (Max Loss)</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#B91C1C]">
+          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
+            <p className="text-[11px] font-medium text-ink-muted">Total Cost (Max Loss)</p>
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-put">
               {formatUsdc(preview.totalCost)}
             </p>
-            <p className="font-mono text-[10px] tabular-nums text-[#8A8680]">
+            <p className="font-mono text-[10px] tabular-nums text-ink-muted">
               incl. {formatUsdc(preview.protocolFee, 3)} fee
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Break-Even YES</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
+          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
+            <p className="text-[11px] font-medium text-ink-muted">Break-Even YES</p>
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
               {formatProbPct(Math.min(1, Math.max(0, preview.breakeven)), 1)}
             </p>
-            <p className="font-mono text-[10px] tabular-nums text-[#8A8680]">
+            <p className="font-mono text-[10px] tabular-nums text-ink-muted">
               Avg {formatCents(preview.avgCostPerContract, 1)} / contract
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Max Payout</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#0F766E]">
+          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
+            <p className="text-[11px] font-medium text-ink-muted">Max Payout</p>
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-call">
               {formatUsdc(preview.maxPayout)}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
-            <p className="text-[11px] font-medium text-[#8A8680]">Max Return</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
+          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
+            <p className="text-[11px] font-medium text-ink-muted">Max Return</p>
+            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-accent-text">
               {preview.leverage.toFixed(2)}x
             </p>
           </div>
@@ -453,52 +457,52 @@ export function OptionsTicket({
 
       {/* Plain-English Outcome Summary */}
       {preview && selectedSeries ? (
-        <div className="rounded-xl border border-[#E7E5E0] bg-white px-3.5 py-2.5 text-[12px] leading-5 text-[#57534E]">
-          <p className="text-[11px] font-bold uppercase tracking-[0.03em] text-[#8A8680]">
+        <div className="rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-[12px] leading-5 text-ink-secondary">
+          <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink-muted">
             Outcome Summary
           </p>
           <p className="mt-1">
             Pay{" "}
-            <strong className="font-mono tabular-nums text-[#141413]">
+            <strong className="font-mono tabular-nums text-ink">
               {formatUsdc(preview.totalCost)}
             </strong>{" "}
             upfront.{" "}
             {side === "call" ? (
               <>
-                If YES reaches <strong className="font-mono text-[#0F766E]">100¢</strong>, payout is{" "}
-                <strong className="font-mono text-[#0F766E]">
+                If YES reaches <strong className="font-mono text-call">100¢</strong>, payout is{" "}
+                <strong className="font-mono text-call">
                   {formatUsdc(preview.maxPayout)}
                 </strong>{" "}
                 (net{" "}
-                <strong className="font-mono text-[#0F766E]">
+                <strong className="font-mono text-call">
                   +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))}
                 </strong>
                 ). Below{" "}
-                <strong className="font-mono text-[#141413]">
+                <strong className="font-mono text-ink">
                   {formatStrikeCents(selectedSeries.strikeBps)}
                 </strong>{" "}
                 at expiry, your loss is capped at{" "}
-                <strong className="font-mono text-[#B91C1C]">
+                <strong className="font-mono text-put">
                   {formatUsdc(preview.totalCost)}
                 </strong>
                 .
               </>
             ) : (
               <>
-                If YES drops to <strong className="font-mono text-[#0F766E]">0¢</strong>, payout is{" "}
-                <strong className="font-mono text-[#0F766E]">
+                If YES drops to <strong className="font-mono text-call">0¢</strong>, payout is{" "}
+                <strong className="font-mono text-call">
                   {formatUsdc(preview.maxPayout)}
                 </strong>{" "}
                 (net{" "}
-                <strong className="font-mono text-[#0F766E]">
+                <strong className="font-mono text-call">
                   +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))}
                 </strong>
                 ). Above{" "}
-                <strong className="font-mono text-[#141413]">
+                <strong className="font-mono text-ink">
                   {formatStrikeCents(selectedSeries.strikeBps)}
                 </strong>{" "}
                 at expiry, your loss is capped at{" "}
-                <strong className="font-mono text-[#B91C1C]">
+                <strong className="font-mono text-put">
                   {formatUsdc(preview.totalCost)}
                 </strong>
                 .
@@ -514,10 +518,10 @@ export function OptionsTicket({
         <div
           className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
             lifecycle.phase === "finalized"
-              ? "border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]"
+              ? "border-call-border bg-call-soft text-call"
               : lifecycle.phase === "tx_failed" || lifecycle.phase === "simulation_failed"
-                ? "border-[#B91C1C]/30 bg-[#FEF2F2] text-[#B91C1C]"
-                : "border-[#E7E5E0] bg-[#FAF9F6] text-[#141413]"
+                ? "border-put-border bg-put-soft text-put"
+                : "border-border bg-surface-muted text-ink"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -547,8 +551,8 @@ export function OptionsTicket({
         onClick={() => void handleSubmit()}
         className={`flex h-[52px] w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
           side === "call"
-            ? "bg-[#0F766E] hover:bg-[#0D5E58]"
-            : "bg-[#B91C1C] hover:bg-[#991B1B]"
+            ? "bg-call hover:bg-call-hover"
+            : "bg-put hover:bg-put-hover"
         }`}
       >
         {!activePubkey

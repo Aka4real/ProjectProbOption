@@ -161,10 +161,10 @@ export function PerpOrderTicket({
   };
 
   return (
-    <div className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
-      {/* Direction Switcher: Long YES | Short YES */}
+    <div className="editorial-card space-y-4 rounded-2xl p-4 md:p-5">
+      {/* Direction Switcher: Long YES (Emerald) | Short YES (Crimson) */}
       <div
-        className="editorial-well grid grid-cols-2 gap-1 rounded-xl p-1"
+        className="editorial-well grid grid-cols-2 gap-1 rounded-xl border border-border p-1"
         role="tablist"
         aria-label="Perpetual trade direction"
       >
@@ -176,8 +176,8 @@ export function PerpOrderTicket({
           onClick={() => setSide("long")}
           className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-1.5 transition-all ${
             side === "long"
-              ? "bg-white text-[#0F766E] shadow-2xs"
-              : "text-[#57534E] hover:text-[#141413]"
+              ? "bg-call-soft text-call shadow-2xs ring-1 ring-call-border"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
           <span className="inline-flex items-center gap-1 text-[13px] font-bold">
@@ -197,8 +197,8 @@ export function PerpOrderTicket({
           onClick={() => setSide("short")}
           className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-1.5 transition-all ${
             side === "short"
-              ? "bg-white text-[#B91C1C] shadow-2xs"
-              : "text-[#57534E] hover:text-[#141413]"
+              ? "bg-put-soft text-put shadow-2xs ring-1 ring-put-border"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
           <span className="inline-flex items-center gap-1 text-[13px] font-bold">
@@ -224,13 +224,13 @@ export function PerpOrderTicket({
       />
 
       {/* Leverage Slider */}
-      <div className="space-y-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5">
+      <div className="space-y-2 rounded-xl border border-border bg-surface-muted/75 p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="perp-leverage-slider" className="text-[12px] font-semibold text-[#141413]">
+          <label htmlFor="perp-leverage-slider" className="text-[12px] font-semibold text-ink">
             Leverage
           </label>
           <div className="flex items-center gap-1.5 font-mono tabular-nums">
-            <span className="text-[15px] font-bold text-[#0F766E]">
+            <span className="text-[15px] font-bold text-accent-text">
               {effectiveLev.toFixed(2)}x
             </span>
             <Badge tone="muted">MAX {levBreakdown.maxLeverage.toFixed(2)}x</Badge>
@@ -247,7 +247,7 @@ export function PerpOrderTicket({
           onChange={(e) => setRequestedLev(Number(e.target.value))}
           className="editorial-range w-full"
         />
-        <div className="flex items-center justify-between font-mono text-[10.5px] tabular-nums text-[#8A8680]">
+        <div className="flex items-center justify-between font-mono text-[10.5px] tabular-nums text-ink-muted">
           <span>1.0x (No Liq)</span>
           <span className="font-sans">Scales automatically near close</span>
           <span>{levBreakdown.maxLeverage.toFixed(1)}x</span>
@@ -255,13 +255,13 @@ export function PerpOrderTicket({
       </div>
 
       {/* Payout & Liquidation Safety Gauge */}
-      <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA]/55 p-3.5 space-y-3">
+      <div className="space-y-3 rounded-2xl border border-accent-border bg-accent-soft p-3.5">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#0F766E]">
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-accent-text">
             <ShieldCheck className="h-4 w-4" />
             Max Profit (100% Backed)
           </span>
-          <span className="font-mono text-[14px] font-bold tabular-nums text-[#0F766E]">
+          <span className="font-mono text-[14px] font-bold tabular-nums text-call">
             +{formatUsdc(maxProfitUsdc)}
           </span>
         </div>
@@ -270,21 +270,27 @@ export function PerpOrderTicket({
         {(() => {
           const entryPct = Math.round(market.markPrice * 1000) / 10;
           const liqPct = Math.round(liqPrice * 1000) / 10;
-          const cushionPts =
-            effectiveLev <= 1.001
-              ? 100
-              : Math.abs(entryPct - liqPct);
+          const cushionPts = effectiveLev <= 1.001 ? 100 : Math.abs(entryPct - liqPct);
           const healthTone =
             effectiveLev <= 1.001 || cushionPts >= 18
-              ? { label: effectiveLev <= 1.001 ? "No Liquidation" : "Wide Cushion", color: "text-[#0F766E] bg-[#F0FDFA] border-[#0F766E]/25" }
+              ? {
+                  label: effectiveLev <= 1.001 ? "No Liquidation" : "Wide Cushion",
+                  color: "text-call bg-call-soft border-call-border",
+                }
               : cushionPts >= 9
-                ? { label: "Moderate Cushion", color: "text-[#B45309] bg-[#FFFBEB] border-[#B45309]/25" }
-                : { label: "Tight Buffer", color: "text-[#B91C1C] bg-[#FEF2F2] border-[#B91C1C]/25" };
+                ? {
+                    label: "Moderate Cushion",
+                    color: "text-notice-text bg-notice-bg border-notice-border",
+                  }
+                : {
+                    label: "Tight Buffer",
+                    color: "text-put bg-put-soft border-put-border",
+                  };
 
           return (
-            <div className="rounded-xl border border-[#E7E5E0]/90 bg-white p-2.5 space-y-2">
+            <div className="space-y-2 rounded-xl border border-border bg-surface p-2.5">
               <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-[#57534E]">Liquidation Cushion</span>
+                <span className="font-semibold text-ink-secondary">Liquidation Cushion</span>
                 <span
                   className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${healthTone.color}`}
                 >
@@ -293,10 +299,10 @@ export function PerpOrderTicket({
                     : `${cushionPts.toFixed(1)} pts · ${healthTone.label}`}
                 </span>
               </div>
-              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#F3F2EE]">
+              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
                 {effectiveLev > 1.001 ? (
                   <div
-                    className="absolute top-0 bottom-0 bg-[#B91C1C]/25"
+                    className="absolute top-0 bottom-0 bg-put/30"
                     style={
                       side === "long"
                         ? { left: "0%", width: `${Math.max(2, liqPct)}%` }
@@ -306,7 +312,7 @@ export function PerpOrderTicket({
                 ) : null}
                 {effectiveLev > 1.001 ? (
                   <div
-                    className="absolute top-0 bottom-0 bg-[#0F766E]/30"
+                    className="absolute top-0 bottom-0 bg-accent/35"
                     style={
                       side === "long"
                         ? { left: `${liqPct}%`, width: `${Math.max(1, entryPct - liqPct)}%` }
@@ -316,18 +322,18 @@ export function PerpOrderTicket({
                 ) : null}
                 {effectiveLev > 1.001 ? (
                   <div
-                    className="absolute top-0 bottom-0 w-[2.5px] bg-[#B91C1C]"
+                    className="absolute top-0 bottom-0 w-[2.5px] bg-put"
                     style={{ left: `${Math.min(99, Math.max(1, liqPct))}%` }}
                   />
                 ) : null}
                 <div
-                  className="absolute top-0 bottom-0 w-[3px] rounded-full bg-[#141413]"
+                  className="absolute top-0 bottom-0 w-[3px] rounded-full bg-ink"
                   style={{ left: `${Math.min(99, Math.max(1, entryPct))}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between font-mono text-[10px] tabular-nums text-[#8A8680]">
+              <div className="flex items-center justify-between font-mono text-[10px] tabular-nums text-ink-muted">
                 <span>0%</span>
-                <span className="text-[#141413]">
+                <span className="text-ink">
                   Entry {entryPct.toFixed(1)}%
                   {effectiveLev > 1.001 ? ` · Liq ${liqPct.toFixed(1)}%` : ""}
                 </span>
@@ -337,39 +343,39 @@ export function PerpOrderTicket({
           );
         })()}
 
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E7E5E0]/90 bg-white p-2.5 font-mono tabular-nums">
+        <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface p-2.5 font-mono tabular-nums">
           <div>
-            <p className="font-sans text-[11px] text-[#8A8680]">Max Loss</p>
-            <p className="text-[14px] font-bold text-[#B91C1C]">-{formatUsdc(marginUsdc)}</p>
+            <p className="font-sans text-[11px] text-ink-muted">Max Loss</p>
+            <p className="text-[14px] font-bold text-put">-{formatUsdc(marginUsdc)}</p>
           </div>
           <div className="text-right">
-            <p className="font-sans text-[11px] text-[#8A8680]">Liquidation Price</p>
-            <p className="text-[14px] font-bold text-[#141413]">
+            <p className="font-sans text-[11px] text-ink-muted">Liquidation Price</p>
+            <p className="text-[14px] font-bold text-ink">
               {effectiveLev <= 1.001 ? "None (1x)" : formatProbPct(liqPrice, 1)}
             </p>
           </div>
         </div>
 
-        <div className="space-y-1 text-[12px] text-[#57534E]">
+        <div className="space-y-1 text-[12px] text-ink-secondary">
           <div className="flex items-center justify-between">
             <span>Position Size</span>
-            <span className="font-mono font-semibold tabular-nums text-[#141413]">
+            <span className="font-mono font-semibold tabular-nums text-ink">
               {qtyContracts.toFixed(2)} {side === "long" ? "YES" : "SHORT"} contracts
             </span>
           </div>
           <div className="flex items-center justify-between">
             <span>Liquidity Fee</span>
-            <span className="font-mono tabular-nums text-[#141413]">
+            <span className="font-mono tabular-nums text-ink">
               {formatUsdc(jumpRiskFeeUsdc, 3)}
             </span>
           </div>
           <div className="flex items-center justify-between">
             <span>Trading Fee (0.10%)</span>
-            <span className="font-mono tabular-nums text-[#141413]">
+            <span className="font-mono tabular-nums text-ink">
               {formatUsdc(takerFeeUsdc, 3)}
             </span>
           </div>
-          <div className="flex items-center justify-between border-t border-[#E7E5E0]/80 pt-1 font-semibold text-[#141413]">
+          <div className="flex items-center justify-between border-t border-border pt-1 font-semibold text-ink">
             <span>Total Cost</span>
             <span className="font-mono tabular-nums">{formatUsdc(totalRequiredUsdc)}</span>
           </div>
@@ -378,8 +384,8 @@ export function PerpOrderTicket({
 
       {/* Inline Warnings / Activation Prompt */}
       {!market.deployedOnChain ? (
-        <div className="rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] p-3.5 space-y-2.5 text-[12px] text-[#57534E]">
-          <p className="font-semibold text-[#141413]">
+        <div className="space-y-2.5 rounded-xl border border-notice-border bg-notice-bg p-3.5 text-[12px] text-ink-secondary">
+          <p className="font-semibold text-ink">
             {perpProgramExecutable
               ? "Perpetual Trading Not Active Yet"
               : "Perpetual Trading Coming Soon"}
@@ -402,7 +408,7 @@ export function PerpOrderTicket({
                   onLifecycle: setLifecycle,
                 }).catch(() => {});
               }}
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D5E58] disabled:opacity-50"
+              className="btn-electric inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
               {isBusy ? lifecycle.label : "Activate Market ($100 Liquidity)"}
@@ -410,17 +416,18 @@ export function PerpOrderTicket({
           ) : null}
         </div>
       ) : exceedsMainnetCap ? (
-        <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] p-3 text-[12px] text-[#B45309]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-xl border border-notice-border bg-notice-bg p-3 text-[12px] text-notice-text">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" />
           <span>
-            Mainnet orders are capped at <span className="font-mono">${capabilities.maxNotionalUsdc}</span>{" "}
-            size per trade. Reduce margin or leverage to stay within{" "}
+            Mainnet orders are capped at{" "}
+            <span className="font-mono">${capabilities.maxNotionalUsdc}</span> size per trade.
+            Reduce margin or leverage to stay within{" "}
             <span className="font-mono">{capabilities.maxNotionalUsdc}</span> contracts.
           </span>
         </div>
       ) : exceedsFreeLp ? (
-        <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] p-3 text-[12px] text-[#B45309]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-xl border border-notice-border bg-notice-bg p-3 text-[12px] text-notice-text">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" />
           <span>
             Max payout (<span className="font-mono">{formatUsdc(maxProfitUsdc)}</span>) exceeds
             available pool liquidity (<span className="font-mono">{formatUsdc(freeLpUsdc)}</span>).
@@ -434,12 +441,12 @@ export function PerpOrderTicket({
         <div
           className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
             lifecycle.phase === "finalized"
-              ? "border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]"
+              ? "border-call-border bg-call-soft text-call"
               : lifecycle.phase === "tx_failed" ||
                   lifecycle.phase === "simulation_failed" ||
                   lifecycle.phase === "quote_error"
-                ? "border-[#B91C1C]/30 bg-[#FEF2F2] text-[#B91C1C]"
-                : "border-[#E7E5E0] bg-[#FAF9F6] text-[#141413]"
+                ? "border-put-border bg-put-soft text-put"
+                : "border-border bg-surface-muted text-ink"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -467,7 +474,7 @@ export function PerpOrderTicket({
       ) : null}
 
       {/* Risk Disclosure */}
-      <p className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 text-[11px] leading-4 text-[#57534E]">
+      <p className="rounded-xl border border-notice-border bg-notice-bg/75 px-3 py-2 text-[11px] leading-4 text-ink-secondary">
         Isolated margin: your maximum loss is the margin you post. Open positions settle
         automatically without penalty 2 hours before the event ends.
       </p>
@@ -480,8 +487,8 @@ export function PerpOrderTicket({
         onClick={() => void handleOpen()}
         className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-bold text-white transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
           side === "long"
-            ? "bg-[#0F766E] hover:bg-[#0D5E58]"
-            : "bg-[#B91C1C] hover:bg-[#991B1B]"
+            ? "bg-call hover:bg-call-hover"
+            : "bg-put hover:bg-put-hover"
         }`}
       >
         {!activePubkey

@@ -136,10 +136,10 @@ export function SolvencyProofGrid() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#141413]">
+          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
             Options Reserves
           </h2>
-          <p className="text-[13px] text-[#57534E]">
+          <p className="text-[13px] text-ink-secondary">
             Live balances held on Solana backing every active Call and Put option.
           </p>
         </div>
@@ -161,12 +161,9 @@ export function SolvencyProofGrid() {
       {/* 4 Clean Reserve Cards */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {summary.checks.map((c) => (
-          <div
-            key={c.id}
-            className="editorial-card rounded-2xl p-4 space-y-3"
-          >
+          <div key={c.id} className="editorial-card space-y-3 rounded-2xl p-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14px] font-semibold text-[#141413]">{c.title}</h3>
+              <h3 className="text-[14px] font-semibold text-ink">{c.title}</h3>
               <Badge tone={c.solvent ? "brand" : "danger"}>
                 {c.solvent ? (
                   <>
@@ -178,18 +175,18 @@ export function SolvencyProofGrid() {
               </Badge>
             </div>
 
-            <p className="text-[12px] leading-4 text-[#57534E]">{c.subtitle}</p>
+            <p className="text-[12px] leading-4 text-ink-secondary">{c.subtitle}</p>
 
-            <div className="space-y-1 border-t border-[#E7E5E0] pt-2.5 text-[12px]">
+            <div className="space-y-1 border-t border-border pt-2.5 text-[12px]">
               <div className="flex items-center justify-between">
-                <span className="text-[#8A8680]">Locked</span>
-                <span className="font-mono font-semibold tabular-nums text-[#0F766E]">
+                <span className="text-ink-muted">Locked</span>
+                <span className="font-mono font-semibold tabular-nums text-accent-text">
                   {c.actual}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#8A8680]">Required</span>
-                <span className="font-mono tabular-nums text-[#141413]">{c.required}</span>
+                <span className="text-ink-muted">Required</span>
+                <span className="font-mono tabular-nums text-ink-sand">{c.required}</span>
               </div>
             </div>
           </div>
@@ -199,13 +196,13 @@ export function SolvencyProofGrid() {
       {/* Per-Option Reserve Accounts Table */}
       {summary.rows.length > 0 ? (
         <div className="editorial-card rounded-2xl p-4 md:p-5">
-          <h3 className="text-[14px] font-semibold text-[#141413] mb-3">
+          <h3 className="mb-3 text-[14px] font-semibold text-ink">
             Reserve Balances by Option
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead>
-                <tr className="border-b border-[#E7E5E0] text-[#8A8680]">
+                <tr className="border-b border-border text-ink-muted">
                   <th className="py-2 pr-3 font-medium">Option</th>
                   <th className="py-2 px-3 font-medium">Locked / Required</th>
                   <th className="py-2 px-3 font-medium">Ready to Claim</th>
@@ -213,24 +210,24 @@ export function SolvencyProofGrid() {
                   <th className="py-2 pl-3 text-right font-medium">Verify</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7E5E0]/70">
+              <tbody className="divide-y divide-border/70">
                 {summary.rows.map((r) => (
                   <tr key={r.seriesPda}>
                     <td className="py-2.5 pr-3">
                       <div className="flex items-center gap-2">
-                        <Badge tone={r.side === "call" ? "brand" : "danger"}>
+                        <Badge tone={r.side === "call" ? "call" : "put"}>
                           {r.side === "call" ? "CALL" : "PUT"} {formatStrikeCents(r.strikeBps)}
                         </Badge>
-                        <span className="hidden max-w-[200px] truncate text-[#57534E] md:inline">
+                        <span className="hidden max-w-[200px] truncate text-ink-secondary md:inline">
                           {r.marketQuestion}
                         </span>
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#141413]">
-                      <span className="font-semibold text-[#0F766E]">{r.lockedLabel}</span>
-                      <span className="text-[#8A8680]"> / {r.requiredLabel}</span>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-ink">
+                      <span className="font-semibold text-accent-text">{r.lockedLabel}</span>
+                      <span className="text-ink-muted"> / {r.requiredLabel}</span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono tabular-nums text-[#141413]">
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-ink-sand">
                       {r.settlementLabel}
                     </td>
                     <td className="py-2.5 px-3">
@@ -243,7 +240,7 @@ export function SolvencyProofGrid() {
                         href={solscanAccountUrl(r.collateralVault, network)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline"
+                        className="inline-flex items-center gap-1 font-semibold text-accent-text hover:underline"
                       >
                         Solscan
                         <ExternalLink className="h-3 w-3" />

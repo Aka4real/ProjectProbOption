@@ -74,7 +74,6 @@ export function MarketSelectorSheet({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("All");
 
-  // Permissionless "+ List Market" Studio State
   const [listMode, setListMode] = useState<"import" | "create">("import");
   const [pdaInput, setPdaInput] = useState("");
   const [pdaInspectBusy, setPdaInspectBusy] = useState(false);
@@ -93,21 +92,18 @@ export function MarketSelectorSheet({
     existingSeriesCount: number;
   } | null>(null);
 
-  // Live On-Chain $PREDICT Scanner State
   const [discoveredItems, setDiscoveredItems] = useState<DiscoveredPredictMarketItem[]>([]);
   const [totalActivePredict, setTotalActivePredict] = useState<number>(0);
   const [scanningPredict, setScanningPredict] = useState(false);
   const [scannerQuery, setScannerQuery] = useState("");
   const [scannerCat, setScannerCat] = useState<(typeof CATEGORIES)[number]>("All");
 
-  // Create Brand-New $PREDICT Market State
   const [newQuestion, setNewQuestion] = useState("");
   const [newCategory, setNewCategory] = useState<MarketCategory>("Tech");
   const [newInitialProbPct, setNewInitialProbPct] = useState(50);
-  const [newDurationHours, setNewDurationHours] = useState(168); // 7 days
+  const [newDurationHours, setNewDurationHours] = useState(168);
   const [newDepositUsdc, setNewDepositUsdc] = useState("80");
 
-  // Chain Configuration State
   const [chainPreset, setChainPreset] = useState<"full" | "atm" | "custom">("full");
   const [customStrikeCents, setCustomStrikeCents] = useState("50");
   const [categoryOverride, setCategoryOverride] = useState<MarketCategory>("Crypto");
@@ -124,7 +120,6 @@ export function MarketSelectorSheet({
     }
   }, [app.marketSelectorTab, initialTab, isOpen]);
 
-  // Trigger on-chain $PREDICT scan when user opens the "+ List Market" tab
   useEffect(() => {
     if (!isOpen || tab !== "list") return;
     let mounted = true;
@@ -145,7 +140,6 @@ export function MarketSelectorSheet({
     };
   }, [app, isOpen, tab]);
 
-  // Live PDA Inspector whenever user pastes or selects a $PREDICT Market PDA
   useEffect(() => {
     const trimmed = pdaInput.trim();
     if (!trimmed) {
@@ -218,7 +212,6 @@ export function MarketSelectorSheet({
     };
   }, [app.network, app.sdk, pdaInput]);
 
-  // Category counts for Explore tab
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { All: 0, Crypto: 0, Macro: 0, Tech: 0, Sports: 0 };
     const sourceList = venue === "predict-pm-amm" ? markets : app.kalshiMarkets;
@@ -267,7 +260,6 @@ export function MarketSelectorSheet({
     });
   }, [discoveredItems, scannerCat, scannerQuery]);
 
-  // Compute target strikes & live estimate preview for "+ Add Market"
   const activePreviewSpot =
     listMode === "import" ? (inspectedMarket?.spotYes ?? 0.5) : newInitialProbPct / 100;
 
@@ -353,7 +345,7 @@ export function MarketSelectorSheet({
         }, 650);
       }
     } catch {
-      // error state surfaced inside deployLifecycle & toast
+      // error surfaced inside deployLifecycle & toast
     }
   };
 
@@ -374,8 +366,8 @@ export function MarketSelectorSheet({
           onClick={() => setTab(tab === "browse" ? "list" : "browse")}
           className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-semibold transition-colors ${
             tab === "list"
-              ? "border border-[#E7E5E0] bg-[#FAF9F6] text-[#141413] hover:bg-[#F3F2EE]"
-              : "bg-[#0F766E] text-white hover:bg-[#0D5E58]"
+              ? "border border-border bg-surface-muted text-ink hover:border-border-strong"
+              : "btn-electric"
           }`}
         >
           {tab === "browse" ? (
@@ -395,7 +387,7 @@ export function MarketSelectorSheet({
       {tab === "browse" ? (
         <div className="space-y-4">
           {/* Venue Source Selector */}
-          <div className="editorial-well grid grid-cols-1 gap-1 rounded-xl p-1 sm:grid-cols-2">
+          <div className="editorial-well grid grid-cols-1 gap-1 rounded-xl border border-border p-1 sm:grid-cols-2">
             {(["predict-pm-amm", "dflow-kalshi"] as const).map((v) => {
               const desc = VENUE_ADAPTER_DESCRIPTORS[v];
               const active = venue === v;
@@ -407,24 +399,24 @@ export function MarketSelectorSheet({
                   onClick={() => setVenue(v)}
                   className={`flex min-h-[48px] items-center justify-between gap-2 rounded-lg px-3.5 py-2 text-left transition-all ${
                     active
-                      ? "bg-white text-[#141413] shadow-2xs"
-                      : "text-[#57534E] hover:text-[#141413]"
+                      ? "bg-surface-elevated text-ink shadow-2xs"
+                      : "text-ink-secondary hover:text-ink"
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[13px] font-bold">{desc.shortLabel}</span>
-                      <Badge tone={v === "predict-pm-amm" ? "brand" : "info"}>
+                      <Badge tone={v === "predict-pm-amm" ? "call" : "brand"}>
                         {v === "predict-pm-amm" ? "LIVE" : "PREVIEW"}
                       </Badge>
                     </div>
-                    <p className="truncate text-[11px] text-[#8A8680]">
+                    <p className="truncate text-[11px] text-ink-muted">
                       {v === "predict-pm-amm"
                         ? "Live trading · Protected bets, options & perps"
                         : "Live Kalshi probabilities · Indicative option prices"}
                     </p>
                   </div>
-                  <span className="font-mono text-[12px] font-semibold tabular-nums text-[#57534E]">
+                  <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-secondary">
                     {count}
                   </span>
                 </button>
@@ -434,8 +426,8 @@ export function MarketSelectorSheet({
 
           {/* Search + Quick "+ Add Market" CTA */}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="editorial-well flex min-h-[44px] flex-1 items-center gap-2 rounded-xl border border-[#E7E5E0] px-3.5 focus-within:border-[#0F766E] focus-within:bg-white">
-              <Search className="h-4 w-4 shrink-0 text-[#8A8680]" />
+            <div className="editorial-well flex min-h-[44px] flex-1 items-center gap-2 rounded-xl border border-border px-3.5 focus-within:border-accent focus-within:bg-surface">
+              <Search className="h-4 w-4 shrink-0 text-ink-muted" />
               <input
                 id="market-explorer-search"
                 type="text"
@@ -447,7 +439,7 @@ export function MarketSelectorSheet({
                     : "Search live Kalshi events..."
                 }
                 aria-label="Search prediction markets"
-                className="w-full bg-transparent py-2 text-[14px] text-[#141413] placeholder:text-[#8A8680] focus:outline-none"
+                className="w-full bg-transparent py-2 text-[14px] text-ink placeholder:text-ink-muted focus:outline-none"
               />
             </div>
 
@@ -455,7 +447,7 @@ export function MarketSelectorSheet({
               <button
                 type="button"
                 onClick={() => setTab("list")}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] px-4 text-[13px] font-semibold text-[#0F766E] transition-colors hover:bg-[#0F766E] hover:text-white"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-accent-border bg-accent-soft px-4 text-[13px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-white"
               >
                 <Plus className="h-4 w-4" />
                 Add Market
@@ -475,14 +467,14 @@ export function MarketSelectorSheet({
                   onClick={() => setCategory(cat)}
                   className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
                     active
-                      ? "bg-[#141413] text-white"
-                      : "border border-[#E7E5E0] bg-white text-[#57534E] hover:border-[#141413]/40 hover:text-[#141413]"
+                      ? "bg-contrast text-contrast-ink"
+                      : "border border-border bg-surface text-ink-secondary hover:border-border-strong hover:text-ink"
                   }`}
                 >
                   <span>{cat}</span>
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      active ? "text-white/80" : "text-[#8A8680]"
+                      active ? "opacity-75" : "text-ink-muted"
                     }`}
                   >
                     {cnt}
@@ -495,17 +487,15 @@ export function MarketSelectorSheet({
           {/* Venue 1: Live Predict Markets */}
           {venue === "predict-pm-amm" ? (
             filteredPredictMarkets.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center space-y-3">
-                <p className="text-[14px] font-semibold text-[#141413]">
-                  No matching markets found
-                </p>
-                <p className="text-[12px] text-[#57534E]">
+              <div className="space-y-3 rounded-2xl border border-dashed border-border bg-surface-muted/50 p-6 text-center">
+                <p className="text-[14px] font-semibold text-ink">No matching markets found</p>
+                <p className="text-[12px] text-ink-secondary">
                   Clear your search filter or add a new prediction market in one click.
                 </p>
                 <button
                   type="button"
                   onClick={() => setTab("list")}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white hover:bg-[#0D5E58]"
+                  className="btn-electric inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold"
                 >
                   <Plus className="h-4 w-4" />
                   Add Market
@@ -527,8 +517,8 @@ export function MarketSelectorSheet({
                       key={m.id}
                       className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
                         selected
-                          ? "border-[#0F766E] bg-[#F0FDFA]/55"
-                          : "border-[#E7E5E0] bg-white hover:border-[#0F766E]/60 hover:bg-[#FAF9F6]/60"
+                          ? "border-accent bg-accent-soft"
+                          : "border-border bg-surface hover:border-border-strong"
                       }`}
                     >
                       <button
@@ -537,7 +527,7 @@ export function MarketSelectorSheet({
                           handleSelect(m.id);
                           handleClose();
                         }}
-                        className="w-full text-left space-y-3"
+                        className="w-full space-y-3 text-left"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -551,21 +541,21 @@ export function MarketSelectorSheet({
                             )}
                           </div>
                           {selected ? (
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-white">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-white">
                               <Check className="h-3.5 w-3.5" />
                             </span>
                           ) : null}
                         </div>
 
-                        <p className="text-[15px] font-bold leading-5 text-[#141413] line-clamp-2">
+                        <p className="line-clamp-2 text-[15px] font-bold leading-5 text-ink">
                           {m.question}
                         </p>
 
                         <ProbabilityMeter spotYes={m.spotYes} compact />
                       </button>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E7E5E0]/80 pt-2.5 text-[11px]">
-                        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#8A8680]">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px]">
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-ink-muted">
                           <Clock className="h-3 w-3" />
                           {nextExpiry > 0
                             ? `Expires ${formatCountdown(nextExpiry)}`
@@ -581,7 +571,7 @@ export function MarketSelectorSheet({
                               handleSelect(m.id);
                               handleClose();
                             }}
-                            className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:underline"
+                            className="inline-flex items-center gap-1 font-semibold text-accent-text hover:underline"
                           >
                             Trade <ArrowRight className="h-3 w-3" />
                           </button>
@@ -593,7 +583,7 @@ export function MarketSelectorSheet({
                               setListMode("import");
                               setTab("list");
                             }}
-                            className="inline-flex items-center gap-1 font-semibold text-[#B45309] hover:underline"
+                            className="inline-flex items-center gap-1 font-semibold text-accent-text hover:underline"
                           >
                             Enable Options <ArrowRight className="h-3 w-3" />
                           </button>
@@ -607,15 +597,15 @@ export function MarketSelectorSheet({
           ) : (
             /* Venue 2: Live Kalshi Feed Preview */
             <div className="space-y-3">
-              <div className="rounded-xl border border-[#425F9B]/25 bg-[#EAF0FA]/60 px-4 py-3 text-[12px] leading-5 text-[#141413]">
+              <div className="rounded-xl border border-accent-border bg-accent-soft px-4 py-3 text-[12px] leading-5 text-ink">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#425F9B]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-accent-text">
                     <Globe className="h-4 w-4" />
                     Live Kalshi Event Feed
                   </span>
-                  <Badge tone="info">VIEW ONLY</Badge>
+                  <Badge tone="brand">VIEW ONLY</Badge>
                 </div>
-                <p className="mt-1 text-[#57534E]">
+                <p className="mt-1 text-ink-secondary">
                   Live event odds from Kalshi with estimated Call and Put option prices. Direct
                   trading coming soon.
                 </p>
@@ -626,12 +616,12 @@ export function MarketSelectorSheet({
                   {[0, 1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className="h-40 animate-pulse rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6]"
+                      className="h-40 animate-pulse rounded-2xl border border-border bg-surface-muted"
                     />
                   ))}
                 </div>
               ) : filteredKalshiMarkets.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#E7E5E0] bg-[#FAF9F6] p-6 text-center text-[13px] text-[#57534E]">
+                <div className="rounded-2xl border border-dashed border-border bg-surface-muted/50 p-6 text-center text-[13px] text-ink-secondary">
                   No Kalshi events matched your filter right now.
                 </div>
               ) : (
@@ -639,32 +629,35 @@ export function MarketSelectorSheet({
                   {filteredKalshiMarkets.map((km) => (
                     <div
                       key={km.id}
-                      className="rounded-2xl border border-[#E7E5E0] bg-white p-4 space-y-3"
+                      className="space-y-3 rounded-2xl border border-border bg-surface p-4"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge tone="info">Kalshi</Badge>
+                          <Badge tone="brand">Kalshi</Badge>
                           <Badge tone="muted">{km.category}</Badge>
                         </div>
-                        <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
+                        <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                           {km.ticker}
                         </span>
                       </div>
 
-                      <p className="text-[14px] font-bold leading-5 text-[#141413] line-clamp-2">
+                      <p className="line-clamp-2 text-[14px] font-bold leading-5 text-ink">
                         {km.question}
                       </p>
 
                       <ProbabilityMeter spotYes={km.spotYes} compact />
 
-                      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#FAF9F6] p-2 text-center font-mono text-[11px] tabular-nums">
+                      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-muted p-2 text-center font-mono text-[11px] tabular-nums">
                         {km.indicativeChain.map((c) => (
-                          <div key={c.strikeBps} className="rounded-lg bg-white px-2 py-1 border border-[#E7E5E0]/70">
-                            <p className="font-semibold text-[#141413]">
+                          <div
+                            key={c.strikeBps}
+                            className="rounded-lg border border-border bg-surface px-2 py-1"
+                          >
+                            <p className="font-semibold text-ink-sand">
                               {formatStrikeCents(c.strikeBps)} Strike
                             </p>
-                            <p className="text-[#0F766E]">Call {formatCents(c.bvnCallUsdc, 1)}</p>
-                            <p className="text-[#B91C1C]">Put {formatCents(c.bvnPutUsdc, 1)}</p>
+                            <p className="text-call">Call {formatCents(c.bvnCallUsdc, 1)}</p>
+                            <p className="text-put">Put {formatCents(c.bvnPutUsdc, 1)}</p>
                           </div>
                         ))}
                       </div>
@@ -679,19 +672,19 @@ export function MarketSelectorSheet({
         /* TAB 2: ADD OR CREATE A MARKET */
         <div className="space-y-5">
           {/* Sub-mode Switcher */}
-          <div className="editorial-well grid grid-cols-2 gap-1 rounded-xl p-1">
+          <div className="editorial-well grid grid-cols-2 gap-1 rounded-xl border border-border p-1">
             <button
               type="button"
               onClick={() => setListMode("import")}
               className={`min-h-[44px] rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all ${
                 listMode === "import"
-                  ? "bg-white text-[#141413] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-ink shadow-2xs"
+                  : "text-ink-secondary hover:text-ink"
               }`}
             >
               Import Existing Market
               {totalActivePredict > 0 ? (
-                <span className="ml-1.5 font-mono text-[11px] text-[#0F766E]">
+                <span className="ml-1.5 font-mono text-[11px] text-accent-text">
                   ({totalActivePredict} live)
                 </span>
               ) : null}
@@ -701,8 +694,8 @@ export function MarketSelectorSheet({
               onClick={() => setListMode("create")}
               className={`min-h-[44px] rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all ${
                 listMode === "create"
-                  ? "bg-white text-[#141413] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-ink shadow-2xs"
+                  : "text-ink-secondary hover:text-ink"
               }`}
             >
               Create New Market
@@ -716,35 +709,33 @@ export function MarketSelectorSheet({
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="list-market-pda-input"
-                    className="text-[13px] font-semibold text-[#141413]"
+                    className="text-[13px] font-semibold text-ink"
                   >
                     Paste a Market Address
                   </label>
-                  <span className="text-[11px] text-[#8A8680]">
-                    Open listing
-                  </span>
+                  <span className="text-[11px] text-ink-muted">Open listing</span>
                 </div>
-                <div className="editorial-well flex min-h-[46px] items-center gap-2 rounded-xl border border-[#E7E5E0] px-3.5 focus-within:border-[#0F766E] focus-within:bg-white">
+                <div className="editorial-well flex min-h-[46px] items-center gap-2 rounded-xl border border-border px-3.5 focus-within:border-accent focus-within:bg-surface">
                   <input
                     id="list-market-pda-input"
                     type="text"
                     value={pdaInput}
                     onChange={(e) => setPdaInput(e.target.value)}
                     placeholder="Paste market address or pick one below..."
-                    className="w-full bg-transparent py-2 font-mono text-[13px] text-[#141413] placeholder:text-[#8A8680] focus:outline-none"
+                    className="w-full bg-transparent py-2 font-mono text-[13px] text-ink placeholder:text-ink-muted focus:outline-none"
                   />
                   {pdaInspectBusy ? (
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0F766E]" />
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent-text" />
                   ) : null}
                 </div>
                 {pdaInspectError ? (
-                  <p className="text-[12px] font-medium text-[#B91C1C]">{pdaInspectError}</p>
+                  <p className="text-[12px] font-medium text-put">{pdaInspectError}</p>
                 ) : null}
               </div>
 
               {/* Verified Market Preview Card */}
               {inspectedMarket ? (
-                <div className="rounded-2xl border border-[#0F766E]/30 bg-[#F0FDFA]/70 p-4 space-y-3">
+                <div className="space-y-3 rounded-2xl border border-accent-border bg-accent-soft p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone="brand">
@@ -752,7 +743,7 @@ export function MarketSelectorSheet({
                       </Badge>
                       <Badge tone="muted">{inspectedMarket.category}</Badge>
                       {inspectedMarket.existingSeriesCount > 0 ? (
-                        <Badge tone="info">
+                        <Badge tone="call">
                           {inspectedMarket.existingSeriesCount} OPTIONS LIVE
                         </Badge>
                       ) : null}
@@ -761,39 +752,39 @@ export function MarketSelectorSheet({
                       href={solscanAccountUrl(inspectedMarket.marketPda, app.network)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#0F766E] hover:underline"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-accent-text hover:underline"
                     >
                       Solscan <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
 
-                  <p className="text-[15px] font-bold text-[#141413]">{inspectedMarket.question}</p>
+                  <p className="text-[15px] font-bold text-ink">{inspectedMarket.question}</p>
 
-                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-white p-2.5 font-mono text-[12px] tabular-nums border border-[#E7E5E0]">
+                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface p-2.5 font-mono text-[12px] tabular-nums">
                     <div>
-                      <span className="text-[10px] font-sans font-medium text-[#8A8680]">
+                      <span className="font-sans text-[10px] font-medium text-ink-muted">
                         YES Chance
                       </span>
-                      <p className="font-semibold text-[#0F766E]">
+                      <p className="font-semibold text-call">
                         {formatProbPct(inspectedMarket.spotYes, 1)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] font-sans font-medium text-[#8A8680]">
+                      <span className="font-sans text-[10px] font-medium text-ink-muted">
                         Closes In
                       </span>
-                      <p className="font-semibold text-[#141413]">
+                      <p className="font-semibold text-ink">
                         {formatCountdown(inspectedMarket.endTs)}
                       </p>
                     </div>
                   </div>
 
                   {!inspectedMarket.collateralValid ? (
-                    <p className="text-[12px] font-semibold text-[#B91C1C]">
+                    <p className="text-[12px] font-semibold text-put">
                       This market uses an unsupported settlement currency.
                     </p>
                   ) : inspectedMarket.resolvedOrExpired ? (
-                    <p className="text-[12px] font-semibold text-[#B91C1C]">
+                    <p className="text-[12px] font-semibold text-put">
                       This market has already ended. Choose an active market below.
                     </p>
                   ) : null}
@@ -801,13 +792,13 @@ export function MarketSelectorSheet({
               ) : null}
 
               {/* Live Market Directory */}
-              <div className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
+              <div className="space-y-3 rounded-2xl border border-border bg-surface-muted/60 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-[13px] font-bold text-[#141413]">
+                    <p className="text-[13px] font-bold text-ink">
                       Or Choose From Active Markets
                     </p>
-                    <p className="text-[11px] text-[#57534E]">
+                    <p className="text-[11px] text-ink-secondary">
                       Tap any active market to enable options on it
                     </p>
                   </div>
@@ -824,7 +815,7 @@ export function MarketSelectorSheet({
                         })
                         .finally(() => setScanningPredict(false));
                     }}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#E7E5E0] bg-white px-2.5 text-[11px] font-semibold text-[#57534E] hover:text-[#141413]"
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-border bg-surface px-2.5 text-[11px] font-semibold text-ink-secondary hover:text-ink"
                   >
                     <RefreshCw className={`h-3 w-3 ${scanningPredict ? "animate-spin" : ""}`} />
                     Refresh
@@ -832,14 +823,14 @@ export function MarketSelectorSheet({
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="flex min-h-[38px] flex-1 items-center gap-2 rounded-xl border border-[#E7E5E0] bg-white px-3">
-                    <Search className="h-3.5 w-3.5 text-[#8A8680]" />
+                  <div className="flex min-h-[38px] flex-1 items-center gap-2 rounded-xl border border-border bg-surface px-3">
+                    <Search className="h-3.5 w-3.5 text-ink-muted" />
                     <input
                       type="text"
                       value={scannerQuery}
                       onChange={(e) => setScannerQuery(e.target.value)}
                       placeholder="Filter active markets (e.g. ETH, Fed, Arsenal)..."
-                      className="w-full bg-transparent text-[12px] text-[#141413] placeholder:text-[#8A8680] focus:outline-none"
+                      className="w-full bg-transparent text-[12px] text-ink placeholder:text-ink-muted focus:outline-none"
                     />
                   </div>
                   <div className="no-scrollbar flex gap-1 overflow-x-auto">
@@ -850,8 +841,8 @@ export function MarketSelectorSheet({
                         onClick={() => setScannerCat(c)}
                         className={`min-h-[32px] shrink-0 rounded-full px-2.5 text-[11px] font-semibold ${
                           scannerCat === c
-                            ? "bg-[#141413] text-white"
-                            : "border border-[#E7E5E0] bg-white text-[#57534E]"
+                            ? "bg-contrast text-contrast-ink"
+                            : "border border-border bg-surface text-ink-secondary"
                         }`}
                       >
                         {c}
@@ -861,8 +852,8 @@ export function MarketSelectorSheet({
                 </div>
 
                 {scanningPredict ? (
-                  <div className="flex items-center justify-center gap-2 py-6 text-[12px] text-[#57534E]">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#0F766E]" />
+                  <div className="flex items-center justify-center gap-2 py-6 text-[12px] text-ink-secondary">
+                    <Loader2 className="h-4 w-4 animate-spin text-accent-text" />
                     Loading active markets...
                   </div>
                 ) : (
@@ -876,8 +867,8 @@ export function MarketSelectorSheet({
                           onClick={() => setPdaInput(item.marketPda)}
                           className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition-colors ${
                             chosen
-                              ? "border-[#0F766E] bg-[#F0FDFA]"
-                              : "border-[#E7E5E0] bg-white hover:border-[#0F766E]/50"
+                              ? "border-accent bg-accent-soft"
+                              : "border-border bg-surface hover:border-border-strong"
                           }`}
                         >
                           <div className="min-w-0">
@@ -887,15 +878,15 @@ export function MarketSelectorSheet({
                                 <Badge tone="brand">{item.existingSeriesCount} options</Badge>
                               ) : null}
                             </div>
-                            <p className="mt-1 truncate text-[13px] font-semibold text-[#141413]">
+                            <p className="mt-1 truncate text-[13px] font-semibold text-ink">
                               {item.question}
                             </p>
                           </div>
                           <div className="shrink-0 text-right font-mono tabular-nums">
-                            <p className="text-[13px] font-semibold text-[#0F766E]">
+                            <p className="text-[13px] font-semibold text-call">
                               YES {formatProbPct(item.spotYes, 0)}
                             </p>
-                            <p className="text-[10px] text-[#8A8680]">
+                            <p className="text-[10px] text-ink-muted">
                               {formatCountdown(item.endTs)}
                             </p>
                           </div>
@@ -908,18 +899,18 @@ export function MarketSelectorSheet({
             </div>
           ) : (
             /* Sub-Mode B: Create New Market */
-            <div className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 space-y-4">
+            <div className="space-y-4 rounded-2xl border border-border bg-surface-muted/60 p-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="new-predict-question"
-                    className="text-[13px] font-semibold text-[#141413]"
+                    className="text-[13px] font-semibold text-ink"
                   >
                     Market Question
                   </label>
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      questionByteLen > 64 ? "font-semibold text-[#B91C1C]" : "text-[#8A8680]"
+                      questionByteLen > 64 ? "font-semibold text-put" : "text-ink-muted"
                     }`}
                   >
                     {questionByteLen} / 64 chars
@@ -931,13 +922,13 @@ export function MarketSelectorSheet({
                   value={newQuestion}
                   onChange={(e) => setNewQuestion(e.target.value)}
                   placeholder="e.g. Will OpenAI or Google release a flagship AI model by Dec 15?"
-                  className="min-h-[46px] w-full rounded-xl border border-[#E7E5E0] bg-white px-3.5 text-[14px] text-[#141413] placeholder:text-[#8A8680] focus:border-[#0F766E]"
+                  className="min-h-[46px] w-full rounded-xl border border-border bg-surface px-3.5 text-[14px] text-ink placeholder:text-ink-muted focus:border-accent"
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <span className="text-[12px] font-semibold text-[#57534E]">Category</span>
+                  <span className="text-[12px] font-semibold text-ink-secondary">Category</span>
                   <div className="grid grid-cols-2 gap-1">
                     {MARKET_CATEGORIES.map((cat) => (
                       <button
@@ -946,8 +937,8 @@ export function MarketSelectorSheet({
                         onClick={() => setNewCategory(cat)}
                         className={`min-h-[36px] rounded-lg border text-[12px] font-semibold ${
                           newCategory === cat
-                            ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
-                            : "border-[#E7E5E0] bg-white text-[#57534E]"
+                            ? "border-accent bg-accent-soft text-accent-text"
+                            : "border-border bg-surface text-ink-secondary"
                         }`}
                       >
                         {cat}
@@ -958,10 +949,10 @@ export function MarketSelectorSheet({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[12px] font-semibold text-[#57534E]">
+                    <span className="text-[12px] font-semibold text-ink-secondary">
                       Starting YES Odds
                     </span>
-                    <span className="font-mono text-[13px] font-bold tabular-nums text-[#0F766E]">
+                    <span className="font-mono text-[13px] font-bold tabular-nums text-call">
                       {newInitialProbPct}%
                     </span>
                   </div>
@@ -975,7 +966,7 @@ export function MarketSelectorSheet({
                     aria-label="Starting YES odds"
                     className="editorial-range mt-2 w-full"
                   />
-                  <div className="flex justify-between font-mono text-[10px] text-[#8A8680]">
+                  <div className="flex justify-between font-mono text-[10px] text-ink-muted">
                     <span>15%</span>
                     <span>50%</span>
                     <span>85%</span>
@@ -983,7 +974,7 @@ export function MarketSelectorSheet({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[12px] font-semibold text-[#57534E]">Duration</span>
+                  <span className="text-[12px] font-semibold text-ink-secondary">Duration</span>
                   <div className="grid grid-cols-2 gap-1">
                     {[
                       { label: "48h", hrs: 48 },
@@ -997,8 +988,8 @@ export function MarketSelectorSheet({
                         onClick={() => setNewDurationHours(d.hrs)}
                         className={`min-h-[36px] rounded-lg border font-mono text-[12px] font-semibold ${
                           newDurationHours === d.hrs
-                            ? "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]"
-                            : "border-[#E7E5E0] bg-white text-[#57534E]"
+                            ? "border-accent bg-accent-soft text-accent-text"
+                            : "border-border bg-surface text-ink-secondary"
                         }`}
                       >
                         {d.label}
@@ -1024,13 +1015,11 @@ export function MarketSelectorSheet({
           )}
 
           {/* Option Chain Configuration */}
-          <div className="rounded-2xl border border-[#E7E5E0] bg-white p-4 space-y-4">
+          <div className="space-y-4 rounded-2xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-[14px] font-bold text-[#141413]">
-                  Option Strikes
-                </h3>
-                <p className="text-[12px] text-[#57534E]">
+                <h3 className="text-[14px] font-bold text-ink">Option Strikes</h3>
+                <p className="text-[12px] text-ink-secondary">
                   Choose which Call and Put strikes to activate for this market
                 </p>
               </div>
@@ -1043,8 +1032,8 @@ export function MarketSelectorSheet({
                       onClick={() => setCategoryOverride(cat)}
                       className={`min-h-[30px] rounded-full px-2.5 text-[11px] font-semibold ${
                         categoryOverride === cat
-                          ? "bg-[#141413] text-white"
-                          : "border border-[#E7E5E0] bg-[#FAF9F6] text-[#57534E]"
+                          ? "bg-contrast text-contrast-ink"
+                          : "border border-border bg-surface-muted text-ink-secondary"
                       }`}
                     >
                       {cat}
@@ -1060,12 +1049,12 @@ export function MarketSelectorSheet({
                 onClick={() => setChainPreset("full")}
                 className={`rounded-xl border p-3 text-left transition-colors ${
                   chainPreset === "full"
-                    ? "border-[#0F766E] bg-[#F0FDFA]"
-                    : "border-[#E7E5E0] bg-[#FAF9F6]/60 hover:border-[#141413]/30"
+                    ? "border-accent bg-accent-soft"
+                    : "border-border bg-surface-muted/60 hover:border-border-strong"
                 }`}
               >
-                <p className="text-[13px] font-bold text-[#141413]">35¢ / 50¢ / 65¢</p>
-                <p className="mt-0.5 font-mono text-[11px] text-[#0F766E]">
+                <p className="text-[13px] font-bold text-ink">35¢ / 50¢ / 65¢</p>
+                <p className="mt-0.5 font-mono text-[11px] text-accent-text">
                   3 Calls + 3 Puts
                 </p>
               </button>
@@ -1075,14 +1064,14 @@ export function MarketSelectorSheet({
                 onClick={() => setChainPreset("atm")}
                 className={`rounded-xl border p-3 text-left transition-colors ${
                   chainPreset === "atm"
-                    ? "border-[#0F766E] bg-[#F0FDFA]"
-                    : "border-[#E7E5E0] bg-[#FAF9F6]/60 hover:border-[#141413]/30"
+                    ? "border-accent bg-accent-soft"
+                    : "border-border bg-surface-muted/60 hover:border-border-strong"
                 }`}
               >
-                <p className="text-[13px] font-bold text-[#141413]">
+                <p className="text-[13px] font-bold text-ink">
                   Closest Strike ({roundAtmStrikeBps(activePreviewSpot) / 100}¢)
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] text-[#57534E]">
+                <p className="mt-0.5 font-mono text-[11px] text-ink-secondary">
                   1 Call + 1 Put
                 </p>
               </button>
@@ -1092,12 +1081,12 @@ export function MarketSelectorSheet({
                 onClick={() => setChainPreset("custom")}
                 className={`rounded-xl border p-3 text-left transition-colors ${
                   chainPreset === "custom"
-                    ? "border-[#0F766E] bg-[#F0FDFA]"
-                    : "border-[#E7E5E0] bg-[#FAF9F6]/60 hover:border-[#141413]/30"
+                    ? "border-accent bg-accent-soft"
+                    : "border-border bg-surface-muted/60 hover:border-border-strong"
                 }`}
               >
-                <p className="text-[13px] font-bold text-[#141413]">Custom Strike</p>
-                <p className="mt-0.5 font-mono text-[11px] text-[#57534E]">
+                <p className="text-[13px] font-bold text-ink">Custom Strike</p>
+                <p className="mt-0.5 font-mono text-[11px] text-ink-secondary">
                   Any strike 5¢ – 95¢
                 </p>
               </button>
@@ -1124,35 +1113,35 @@ export function MarketSelectorSheet({
               {bvnChainPreview.map((row) => (
                 <div
                   key={row.strikeBps}
-                  className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 py-2 font-mono text-[12px] tabular-nums"
+                  className="rounded-xl border border-border bg-surface-muted/75 px-3 py-2 font-mono text-[12px] tabular-nums"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-[#141413]">
+                    <span className="font-bold text-ink-sand">
                       {formatStrikeCents(row.strikeBps)} Strike
                     </span>
-                    <span className="text-[10px] text-[#8A8680]">EST. PRICE</span>
+                    <span className="text-[10px] text-ink-muted">EST. PRICE</span>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-[11px]">
-                    <span className="text-[#0F766E]">Call {formatCents(row.callFair, 1)}</span>
-                    <span className="text-[#B91C1C]">Put {formatCents(row.putFair, 1)}</span>
+                    <span className="text-call">Call {formatCents(row.callFair, 1)}</span>
+                    <span className="text-put">Put {formatCents(row.putFair, 1)}</span>
                   </div>
                 </div>
               ))}
             </div>
 
             {/* Optional Initial Liquidity Toggle */}
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-surface-muted/75 p-3">
               <input
                 type="checkbox"
                 checked={seedInitialAsks}
                 onChange={(e) => setSeedInitialAsks(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#0F766E]"
+                className="mt-0.5 h-4 w-4 accent-[#2F6BFF]"
               />
               <div className="text-[12px] leading-4">
-                <span className="font-semibold text-[#141413]">
+                <span className="font-semibold text-ink">
                   Also post opening Call &amp; Put offers
                 </span>
-                <p className="mt-0.5 text-[#57534E]">
+                <p className="mt-0.5 text-ink-secondary">
                   Makes Protected Bets and Options immediately tradable on the new market.
                 </p>
               </div>
@@ -1162,11 +1151,11 @@ export function MarketSelectorSheet({
               <div
                 className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
                   deployLifecycle.phase === "finalized"
-                    ? "border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]"
+                    ? "border-call-border bg-call-soft text-call"
                     : deployLifecycle.phase === "tx_failed" ||
                         deployLifecycle.phase === "simulation_failed"
-                      ? "border-[#B91C1C]/30 bg-[#FEF2F2] text-[#B91C1C]"
-                      : "border-[#E7E5E0] bg-[#FAF9F6] text-[#141413]"
+                      ? "border-put-border bg-put-soft text-put"
+                      : "border-border bg-surface-muted text-ink"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1199,7 +1188,7 @@ export function MarketSelectorSheet({
               type="button"
               disabled={!canDeployChain}
               onClick={() => void handleDeployChain()}
-              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
+              className="btn-electric flex h-[52px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Sparkles className="h-4 w-4" />
               {isDeploying

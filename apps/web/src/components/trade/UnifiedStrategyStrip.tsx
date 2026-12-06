@@ -8,12 +8,6 @@ import { formatCents, formatStrikeCents } from "../../lib/format";
 
 export type ActiveInstrumentMode = "protected-bet" | "options" | "perps";
 
-/**
- * Unified 3-Instrument Decision Strip (`Protected Bet` · `10x Options` · `Event Perps`).
- *
- * Bridges consumer clarity ("What can I do on this event?") with pro-terminal velocity
- * (1-click switching + desktop `1`/`2`/`3` hotkeys while preserving the active `$PREDICT` market).
- */
 export function UnifiedStrategyStrip({
   active,
   market,
@@ -27,7 +21,6 @@ export function UnifiedStrategyStrip({
 }) {
   const router = useRouter();
 
-  // Compute live, truthful per-instrument edge summaries from on-chain state
   const bestPutFloor = market?.series
     .filter((s) => s.side === "put" && s.asks.length > 0)
     .sort((a, b) => b.strikeBps - a.strikeBps)[0];
@@ -51,7 +44,6 @@ export function UnifiedStrategyStrip({
     onSelectTradeMode?.(target);
   };
 
-  // Pro desktop hotkeys: 1 = Protected Bet, 2 = 10x Options, 3 = Event Perps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -118,35 +110,35 @@ export function UnifiedStrategyStrip({
             aria-current={isActive ? "page" : undefined}
             className={`group flex items-start justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all ${
               isActive
-                ? "border-[#0F766E] bg-[#F0FDFA] shadow-2xs"
-                : "border-[#E7E5E0] bg-white hover:border-[#0F766E]/55 hover:bg-[#FAF9F6]"
+                ? "border-accent bg-accent-soft shadow-2xs"
+                : "border-border bg-surface-elevated/60 hover:border-border-strong hover:bg-surface-elevated"
             }`}
           >
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <Icon
                   className={`h-3.5 w-3.5 shrink-0 ${
-                    isActive ? "text-[#0F766E]" : "text-[#57534E] group-hover:text-[#0F766E]"
+                    isActive ? "text-accent-text" : "text-ink-secondary group-hover:text-accent-text"
                   }`}
                 />
                 <span
                   className={`text-[12.5px] font-bold tracking-[-0.01em] ${
-                    isActive ? "text-[#0F766E]" : "text-[#141413]"
+                    isActive ? "text-accent-text" : "text-ink"
                   }`}
                 >
                   {item.title}
                 </span>
               </div>
-              <p className="mt-1 truncate font-mono text-[11px] font-semibold tabular-nums text-[#141413]">
+              <p className="mt-1 truncate font-mono text-[11px] font-semibold tabular-nums text-ink-sand">
                 {item.edge}
               </p>
-              <p className="truncate text-[10.5px] text-[#8A8680]">{item.sub}</p>
+              <p className="truncate text-[10.5px] text-ink-muted">{item.sub}</p>
             </div>
             <kbd
               className={`hidden shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold md:inline-block ${
                 isActive
-                  ? "border-[#0F766E]/30 bg-white text-[#0F766E]"
-                  : "border-[#E7E5E0] bg-[#FAF9F6] text-[#8A8680]"
+                  ? "border-accent-border bg-surface-elevated text-accent-text"
+                  : "border-border bg-surface-muted text-ink-muted"
               }`}
             >
               {item.hotkey}

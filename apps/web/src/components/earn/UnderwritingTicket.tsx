@@ -70,11 +70,9 @@ export function UnderwritingTicket() {
 
   const suggestedAsk = useMemo(() => {
     if (!selectedSeries?.bvnFairUsdc) return null;
-    // Live BVN fair value + 2% spread, bounded inside (0.005, 0.99)
     return Math.min(0.99, Math.max(0.005, selectedSeries.bvnFairUsdc * 1.02));
   }, [selectedSeries]);
 
-  // Pre-fill ask price with live BVN fair value + spread when switching series
   useEffect(() => {
     if (suggestedAsk != null) {
       setAskPriceStr(suggestedAsk.toFixed(4));
@@ -96,7 +94,6 @@ export function UnderwritingTicket() {
     const pmAmmGrossMult = 1 / (1 - PM_AMM_SWAP_FEE_BPS / 10_000);
 
     if (strategy === "covered_call") {
-      // Atomic USDC -> YES swap + post_ask(Call) locking `qty` YES tokens
       const estUsdcForYesSwap = qty * spotYes * pmAmmGrossMult;
       const estPmAmmFee = estUsdcForYesSwap * (PM_AMM_SWAP_FEE_BPS / 10_000);
       const maxLiabilityUsdc = qty * (1 - selectedSeries.strike);
@@ -110,7 +107,6 @@ export function UnderwritingTicket() {
       };
     }
 
-    // Cash-Secured Put: locks qty * K USDC directly
     const lockedUsdc = qty * selectedSeries.strike;
     return {
       upfrontPremiumUsdc,
@@ -261,22 +257,22 @@ export function UnderwritingTicket() {
   };
 
   return (
-    <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
+    <section className="editorial-card space-y-4 rounded-2xl p-4 md:p-5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[#141413]">
+          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-ink">
             Sell Options
           </h2>
-          <p className="text-[12px] text-[#57534E]">
+          <p className="text-[12px] text-ink-secondary">
             Post a fully backed option offer. You receive USDC upfront when a buyer fills it.
           </p>
         </div>
         <Badge tone="brand">100% BACKED</Badge>
       </div>
 
-      {/* Strategy Toggle */}
+      {/* Strategy Toggle (Distinct Call Emerald vs Put Crimson accents) */}
       <div
-        className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3F2EE] p-1"
+        className="editorial-well grid grid-cols-2 gap-1 rounded-xl border border-border p-1"
         role="tablist"
         aria-label="Option selling strategy"
       >
@@ -287,12 +283,12 @@ export function UnderwritingTicket() {
           onClick={() => setStrategy("covered_call")}
           className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-1.5 transition-colors ${
             strategy === "covered_call"
-              ? "bg-white text-[#141413] shadow-2xs"
-              : "text-[#57534E] hover:text-[#141413]"
+              ? "bg-call-soft text-ink shadow-2xs ring-1 ring-call-border"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
           <span className="text-[13px] font-semibold">Covered Call</span>
-          <span className="text-[11px] text-[#0F766E]">Backed by YES shares</span>
+          <span className="text-[11px] font-medium text-call">Backed by YES shares</span>
         </button>
 
         <button
@@ -302,26 +298,26 @@ export function UnderwritingTicket() {
           onClick={() => setStrategy("cash_secured_put")}
           className={`flex min-h-[48px] flex-col items-center justify-center rounded-lg px-2 py-1.5 transition-colors ${
             strategy === "cash_secured_put"
-              ? "bg-white text-[#141413] shadow-2xs"
-              : "text-[#57534E] hover:text-[#141413]"
+              ? "bg-put-soft text-ink shadow-2xs ring-1 ring-put-border"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
           <span className="text-[13px] font-semibold">Cash-Secured Put</span>
-          <span className="text-[11px] text-[#57534E]">Backed by USDC</span>
+          <span className="text-[11px] font-medium text-put">Backed by USDC</span>
         </button>
       </div>
 
       {/* Market Selector */}
       {markets.length > 0 ? (
         <div className="space-y-1.5">
-          <label htmlFor="earn-market-select" className="text-[13px] font-semibold text-[#57534E]">
+          <label htmlFor="earn-market-select" className="text-[13px] font-semibold text-ink-secondary">
             Prediction Market
           </label>
           <select
             id="earn-market-select"
             value={activeMarket?.id ?? ""}
             onChange={(e) => setSelectedMarketId(e.target.value)}
-            className="min-h-[46px] w-full rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 text-[13px] font-semibold text-[#141413] focus:border-[#0F766E] focus:bg-white focus:outline-none"
+            className="min-h-[46px] w-full rounded-xl border border-border bg-surface-muted px-3 text-[13px] font-semibold text-ink focus:border-accent focus:bg-surface-elevated focus:outline-none"
           >
             {markets.map((m) => (
               <option key={m.id} value={m.id}>
@@ -335,10 +331,10 @@ export function UnderwritingTicket() {
 
       {/* Strike Selector */}
       <div className="space-y-2">
-        <span className="text-[13px] font-semibold text-[#57534E]">Strike</span>
+        <span className="text-[13px] font-semibold text-ink-secondary">Strike</span>
         {matchingSeries.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#B45309]/35 bg-[#FFFBEB] p-3.5 space-y-2 text-[12px] text-[#57534E]">
-            <p className="font-semibold text-[#141413]">
+          <div className="space-y-2 rounded-xl border border-dashed border-notice-border bg-notice-bg p-3.5 text-[12px] text-ink-secondary">
+            <p className="font-semibold text-ink">
               No {targetSide === "call" ? "Call" : "Put"} options enabled on this market yet.
             </p>
             <p>
@@ -356,14 +352,20 @@ export function UnderwritingTicket() {
                   onClick={() => setSelectedSeriesPda(s.seriesPda)}
                   className={`flex min-h-[50px] flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition-all ${
                     active
-                      ? "border-[#0F766E] bg-[#F0FDFA] shadow-2xs"
-                      : "border-[#E7E5E0] bg-white hover:border-[#0F766E]/60"
+                      ? targetSide === "call"
+                        ? "border-call bg-call-soft shadow-2xs"
+                        : "border-put bg-put-soft shadow-2xs"
+                      : "border-border bg-surface-elevated/60 hover:border-border-strong"
                   }`}
                 >
-                  <span className="font-mono text-[13px] font-bold tabular-nums text-[#141413]">
+                  <span className="font-mono text-[13px] font-bold tabular-nums text-ink">
                     {formatStrikeCents(s.strikeBps)} {targetSide === "call" ? "Call" : "Put"}
                   </span>
-                  <span className="font-mono text-[11px] tabular-nums text-[#57534E]">
+                  <span
+                    className={`font-mono text-[11px] font-medium tabular-nums ${
+                      targetSide === "call" ? "text-call" : "text-put"
+                    }`}
+                  >
                     Est. {s.bvnFairUsdc != null ? formatCents(s.bvnFairUsdc, 1) : "—"}
                   </span>
                 </button>
@@ -401,7 +403,7 @@ export function UnderwritingTicket() {
             <button
               type="button"
               onClick={() => setAskPriceStr(suggestedAsk.toFixed(4))}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E] hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-accent-text hover:underline"
             >
               <RefreshCw className="h-3 w-3" /> Use suggested price
             </button>
@@ -410,42 +412,42 @@ export function UnderwritingTicket() {
       </div>
 
       {validationError ? (
-        <p className="text-[12px] font-medium text-[#B91C1C]" role="alert">
+        <p className="text-[12px] font-medium text-put" role="alert">
           {validationError}
         </p>
       ) : null}
 
       {/* Upfront Premium Summary */}
       {preview && selectedSeries ? (
-        <div className="rounded-2xl border border-[#0F766E]/20 bg-[#F0FDFA] p-4 space-y-2.5 text-[13px]">
+        <div className="space-y-2.5 rounded-2xl border border-accent-border bg-accent-soft p-4 text-[13px]">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#0F766E]">Upfront Premium</span>
-            <span className="font-mono text-[18px] font-semibold tabular-nums text-[#0F766E]">
+            <span className="font-semibold text-accent-text">Upfront Premium</span>
+            <span className="font-mono text-[18px] font-semibold tabular-nums text-call">
               +{formatUsdc(preview.upfrontPremiumUsdc, 2)} USDC
             </span>
           </div>
-          <p className="text-[11px] text-[#57534E]">
+          <p className="text-[11px] text-ink-secondary">
             Paid directly to your wallet as soon as a buyer takes your offer.
           </p>
 
-          <div className="border-t border-[#0F766E]/15 pt-2.5 space-y-1.5 text-[12px]">
+          <div className="space-y-1.5 border-t border-border pt-2.5 text-[12px]">
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">Collateral Locked</span>
-              <span className="font-mono font-semibold tabular-nums text-[#141413]">
+              <span className="text-ink-secondary">Collateral Locked</span>
+              <span className="font-mono font-semibold tabular-nums text-ink">
                 {preview.collateralLabel}
               </span>
             </div>
             {strategy === "covered_call" ? (
               <div className="flex items-center justify-between">
-                <span className="text-[#57534E]">Estimated Entry Cost (incl. fee)</span>
-                <span className="font-mono tabular-nums text-[#141413]">
+                <span className="text-ink-secondary">Estimated Entry Cost (incl. fee)</span>
+                <span className="font-mono tabular-nums text-ink">
                   ~{formatUsdc(preview.estUsdcRequired, 2)} USDC
                 </span>
               </div>
             ) : null}
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">If Exercised</span>
-              <span className="font-mono tabular-nums text-[#141413]">
+              <span className="text-ink-secondary">If Exercised</span>
+              <span className="font-mono tabular-nums text-ink">
                 Receive {preview.assignedSettlement}
               </span>
             </div>
@@ -454,8 +456,8 @@ export function UnderwritingTicket() {
       ) : null}
 
       {/* Risk Disclosure */}
-      <div className="flex items-start gap-2 rounded-xl border border-[#B45309]/25 bg-[#FFFBEB] px-3.5 py-2.5 text-[12px] leading-4 text-[#57534E]">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
+      <div className="flex items-start gap-2 rounded-xl border border-notice-border bg-notice-bg/75 px-3.5 py-2.5 text-[12px] leading-4 text-ink-secondary">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" />
         <p>
           You earn upfront premium in exchange for taking assignment risk. If exercised, your
           collateral settles at the chosen strike price.
@@ -466,10 +468,10 @@ export function UnderwritingTicket() {
         <div
           className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
             lifecycle.phase === "finalized"
-              ? "border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]"
+              ? "border-call-border bg-call-soft text-call"
               : lifecycle.phase === "tx_failed" || lifecycle.phase === "simulation_failed"
-                ? "border-[#B91C1C]/30 bg-[#FEF2F2] text-[#B91C1C]"
-                : "border-[#E7E5E0] bg-[#FAF9F6] text-[#141413]"
+                ? "border-put-border bg-put-soft text-put"
+                : "border-border bg-surface-muted text-ink"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -496,7 +498,7 @@ export function UnderwritingTicket() {
         type="button"
         disabled={activePubkey ? !canExecute : false}
         onClick={() => void handleSubmit()}
-        className="flex h-[52px] w-full items-center justify-center rounded-xl bg-[#0F766E] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:cursor-not-allowed disabled:opacity-45"
+        className="btn-electric flex h-[52px] w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
       >
         {!activePubkey
           ? "Connect Wallet to Sell Options"

@@ -9,7 +9,6 @@ import { API_BASE_URL, QUOTE_STALE_MS, solscanTxUrl } from "../../lib/constants"
 import {
   formatCountdown,
   formatRawQty,
-  formatRawUsdc,
   formatStrikeCents,
   formatUsdc,
 } from "../../lib/format";
@@ -53,7 +52,8 @@ export function HonestExerciseDrawer({
 
   const parsedQty = Number(qtyInput);
   const validQty = Number.isFinite(parsedQty) && parsedQty > 0 && parsedQty <= maxQty + 1e-6;
-  const ratio = maxQty > 0 && Number.isFinite(parsedQty) ? Math.min(1, Math.max(0, parsedQty / maxQty)) : 0;
+  const ratio =
+    maxQty > 0 && Number.isFinite(parsedQty) ? Math.min(1, Math.max(0, parsedQty / maxQty)) : 0;
 
   const breakdown = useMemo(() => {
     if (!position) return null;
@@ -87,7 +87,6 @@ export function HonestExerciseDrawer({
     lifecycle.phase === "awaiting_signature" ||
     lifecycle.phase === "confirming";
 
-  // Exercise is ALWAYS live even when protocol is paused; only quote freshness gates Atomic swap pricing
   const blockedByStaleQuote = mode === "atomic" && isQuoteStale;
 
   const handleExercise = async () => {
@@ -188,23 +187,23 @@ export function HonestExerciseDrawer({
     >
       <div className="space-y-4">
         {/* Market Header */}
-        <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3">
+        <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
           <div className="flex items-center justify-between gap-2">
-            <Badge tone={isCall ? "brand" : "danger"}>
+            <Badge tone={isCall ? "call" : "put"}>
               {isCall ? `CALL ${strikeLabel}` : `PUT ${strikeLabel}`}
             </Badge>
-            <span className="font-mono text-[12px] tabular-nums text-[#57534E]">
+            <span className="font-mono text-[12px] tabular-nums text-ink-secondary">
               Holding {formatRawQty(position.qtyRaw)} contracts
             </span>
           </div>
-          <p className="mt-1.5 text-[14px] font-semibold leading-5 text-[#141413]">
+          <p className="mt-1.5 text-[14px] font-semibold leading-5 text-ink">
             {marketQuestion}
           </p>
         </div>
 
         {/* Mode Toggle: Settle to USDC vs Settle to YES */}
         <div
-          className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3F2EE] p-1"
+          className="editorial-well grid grid-cols-2 gap-1 rounded-xl border border-border p-1"
           role="group"
           aria-label="Settlement currency"
         >
@@ -213,30 +212,30 @@ export function HonestExerciseDrawer({
             onClick={() => setMode("atomic")}
             className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg px-2 py-1.5 text-center transition-colors ${
               mode === "atomic"
-                ? "bg-white text-[#141413] shadow-2xs"
-                : "text-[#57534E] hover:text-[#141413]"
+                ? "bg-surface-elevated text-ink shadow-2xs"
+                : "text-ink-secondary hover:text-ink"
             }`}
           >
             <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
-              <ArrowRightLeft className="h-3.5 w-3.5 text-[#0F766E]" />
+              <ArrowRightLeft className="h-3.5 w-3.5 text-accent-text" />
               Settle to USDC
             </span>
-            <span className="text-[11px] text-[#8A8680]">Instant USDC payout</span>
+            <span className="text-[11px] text-ink-muted">Instant USDC payout</span>
           </button>
           <button
             type="button"
             onClick={() => setMode("physical")}
             className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg px-2 py-1.5 text-center transition-colors ${
               mode === "physical"
-                ? "bg-white text-[#141413] shadow-2xs"
-                : "text-[#57534E] hover:text-[#141413]"
+                ? "bg-surface-elevated text-ink shadow-2xs"
+                : "text-ink-secondary hover:text-ink"
             }`}
           >
             <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
-              <Layers className="h-3.5 w-3.5 text-[#425F9B]" />
+              <Layers className="h-3.5 w-3.5 text-accent-text" />
               Settle to YES
             </span>
-            <span className="text-[11px] text-[#8A8680]">
+            <span className="text-[11px] text-ink-muted">
               {isCall ? "Pay strike, receive YES" : "Deliver YES, receive strike"}
             </span>
           </button>
@@ -259,50 +258,50 @@ export function HonestExerciseDrawer({
         />
 
         {/* Payout Breakdown */}
-        <div className="editorial-card rounded-2xl p-4 space-y-2.5 text-[13px]">
+        <div className="editorial-card space-y-2.5 rounded-2xl p-4 text-[13px]">
           <div className="flex items-center justify-between">
-            <span className="text-[#57534E]">Estimated Market Value</span>
-            <span className="font-mono font-medium tabular-nums text-[#141413]">
+            <span className="text-ink-secondary">Estimated Market Value</span>
+            <span className="font-mono font-medium tabular-nums text-ink">
               {formatUsdc(breakdown.bvnUsdc, 4)}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[#57534E]">Exercise Value</span>
-            <span className="font-mono font-medium tabular-nums text-[#141413]">
+            <span className="text-ink-secondary">Exercise Value</span>
+            <span className="font-mono font-medium tabular-nums text-ink">
               {formatUsdc(breakdown.grossIntrinsicUsdc, 4)}
             </span>
           </div>
 
           {breakdown.forfeitedUsdc > 0.0001 ? (
-            <div className="flex items-center justify-between rounded-xl border border-[#B91C1C]/20 bg-[#FEF2F2] px-3 py-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#B91C1C]">
+            <div className="flex items-center justify-between rounded-xl border border-put-border bg-put-soft px-3 py-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-put">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 Time Value Given Up
               </span>
-              <span className="font-mono font-semibold tabular-nums text-[#B91C1C]">
+              <span className="font-mono font-semibold tabular-nums text-put">
                 -{formatUsdc(breakdown.forfeitedUsdc, 4)}
               </span>
             </div>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">Time Value Given Up</span>
-              <span className="font-mono tabular-nums text-[#0F766E]">$0.0000</span>
+              <span className="text-ink-secondary">Time Value Given Up</span>
+              <span className="font-mono tabular-nums text-call">$0.0000</span>
             </div>
           )}
 
           {mode === "atomic" ? (
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">Estimated Conversion Fee</span>
-              <span className="font-mono tabular-nums text-[#57534E]">
+              <span className="text-ink-secondary">Estimated Conversion Fee</span>
+              <span className="font-mono tabular-nums text-ink-secondary">
                 -{formatUsdc(breakdown.feeUsdc, 4)}
               </span>
             </div>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-[#57534E]">
+              <span className="text-ink-secondary">
                 {isCall ? "Strike Cost" : "YES Shares Delivered"}
               </span>
-              <span className="font-mono font-medium tabular-nums text-[#141413]">
+              <span className="font-mono font-medium tabular-nums text-ink">
                 {isCall
                   ? `${formatUsdc(breakdown.strikeCostUsdc, 4)} USDC`
                   : `${Number.isFinite(parsedQty) ? parsedQty.toFixed(2) : "0.00"} YES`}
@@ -310,11 +309,11 @@ export function HonestExerciseDrawer({
             </div>
           )}
 
-          <div className="border-t border-[#E7E5E0] pt-2.5 flex items-center justify-between">
-            <span className="font-semibold text-[#141413]">
+          <div className="flex items-center justify-between border-t border-border pt-2.5">
+            <span className="font-semibold text-ink">
               {mode === "atomic" ? "Est. Payout (USDC)" : "You Receive"}
             </span>
-            <span className="font-mono text-[16px] font-semibold tabular-nums text-[#0F766E]">
+            <span className="font-mono text-[16px] font-semibold tabular-nums text-call">
               {mode === "atomic"
                 ? formatUsdc(breakdown.netAtomicUsdc, 4)
                 : isCall
@@ -326,11 +325,11 @@ export function HonestExerciseDrawer({
 
         {/* Recommendation when Instant Sell beats Exercise */}
         {breakdown.forfeitedUsdc > 0.001 && breakdown.tpUsdc > breakdown.netAtomicUsdc && onSwitchToTakeProfit ? (
-          <div className="rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] p-3 text-[12px] leading-5 text-[#141413]">
-            <p className="font-semibold text-[#0F766E]">
+          <div className="rounded-xl border border-accent-border bg-accent-soft p-3 text-[12px] leading-5 text-ink">
+            <p className="font-semibold text-accent-text">
               Instant Sell pays {formatUsdc(breakdown.tpUsdc, 4)} USDC (keeps remaining time value)
             </p>
-            <p className="mt-0.5 text-[#57534E]">
+            <p className="mt-0.5 text-ink-secondary">
               Exercising early gives up remaining time value before expiry. Selling your option
               instead returns more.
             </p>
@@ -340,7 +339,7 @@ export function HonestExerciseDrawer({
                 onClose();
                 onSwitchToTakeProfit(position);
               }}
-              className="mt-2 inline-flex min-h-[36px] items-center rounded-lg bg-[#0F766E] px-3 text-[12px] font-semibold text-white hover:bg-[#0D5E58]"
+              className="btn-electric mt-2 inline-flex min-h-[36px] items-center rounded-lg px-3 text-[12px] font-semibold"
             >
               Use Instant Sell Instead
             </button>
@@ -348,7 +347,7 @@ export function HonestExerciseDrawer({
         ) : null}
 
         {/* Settlement Notice */}
-        <p className="text-[12px] leading-4 text-[#57534E]">
+        <p className="text-[12px] leading-4 text-ink-secondary">
           {mode === "physical"
             ? "Settling to YES delivers the underlying YES shares (or exchanges your YES shares for USDC on a Put)."
             : "Converts your option directly into USDC in a single confirmation. Reverts automatically if prices move past your limit."}
@@ -359,10 +358,10 @@ export function HonestExerciseDrawer({
           <div
             className={`rounded-xl border px-3 py-2 text-[12px] ${
               lifecycle.phase === "finalized"
-                ? "border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]"
+                ? "border-call-border bg-call-soft text-call"
                 : lifecycle.phase === "tx_failed" || lifecycle.phase === "simulation_failed"
-                  ? "border-[#B91C1C]/30 bg-[#FEF2F2] text-[#B91C1C]"
-                  : "border-[#E7E5E0] bg-[#FAF9F6] text-[#141413]"
+                  ? "border-put-border bg-put-soft text-put"
+                  : "border-border bg-surface-muted text-ink"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -390,7 +389,7 @@ export function HonestExerciseDrawer({
           type="button"
           disabled={!validQty || isBusy || blockedByStaleQuote}
           onClick={() => void handleExercise()}
-          className="flex h-[52px] w-full items-center justify-center rounded-xl bg-[#141413] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#2E2D2A] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-[52px] w-full items-center justify-center rounded-xl bg-contrast px-4 text-[14px] font-semibold text-contrast-ink transition-colors hover:bg-contrast-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isBusy
             ? lifecycle.label

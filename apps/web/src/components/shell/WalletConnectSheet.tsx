@@ -22,10 +22,6 @@ function isMobileBrowser(): boolean {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
-/**
- * Official Universal Links so mobile Chrome/Safari users without injected extensions
- * can open ProbOption directly inside Solflare or Phantom's in-app wallet browser.
- */
 function getMobileWalletDeepLink(walletName: string): string | null {
   if (typeof window === "undefined") return null;
   const href = encodeURIComponent(window.location.href);
@@ -43,13 +39,6 @@ function getMobileWalletDeepLink(walletName: string): string | null {
   return null;
 }
 
-/**
- * Solflare-First Wallet Connection Sheet (Section 5.1 of Master_Design_Specification.md).
- * - Desktop & In-App Browsers: Solflare first (`Recommended`), Phantom, Backpack, Wallet Standard.
- * - Android Mobile Chrome: Surfaces native `Mobile Wallet Adapter` (connects installed Phantom,
- *   Solflare, Backpack apps directly from Chrome) + 1-tap Solflare/Phantom in-app deep links.
- * - Devnet ONLY: Explicit 1-tap Browser Burner Wallet option.
- */
 export function WalletConnectSheet() {
   const {
     capabilities,
@@ -72,7 +61,6 @@ export function WalletConnectSheet() {
 
   const mobile = useMemo(() => isMobileBrowser(), []);
 
-  // Close sheet automatically when browser wallet successfully connects
   useEffect(() => {
     if (connected && pendingName) {
       setPendingName(null);
@@ -81,8 +69,6 @@ export function WalletConnectSheet() {
     }
   }, [connected, pendingName, setWalletModalOpen]);
 
-  // If the user taps a wallet that is ALREADY selected in WalletProvider (e.g. after a previous cancel),
-  // trigger fresh `connect()` once React state reflects the selected wallet.
   useEffect(() => {
     if (!pendingName || connected || connecting) return;
     if (wallet?.adapter.name !== pendingName) return;
@@ -103,9 +89,6 @@ export function WalletConnectSheet() {
     return () => clearTimeout(timer);
   }, [connect, connected, connecting, pendingName, wallet]);
 
-  // Deduplicate by adapter name & order strictly:
-  // On mobile Chrome: Mobile Wallet Adapter first if ready -> Solflare -> Phantom -> Backpack -> others.
-  // On desktop / in-app browser: Solflare first (`Recommended`) -> Phantom -> Backpack -> others.
   const orderedWallets = useMemo(() => {
     const seen = new Set<string>();
     const unique: AdapterWallet[] = [];
@@ -135,7 +118,6 @@ export function WalletConnectSheet() {
     const ready =
       w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable;
 
-    // On Mobile Chrome/Safari when extension isn't injected, deep-link directly into the wallet's in-app browser
     if (!ready) {
       const deepLink = mobile ? getMobileWalletDeepLink(w.adapter.name) : null;
       if (deepLink) {
@@ -155,14 +137,12 @@ export function WalletConnectSheet() {
       return;
     }
 
-    // Clear active Devnet burner if user is switching to a real Solana wallet
     if (activeWalletKind === "burner") {
       await disconnectActiveWallet();
     }
 
     setPendingName(w.adapter.name);
 
-    // If already selected, call connect() synchronously inside click handler (preserves user gesture!)
     if (wallet?.adapter.name === w.adapter.name) {
       try {
         await connect();
@@ -174,7 +154,6 @@ export function WalletConnectSheet() {
       return;
     }
 
-    // Select wallet -> WalletProvider's autoConnect immediately calls adapter.connect() with fresh state
     select(w.adapter.name);
   };
 
@@ -185,7 +164,7 @@ export function WalletConnectSheet() {
       setCopiedAddr(true);
       setTimeout(() => setCopiedAddr(false), 1800);
     } catch {
-      // ignore clipboard errors on restricted contexts
+      // ignore clipboard errors
     }
   };
 
@@ -206,43 +185,43 @@ export function WalletConnectSheet() {
     >
       <div className="space-y-4">
         {activePubkey ? (
-          <div className="rounded-2xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 space-y-3">
+          <div className="space-y-3 rounded-2xl border border-border bg-surface-muted p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Wallet className="h-4 w-4 text-[#0F766E]" />
-                <span className="text-[14px] font-semibold text-[#141413]">{activeWalletName}</span>
+                <Wallet className="h-4 w-4 text-accent-text" />
+                <span className="text-[14px] font-semibold text-ink">{activeWalletName}</span>
               </div>
               <Badge tone={activeWalletKind === "burner" ? "warning" : "brand"}>
                 {activeWalletKind === "burner" ? "PRACTICE WALLET" : "CONNECTED"}
               </Badge>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <p className="font-mono text-[13px] tabular-nums text-[#57534E]">
+              <p className="font-mono text-[13px] tabular-nums text-ink-secondary">
                 {truncatePubkey(activePubkey.toBase58(), 8)}
               </p>
               <button
                 type="button"
                 onClick={() => void handleCopyAddress()}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#E7E5E0] bg-white px-2.5 text-[11px] font-medium text-[#57534E] hover:text-[#141413]"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-border bg-surface-elevated px-2.5 text-[11px] font-medium text-ink-secondary hover:text-ink"
               >
-                {copiedAddr ? <Check className="h-3.5 w-3.5 text-[#0F766E]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedAddr ? <Check className="h-3.5 w-3.5 text-call" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedAddr ? "Copied" : "Copy"}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <div className="rounded-xl border border-[#E7E5E0] bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">
+              <div className="rounded-xl border border-border bg-surface p-2.5">
+                <p className="text-[11px] font-medium text-ink-muted">
                   {capabilities.isDevnetSandbox ? "Play Balance" : "USDC Balance"}
                 </p>
-                <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-[#141413]">
+                <p className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-ink">
                   {balances ? formatUsdc(balances.usdc) : "--"}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E7E5E0] bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">SOL (Network Fees)</p>
+              <div className="rounded-xl border border-border bg-surface p-2.5">
+                <p className="text-[11px] font-medium text-ink-muted">SOL (Network Fees)</p>
                 <p
                   className={`mt-0.5 font-mono text-[15px] font-semibold tabular-nums ${
-                    balances && balances.sol < 0.002 ? "text-[#B91C1C]" : "text-[#141413]"
+                    balances && balances.sol < 0.002 ? "text-put" : "text-ink"
                   }`}
                 >
                   {balances ? `${balances.sol.toFixed(4)} SOL` : "--"}
@@ -255,7 +234,7 @@ export function WalletConnectSheet() {
                 void disconnectActiveWallet();
                 setWalletModalOpen(false);
               }}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#E7E5E0] bg-white px-4 text-[14px] font-medium text-[#B91C1C] transition-colors hover:bg-[#FEF2F2]"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-put-border bg-surface px-4 text-[14px] font-medium text-put transition-colors hover:bg-put-soft"
             >
               <LogOut className="h-4 w-4" />
               Disconnect Wallet
@@ -264,13 +243,13 @@ export function WalletConnectSheet() {
         ) : null}
 
         {connectErr ? (
-          <div className="rounded-xl border border-[#B91C1C]/25 bg-[#FEF2F2] px-3.5 py-2.5 text-[12px] text-[#B91C1C]">
+          <div className="rounded-xl border border-put-border bg-put-soft px-3.5 py-2.5 text-[12px] text-put">
             {connectErr}
           </div>
         ) : null}
 
         <div className="space-y-2">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[#8A8680]">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-ink-muted">
             Solana Wallets
           </p>
           {orderedWallets.map((w) => {
@@ -292,17 +271,17 @@ export function WalletConnectSheet() {
                 onClick={() => void handleWalletClick(w)}
                 className="editorial-card editorial-card-interactive flex min-h-[54px] w-full items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-left disabled:opacity-50"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex min-w-0 items-center gap-3">
                   {isMwa ? (
-                    <Smartphone className="h-5 w-5 shrink-0 text-[#0F766E]" />
+                    <Smartphone className="h-5 w-5 shrink-0 text-accent-text" />
                   ) : (
-                    <ShieldCheck className="h-5 w-5 shrink-0 text-[#0F766E]" />
+                    <ShieldCheck className="h-5 w-5 shrink-0 text-accent-text" />
                   )}
                   <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-[#141413] truncate">
+                    <p className="truncate text-[14px] font-semibold text-ink">
                       {isMwa ? "Mobile Wallet (Phantom / Solflare)" : w.adapter.name}
                     </p>
-                    <p className="text-[12px] text-[#8A8680] truncate">
+                    <p className="truncate text-[12px] text-ink-muted">
                       {isBusyThis
                         ? "Approve in wallet..."
                         : isMwa
@@ -321,7 +300,7 @@ export function WalletConnectSheet() {
                   ) : isSolflare ? (
                     <Badge tone="brand">Recommended</Badge>
                   ) : isDeepLinkMobile || !ready ? (
-                    <ExternalLink className="h-4 w-4 text-[#8A8680]" />
+                    <ExternalLink className="h-4 w-4 text-ink-muted" />
                   ) : (
                     <Badge tone="muted">Ready</Badge>
                   )}
@@ -332,15 +311,15 @@ export function WalletConnectSheet() {
         </div>
 
         {capabilities.isDevnetSandbox ? (
-          <div className="rounded-2xl border border-[#B45309]/25 bg-[#FFFBEB] p-4 space-y-2.5">
+          <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#141413]">
-                <Flame className="h-4 w-4 text-[#B45309]" />
+              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+                <Flame className="h-4 w-4 text-accent-text" />
                 Instant Practice Wallet
               </span>
-              <Badge tone="warning">TESTNET ONLY</Badge>
+              <Badge tone="brand">TESTNET ONLY</Badge>
             </div>
-            <p className="text-[12px] leading-4 text-[#57534E]">
+            <p className="text-[12px] leading-4 text-ink-secondary">
               Creates a temporary browser wallet loaded with free play funds so you can try trading
               immediately.
             </p>
@@ -349,7 +328,7 @@ export function WalletConnectSheet() {
               type="button"
               disabled={burnerStatus === "funding"}
               onClick={() => void activateBurnerWallet()}
-              className="flex h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:opacity-60"
+              className="btn-electric flex h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold disabled:opacity-60"
             >
               {burnerStatus === "funding"
                 ? "Setting up wallet..."

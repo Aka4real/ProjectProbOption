@@ -45,7 +45,6 @@ export default function PerpsPage() {
 
   const selectedPerpMarket = useMemo(() => {
     if (perpMarkets.length === 0) return null;
-    // Carry the active $PREDICT market seamlessly between Options (/) and Perps (/perps)
     const activeOpt = markets.find((m) => m.id === selectedMarketId);
     if (activeOpt) {
       const match = perpMarkets.find((p) => p.pmAmmMarketPda === activeOpt.marketPda);
@@ -84,13 +83,13 @@ export default function PerpsPage() {
   if (loadingMarkets && !selectedPerpMarket) {
     return (
       <div className="space-y-5">
-        <div className="h-28 animate-pulse rounded-2xl border border-[#E7E5E0] bg-white" />
+        <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
-            <div className="h-52 animate-pulse rounded-2xl border border-[#E7E5E0] bg-white" />
-            <div className="h-64 animate-pulse rounded-2xl border border-[#E7E5E0] bg-white" />
+            <div className="h-52 animate-pulse rounded-2xl border border-border bg-surface" />
+            <div className="h-64 animate-pulse rounded-2xl border border-border bg-surface" />
           </div>
-          <div className="h-[480px] animate-pulse rounded-2xl border border-[#E7E5E0] bg-white lg:col-span-5" />
+          <div className="h-[480px] animate-pulse rounded-2xl border border-border bg-surface lg:col-span-5" />
         </div>
       </div>
     );
@@ -98,21 +97,21 @@ export default function PerpsPage() {
 
   if (!selectedPerpMarket) {
     return (
-      <div className="editorial-card mx-auto max-w-xl rounded-2xl p-6 text-center space-y-4">
+      <div className="editorial-card mx-auto max-w-xl space-y-4 rounded-2xl p-6 text-center">
         <Badge tone={network === "mainnet" ? "brand" : "warning"}>
           {network === "mainnet" ? "MAINNET" : "TESTNET"}
         </Badge>
-        <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#141413]">
+        <h1 className="font-serif text-[30px] leading-tight tracking-[-0.01em] text-ink">
           No Perpetual Markets Loaded
         </h1>
-        <p className="text-[14px] leading-6 text-[#57534E]">
+        <p className="text-[14px] leading-6 text-ink-secondary">
           Switch to Testnet or refresh to trade leveraged perpetuals across live prediction markets.
         </p>
         {network === "mainnet" ? (
           <button
             type="button"
             onClick={() => setNetwork("devnet")}
-            className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#0F766E] px-5 text-[14px] font-semibold text-white hover:bg-[#0D5E58]"
+            className="btn-electric inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-[14px] font-semibold"
           >
             Switch to Testnet
           </button>
@@ -142,14 +141,14 @@ export default function PerpsPage() {
                   onClick={() => setRibbonCategory(cat)}
                   className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-all ${
                     active
-                      ? "bg-[#141413] text-white shadow-2xs"
-                      : "border border-[#E7E5E0] bg-white text-[#57534E] hover:border-[#141413]/40 hover:text-[#141413]"
+                      ? "bg-contrast text-contrast-ink shadow-2xs"
+                      : "border border-border bg-surface text-ink-secondary hover:border-border-strong hover:text-ink"
                   }`}
                 >
                   <span>{cat}</span>
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      active ? "text-white/75" : "text-[#8A8680]"
+                      active ? "opacity-75" : "text-ink-muted"
                     }`}
                   >
                     {categoryCounts[cat] ?? 0}
@@ -165,16 +164,16 @@ export default function PerpsPage() {
               id="perps-mobile-positions-btn"
               type="button"
               onClick={() => setPositionsOpen(true)}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-white px-3 text-[12px] font-semibold text-[#141413] md:hidden"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-semibold text-ink md:hidden"
             >
-              <Briefcase className="h-3.5 w-3.5 text-[#0F766E]" />
+              <Briefcase className="h-3.5 w-3.5 text-accent-text" />
               <span className="font-mono tabular-nums">{totalOpenPositions}</span>
             </button>
 
             <button
               type="button"
               onClick={() => openMarketSelector("browse")}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-white px-3 text-[12px] font-semibold text-[#57534E] transition-colors hover:border-[#0F766E] hover:text-[#141413]"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
             >
               <Search className="h-3.5 w-3.5" />
               <span>All Markets</span>
@@ -184,7 +183,7 @@ export default function PerpsPage() {
               type="button"
               id="perps-list-market-btn"
               onClick={() => openMarketSelector("list")}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#0F766E] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#0D5E58]"
+              className="btn-electric inline-flex min-h-[34px] items-center gap-1 rounded-full px-3.5 text-[12px] font-semibold"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Market
@@ -203,37 +202,37 @@ export default function PerpsPage() {
                 type="button"
                 onClick={() => handleSelectPerpCard(m.pmAmmMarketPda)}
                 className={`editorial-card editorial-card-interactive flex min-w-[244px] max-w-[276px] shrink-0 flex-col justify-between rounded-2xl p-3.5 text-left transition-all ${
-                  active ? "!border-[#0F766E] !bg-[#F0FDFA]/65" : "hover:border-[#0F766E]/50"
+                  active ? "!border-accent !bg-accent-soft" : "hover:border-border-strong"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge tone="muted">{m.category}</Badge>
-                  <span className="font-mono text-[10px] font-semibold tabular-nums text-[#0F766E]">
+                  <span className="font-mono text-[10px] font-semibold tabular-nums text-accent-text">
                     UP TO {m.maxLeverage.toFixed(1)}x
                   </span>
                 </div>
 
-                <p className="mt-2 line-clamp-2 text-[13px] font-bold leading-[18px] text-[#141413]">
+                <p className="mt-2 line-clamp-2 text-[13px] font-bold leading-[18px] text-ink">
                   {m.question}
                 </p>
 
-                <div className="mt-2.5 space-y-1.5 border-t border-[#E7E5E0]/80 pt-2">
+                <div className="mt-2.5 space-y-1.5 border-t border-border pt-2">
                   <div className="flex items-center justify-between font-mono text-[11.5px] tabular-nums">
-                    <span className="font-bold text-[#0F766E]">
+                    <span className="font-bold text-call">
                       YES {formatProbPct(m.markPrice, 1)}
                     </span>
-                    <span className="text-[#57534E]">
+                    <span className="text-ink-secondary">
                       {m.hourlyFundingBps >= 0 ? "+" : ""}
                       {(m.hourlyFundingBps / 100).toFixed(2)}%/h
                     </span>
                   </div>
-                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#EAF0FA]">
+                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
                     <div
-                      className="h-full bg-[#0F766E] transition-all duration-300"
+                      className="h-full bg-call transition-all duration-300"
                       style={{ width: `${markPct}%` }}
                     />
-                    <div className="w-[1.5px] shrink-0 bg-white" />
-                    <div className="h-full flex-1 bg-[#425F9B]/70" />
+                    <div className="w-[1.5px] shrink-0 bg-surface" />
+                    <div className="h-full flex-1 bg-put/80" />
                   </div>
                 </div>
               </button>
@@ -246,18 +245,18 @@ export default function PerpsPage() {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
         {/* LEFT COLUMN (7 cols) */}
         <div className="space-y-5 lg:col-span-7">
-          <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-4">
+          <section className="editorial-card space-y-4 rounded-2xl p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone="brand">PERPETUAL</Badge>
                 <Badge tone="muted">{selectedPerpMarket.category}</Badge>
                 {selectedPerpMarket.deployedOnChain ? (
-                  <Badge tone="brand">LIVE</Badge>
+                  <Badge tone="call">LIVE</Badge>
                 ) : (
                   <Badge tone="warning">PREVIEW</Badge>
                 )}
               </div>
-              <span className="font-mono text-[11px] tabular-nums text-[#8A8680]">
+              <span className="font-mono text-[11px] tabular-nums text-ink-muted">
                 Updated {Math.floor(quoteAgeMs / 1000)}s ago
               </span>
             </div>
@@ -267,43 +266,43 @@ export default function PerpsPage() {
               onClick={() => openMarketSelector("browse")}
               className="group flex w-full items-start justify-between gap-3 text-left"
             >
-              <h1 className="text-[21px] font-bold leading-7 tracking-[-0.02em] text-[#141413] transition-colors group-hover:text-[#0F766E] md:text-[25px] md:leading-[32px]">
+              <h1 className="text-[22px] font-bold leading-7 tracking-[-0.025em] text-ink transition-colors group-hover:text-accent-text md:text-[26px] md:leading-[33px]">
                 {selectedPerpMarket.question}
               </h1>
-              <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-2.5 py-1.5 text-[11px] font-semibold text-[#57534E] transition-colors group-hover:border-[#0F766E] group-hover:text-[#0F766E]">
+              <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-xl border border-border bg-surface-muted px-2.5 py-1.5 text-[11px] font-semibold text-ink-secondary transition-colors group-hover:border-accent group-hover:text-accent-text">
                 Switch <ChevronDown className="h-3.5 w-3.5" />
               </span>
             </button>
 
             {/* Dual-Format Probability Bar */}
-            <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 space-y-3">
+            <div className="space-y-3 rounded-xl border border-border bg-surface-muted/75 p-3.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2">
                   <AnimatedNumber
                     value={selectedPerpMarket.markPrice * 100}
                     format={(n) => `${n.toFixed(1)}%`}
-                    className="text-[24px] font-bold tracking-[-0.02em] text-[#0F766E]"
+                    className="text-[25px] font-bold tracking-[-0.02em] text-call"
                   />
-                  <span className="text-[13px] font-semibold text-[#57534E]">
+                  <span className="text-[13px] font-semibold text-ink-secondary">
                     perp price YES
                   </span>
                 </div>
-                <div className="flex items-center gap-3 font-mono text-[12px] tabular-nums text-[#57534E]">
+                <div className="flex items-center gap-3 font-mono text-[12px] tabular-nums text-ink-secondary">
                   <span>
                     Market{" "}
                     <AnimatedNumber
                       value={selectedPerpMarket.indexPrice * 100}
                       format={(n) => `${n.toFixed(1)}¢`}
-                      className="font-bold text-[#141413]"
+                      className="font-bold text-ink"
                     />
                   </span>
-                  <span className="text-[#D6D3CD]">·</span>
+                  <span className="text-border-strong">·</span>
                   <span>
                     Max{" "}
                     <AnimatedNumber
                       value={selectedPerpMarket.maxLeverage}
                       format={(n) => `${n.toFixed(2)}x`}
-                      className="font-bold text-[#0F766E]"
+                      className="font-bold text-accent-text"
                     />
                   </span>
                 </div>
@@ -320,35 +319,35 @@ export default function PerpsPage() {
 
             {/* 4-Metric Summary Row */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="text-[11px] font-medium text-[#8A8680]">Market → Perp</p>
-                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#0F766E]">
+              <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+                <p className="text-[11px] font-medium text-ink-muted">Market → Perp</p>
+                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-accent-text">
                   {formatProbPct(selectedPerpMarket.indexPrice, 1)} →{" "}
                   {formatProbPct(selectedPerpMarket.markPrice, 1)}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
+              <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+                <p className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
                   <Activity className="h-3 w-3" /> Hourly Funding
                 </p>
-                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
+                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink-sand">
                   {selectedPerpMarket.hourlyFundingBps >= 0 ? "+" : ""}
                   {(selectedPerpMarket.hourlyFundingBps / 100).toFixed(3)}%
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
+              <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+                <p className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
                   <Layers className="h-3 w-3" /> Pool Liquidity
                 </p>
-                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#425F9B]">
+                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
                   {formatRawUsdc(selectedPerpMarket.lpEquityUsdcRaw)}
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E7E5E0]/80 bg-white p-2.5">
-                <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A8680]">
+              <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+                <p className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
                   <Clock className="h-3 w-3" /> Closes In
                 </p>
-                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-[#141413]">
+                <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink-sand">
                   {selectedPerpMarket.inCutoffWindow
                     ? "CLOSING"
                     : formatCountdown(selectedPerpMarket.resolutionCutoffTs)}
@@ -357,25 +356,23 @@ export default function PerpsPage() {
             </div>
 
             {/* Long vs Short Open Interest Bar */}
-            <div className="space-y-1.5 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6]/70 px-3.5 py-2.5">
+            <div className="space-y-1.5 rounded-xl border border-border bg-surface-muted/60 px-3.5 py-2.5">
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                <span className="font-semibold text-[#0F766E]">
+                <span className="font-semibold text-call">
                   Long: {longOi.toFixed(1)} ({longSharePct}%)
                 </span>
-                <span className="font-sans text-[11px] text-[#8A8680]">
-                  Open Interest
-                </span>
-                <span className="font-semibold text-[#B91C1C]">
+                <span className="font-sans text-[11px] text-ink-muted">Open Interest</span>
+                <span className="font-semibold text-put">
                   Short: {shortOi.toFixed(1)} ({100 - longSharePct}%)
                 </span>
               </div>
-              <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#E7E5E0]">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                 <div
-                  className="bg-[#0F766E] transition-all duration-300"
+                  className="bg-call transition-all duration-300"
                   style={{ width: `${longSharePct}%` }}
                 />
                 <div
-                  className="bg-[#B91C1C] transition-all duration-300"
+                  className="bg-put transition-all duration-300"
                   style={{ width: `${100 - longSharePct}%` }}
                 />
               </div>
@@ -387,11 +384,11 @@ export default function PerpsPage() {
             <PerpPayoffAndEnvelopeChart model={payoffPreview} idPrefix="perp-chart" />
           </div>
 
-          {/* Open Event Perp Positions */}
+          {/* Open Perpetual Positions */}
           <PerpPositionsPanel />
         </div>
 
-        {/* RIGHT COLUMN (5 cols): Sticky Event Perp Order Ticket */}
+        {/* RIGHT COLUMN (5 cols): Sticky Perpetual Order Ticket */}
         <aside className="space-y-4 lg:sticky lg:top-[84px] lg:col-span-5">
           <PerpOrderTicket market={selectedPerpMarket} onPreviewChange={setPayoffPreview} />
 

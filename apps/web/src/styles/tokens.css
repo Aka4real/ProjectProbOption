@@ -1,40 +1,156 @@
-/* ProbOption — Master Visual Design Tokens (Editorial Institutional FinTech) */
-:root {
-  --color-canvas: #faf9f6;
-  --color-canvas-subtle: #f5f3ee;
-  --color-surface: #ffffff;
-  --color-surface-elevated: #ffffff;
-  --color-surface-muted: #f3f2ee;
-  --color-border: #e7e5e0;
-  --color-border-strong: #d6d3cb;
+/* ProbOption — Architectural Design System
+ * Core Brand Triad:
+ *   Charcoal      #1E1E1C
+ *   Sand          #D8CBB3
+ *   Electric Blue #2F6BFF
+ *
+ * Distinct Trading Semantics (preserved separately for Calls / YES vs Puts / NO):
+ *   Call / YES / Long  -> Institutional Emerald
+ *   Put  / NO  / Short -> Editorial Crimson
+ */
 
-  --color-ink: #141413;
-  --color-ink-secondary: #57534e;
-  --color-ink-muted: #8a8680;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  --color-brand: #0f766e;
-  --color-brand-hover: #0d5e58;
-  --color-brand-soft: #f0fdfa;
-  --color-brand-border: rgba(15, 118, 110, 0.24);
+  /* Raw brand references */
+  --brand-charcoal: #1e1e1c;
+  --brand-sand: #d8cbb3;
+  --brand-blue: #2f6bff;
 
-  --color-info: #425f9b;
-  --color-info-soft: #eaf0fa;
+  /* Surfaces (Sand-forward daylight luxury) */
+  --color-canvas: #efe8da;
+  --color-canvas-subtle: #e5dcc9;
+  --color-surface: #f9f6ef;
+  --color-surface-elevated: #fdfbf7;
+  --color-surface-muted: #e6ddc9;
+  --color-surface-sand: #d8cbb3;
 
-  --color-danger: #b91c1c;
-  --color-danger-hover: #991b1b;
-  --color-danger-soft: #fef2f2;
+  /* Hairline architectural borders */
+  --color-border: #d8cbb3;
+  --color-border-strong: #bfb095;
 
-  --color-warning: #b45309;
-  --color-warning-soft: #fffbeb;
+  /* Typography (Charcoal hierarchy on Sand) */
+  --color-ink: #1e1e1c;
+  --color-ink-sand: #1e1e1c;
+  --color-ink-secondary: #4a4842;
+  --color-ink-muted: #767064;
+  --color-ink-inverse: #f9f6ef;
+
+  /* Primary Electric Blue accent */
+  --color-accent: #2f6bff;
+  --color-accent-hover: #1e56e6;
+  --color-accent-text: #1c54e6;
+  --color-accent-soft: rgba(47, 107, 255, 0.1);
+  --color-accent-border: rgba(47, 107, 255, 0.3);
+
+  /* High-contrast Charcoal button / active pill inversion */
+  --color-contrast: #1e1e1c;
+  --color-contrast-hover: #32322e;
+  --color-contrast-ink: #f9f6ef;
+
+  /* Sand-toned notice / testnet strip (strictly inside the 3-color triad) */
+  --color-notice-bg: #d8cbb3;
+  --color-notice-text: #1e1e1c;
+  --color-notice-border: #c2b296;
+
+  /* Distinct Calls (YES / Long / Profit) & Puts (NO / Short / Loss) */
+  --color-call: #0d8a5a;
+  --color-call-hover: #096f47;
+  --color-call-soft: rgba(13, 138, 90, 0.1);
+  --color-call-border: rgba(13, 138, 90, 0.28);
+
+  --color-put: #c93338;
+  --color-put-hover: #a92429;
+  --color-put-soft: rgba(201, 51, 56, 0.09);
+  --color-put-border: rgba(201, 51, 56, 0.28);
+
+  /* Backdrop & elevation */
+  --color-overlay: rgba(30, 30, 28, 0.45);
+  --color-ambient-glow: rgba(47, 107, 255, 0.055);
+  --color-ambient-sand: rgba(216, 203, 179, 0.35);
 
   --shadow-card:
-    0 1px 2px rgba(20, 20, 19, 0.035),
-    0 6px 20px -10px rgba(20, 20, 19, 0.055);
+    0 1px 2px rgba(30, 30, 28, 0.045),
+    0 8px 24px -12px rgba(30, 30, 28, 0.08);
   --shadow-card-hover:
-    0 2px 5px rgba(20, 20, 19, 0.05),
-    0 12px 28px -12px rgba(20, 20, 19, 0.09);
+    0 2px 6px rgba(30, 30, 28, 0.07),
+    0 14px 32px -12px rgba(30, 30, 28, 0.13);
   --shadow-sheet:
-    0 20px 50px -12px rgba(20, 20, 19, 0.22),
-    0 4px 16px -4px rgba(20, 20, 19, 0.08);
-  --shadow-inset: inset 0 1px 2px rgba(20, 20, 19, 0.045);
+    0 24px 56px -12px rgba(30, 30, 28, 0.28),
+    0 6px 18px -4px rgba(30, 30, 28, 0.1);
+  --shadow-inset: inset 0 1px 2px rgba(30, 30, 28, 0.06);
+  --shadow-accent: 0 6px 18px -6px rgba(47, 107, 255, 0.42);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand-charcoal: #1e1e1c;
+  --brand-sand: #d8cbb3;
+  --brand-blue: #2f6bff;
+
+  /* Surfaces (Architectural Charcoal depth) */
+  --color-canvas: #151513;
+  --color-canvas-subtle: #1a1a18;
+  --color-surface: #1e1e1c;
+  --color-surface-elevated: #262623;
+  --color-surface-muted: #131311;
+  --color-surface-sand: #292722;
+
+  /* Hairline Sand-tinted architectural dividers */
+  --color-border: rgba(216, 203, 179, 0.14);
+  --color-border-strong: rgba(216, 203, 179, 0.28);
+
+  /* Typography (Warm Sand hierarchy on Charcoal) */
+  --color-ink: #f0e8d8;
+  --color-ink-sand: #d8cbb3;
+  --color-ink-secondary: #b8ad98;
+  --color-ink-muted: #847c6d;
+  --color-ink-inverse: #1e1e1c;
+
+  /* Primary Electric Blue accent */
+  --color-accent: #2f6bff;
+  --color-accent-hover: #477cff;
+  --color-accent-text: #749eff;
+  --color-accent-soft: rgba(47, 107, 255, 0.16);
+  --color-accent-border: rgba(47, 107, 255, 0.42);
+
+  /* High-contrast Sand button / active pill inversion */
+  --color-contrast: #d8cbb3;
+  --color-contrast-hover: #e7dcc8;
+  --color-contrast-ink: #1e1e1c;
+
+  /* Charcoal-Sand notice / testnet strip */
+  --color-notice-bg: #25241f;
+  --color-notice-text: #d8cbb3;
+  --color-notice-border: rgba(216, 203, 179, 0.22);
+
+  /* Distinct Calls (YES / Long / Profit) & Puts (NO / Short / Loss) */
+  --color-call: #22c57e;
+  --color-call-hover: #34d399;
+  --color-call-soft: rgba(34, 197, 126, 0.14);
+  --color-call-border: rgba(34, 197, 126, 0.34);
+
+  --color-put: #f05258;
+  --color-put-hover: #f87171;
+  --color-put-soft: rgba(240, 82, 88, 0.15);
+  --color-put-border: rgba(240, 82, 88, 0.36);
+
+  /* Backdrop & elevation */
+  --color-overlay: rgba(8, 8, 7, 0.72);
+  --color-ambient-glow: rgba(47, 107, 255, 0.1);
+  --color-ambient-sand: rgba(216, 203, 179, 0.04);
+
+  --shadow-card:
+    0 1px 0 rgba(216, 203, 179, 0.05) inset,
+    0 10px 28px -14px rgba(0, 0, 0, 0.65);
+  --shadow-card-hover:
+    0 1px 0 rgba(216, 203, 179, 0.09) inset,
+    0 16px 36px -14px rgba(0, 0, 0, 0.78);
+  --shadow-sheet:
+    0 28px 64px -12px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(216, 203, 179, 0.12);
+  --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-accent: 0 8px 24px -6px rgba(47, 107, 255, 0.52);
 }

@@ -6,13 +6,16 @@ import {
   Activity,
   Briefcase,
   Flame,
+  Moon,
   Plus,
   Search,
   ShieldCheck,
+  Sun,
   TrendingUp,
   Wallet,
 } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
+import { useTheme } from "../../features/theme/ThemeContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
 import { Badge } from "../ui/Primitives";
 
@@ -25,6 +28,7 @@ const NAV_ITEMS = [
 
 export function TopHeader() {
   const pathname = usePathname();
+  const { theme, toggleTheme } = useTheme();
   const {
     network,
     setNetwork,
@@ -42,15 +46,15 @@ export function TopHeader() {
   const totalOpenPositions = positions.length + perpPositions.length;
 
   return (
-    <header className="sticky top-0 z-30 h-[58px] border-b border-[#E7E5E0] bg-white/92 backdrop-blur-md md:h-[66px]">
+    <header className="sticky top-0 z-30 h-[58px] border-b border-border bg-surface/92 backdrop-blur-md md:h-[66px]">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-4 md:px-6 lg:px-8">
         {/* Left: Brand Mark + Primary Nav */}
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Link
             href="/"
-            className="group flex shrink-0 items-center gap-1.5 text-[14px] font-bold tracking-[-0.025em] text-[#141413] min-[380px]:gap-2 min-[380px]:text-[15px] sm:gap-2.5 sm:text-[17px]"
+            className="group flex shrink-0 items-center gap-1.5 text-[14px] font-bold tracking-[-0.025em] text-ink min-[380px]:gap-2 min-[380px]:text-[15px] sm:gap-2.5 sm:text-[17px]"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-white shadow-2xs transition-transform group-hover:scale-[1.03] sm:h-8 sm:w-8">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-[0_4px_14px_-4px_rgba(47,107,255,0.65)] transition-transform group-hover:scale-[1.04] sm:h-8 sm:w-8">
               <svg
                 viewBox="0 0 24 24"
                 className="h-3.5 w-3.5 sm:h-4 sm:w-4"
@@ -62,15 +66,15 @@ export function TopHeader() {
                 aria-hidden="true"
               >
                 <path d="M4 18h6l5-12h5" />
-                <circle cx="15" cy="6" r="1.5" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="6" r="1.7" fill="#D8CBB3" stroke="none" />
               </svg>
             </span>
-            <span>ProbOption</span>
+            <span className="tracking-[-0.03em]">ProbOption</span>
           </Link>
 
           <nav
             aria-label="Primary navigation"
-            className="editorial-well hidden items-center gap-0.5 rounded-xl border border-[#E7E5E0]/80 p-1 md:flex"
+            className="editorial-well hidden items-center gap-0.5 rounded-xl border border-border p-1 md:flex"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -81,11 +85,13 @@ export function TopHeader() {
                   href={item.href}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-all ${
                     active
-                      ? "bg-white text-[#141413] shadow-2xs"
-                      : "text-[#57534E] hover:text-[#141413]"
+                      ? "bg-surface-elevated text-ink shadow-2xs"
+                      : "text-ink-secondary hover:text-ink"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 ${active ? "text-[#0F766E]" : "text-[#8A8680]"}`} />
+                  <Icon
+                    className={`h-3.5 w-3.5 ${active ? "text-accent-text" : "text-ink-muted"}`}
+                  />
                   {item.label}
                 </Link>
               );
@@ -93,17 +99,17 @@ export function TopHeader() {
           </nav>
         </div>
 
-        {/* Center/Right: Markets, Add Market, Network, Positions, Wallet */}
+        {/* Right: Markets, Add Market, Network, Theme, Positions, Wallet */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={() => openMarketSelector("browse")}
-            className="hidden min-h-[38px] items-center gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] px-3 text-[12px] font-medium text-[#57534E] transition-colors hover:border-[#0F766E] hover:bg-white hover:text-[#141413] xl:inline-flex"
+            className="hidden min-h-[38px] items-center gap-2 rounded-xl border border-border bg-surface-muted/80 px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-elevated hover:text-ink xl:inline-flex"
             title="Browse Markets (⌘K)"
           >
-            <Search className="h-3.5 w-3.5 text-[#8A8680]" />
+            <Search className="h-3.5 w-3.5 text-ink-muted" />
             <span>Markets ({markets.length})</span>
-            <kbd className="rounded border border-[#E7E5E0] bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#8A8680]">
+            <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
               ⌘K
             </kbd>
           </button>
@@ -111,7 +117,7 @@ export function TopHeader() {
           <button
             type="button"
             onClick={() => openMarketSelector("list")}
-            className="hidden min-h-[38px] items-center gap-1 rounded-xl border border-[#0F766E]/25 bg-[#F0FDFA] px-2.5 text-[12px] font-semibold text-[#0F766E] transition-colors hover:bg-[#0F766E] hover:text-white lg:inline-flex"
+            className="hidden min-h-[38px] items-center gap-1 rounded-xl border border-accent-border bg-accent-soft px-2.5 text-[12px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-white lg:inline-flex"
             title="Add or create a prediction market"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -120,17 +126,17 @@ export function TopHeader() {
 
           {/* Network Switcher */}
           <div
-            className="editorial-well inline-flex shrink-0 rounded-full border border-[#E7E5E0] p-0.5"
+            className="editorial-well inline-flex shrink-0 rounded-full border border-border p-0.5"
             role="group"
             aria-label="Network selector"
           >
             <button
               type="button"
               onClick={() => setNetwork("devnet")}
-              className={`min-h-[30px] whitespace-nowrap rounded-full px-1.5 text-[10.5px] font-semibold transition-all min-[380px]:px-2 min-[380px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
+              className={`min-h-[28px] whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold transition-all min-[420px]:px-2 min-[420px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
                 network === "devnet"
-                  ? "bg-white text-[#B45309] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-ink shadow-2xs"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               Testnet
@@ -138,23 +144,39 @@ export function TopHeader() {
             <button
               type="button"
               onClick={() => setNetwork("mainnet")}
-              className={`min-h-[30px] whitespace-nowrap rounded-full px-1.5 text-[10.5px] font-semibold transition-all min-[380px]:px-2 min-[380px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
+              className={`min-h-[28px] whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold transition-all min-[420px]:px-2 min-[420px]:text-[11px] sm:min-h-[34px] sm:px-3 sm:text-[12px] ${
                 network === "mainnet"
-                  ? "bg-white text-[#0F766E] shadow-2xs"
-                  : "text-[#57534E] hover:text-[#141413]"
+                  ? "bg-surface-elevated text-accent-text shadow-2xs"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               Mainnet
             </button>
           </div>
 
+          {/* Light / Dark Mode Switcher */}
+          <button
+            type="button"
+            id="theme-toggle-button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Switch to Light Mode (Sand)" : "Switch to Dark Mode (Charcoal)"}
+            className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-xl border border-border bg-surface-elevated text-ink-sand transition-colors hover:border-border-strong hover:text-accent-text sm:h-[38px] sm:w-[38px]"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            )}
+          </button>
+
           {/* Desktop Positions Trigger */}
           <button
             type="button"
             onClick={() => setPositionsOpen(true)}
-            className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3 text-[13px] font-semibold text-[#141413] transition-colors hover:border-[#0F766E] md:inline-flex"
+            className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3 text-[13px] font-semibold text-ink transition-colors hover:border-border-strong md:inline-flex"
           >
-            <Briefcase className="h-4 w-4 text-[#57534E]" />
+            <Briefcase className="h-4 w-4 text-ink-secondary" />
             <span>Positions</span>
             <Badge tone={totalOpenPositions > 0 ? "brand" : "muted"} className="font-mono tabular-nums">
               {totalOpenPositions}
@@ -166,19 +188,19 @@ export function TopHeader() {
             type="button"
             id="header-wallet-button"
             onClick={() => setWalletModalOpen(true)}
-            className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[12px] font-semibold transition-all sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
+            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[11.5px] font-semibold transition-all sm:min-h-[40px] sm:gap-2 sm:px-3.5 sm:text-[13px] ${
               activePubkey
-                ? "border border-[#E7E5E0] bg-white text-[#141413] hover:border-[#0F766E]"
-                : "bg-[#0F766E] text-white hover:bg-[#0D5E58]"
+                ? "border border-border bg-surface-elevated text-ink hover:border-accent"
+                : "btn-electric"
             }`}
           >
-            <Wallet className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <Wallet className="hidden h-3.5 w-3.5 shrink-0 min-[420px]:block sm:h-4 sm:w-4" />
             {activePubkey ? (
               <span className="flex items-center gap-1.5 font-mono text-[12px] tabular-nums">
-                <span className="hidden font-semibold text-[#0F766E] sm:inline">
+                <span className="hidden font-semibold text-accent-text sm:inline">
                   {balances ? formatUsdc(balances.usdc) : "--"}
                 </span>
-                <span className="hidden text-[#8A8680] sm:inline">·</span>
+                <span className="hidden text-ink-muted sm:inline">·</span>
                 <span>
                   {activeWalletKind === "burner"
                     ? "Demo"

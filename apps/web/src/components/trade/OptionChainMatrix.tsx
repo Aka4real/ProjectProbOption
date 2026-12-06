@@ -8,11 +8,6 @@ import { solscanTxUrl } from "../../lib/constants";
 import { formatCents, formatStrikeCents } from "../../lib/format";
 import { Badge } from "../ui/Primitives";
 
-/**
- * Institutional Side-by-Side Probability Option Chain Matrix (`Calls | STRIKE K | Puts`).
- * Clicking any Call or Put leg focuses that exact series in the sticky Order Ticket.
- * When `market.series.length === 0`, provides a 1-click permissionless chain deployment card.
- */
 export function OptionChainMatrix({
   market,
   selectedSeriesPda,
@@ -49,18 +44,16 @@ export function OptionChainMatrix({
 
   if (rows.length === 0) {
     return (
-      <section className="editorial-card rounded-2xl p-5 space-y-3.5">
+      <section className="editorial-card space-y-3.5 rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[#0F766E]" />
-            <h2 className="text-[15px] font-bold text-[#141413]">
-              Option Chain
-            </h2>
+            <Layers className="h-4 w-4 text-accent-text" />
+            <h2 className="text-[15px] font-bold text-ink">Option Chain</h2>
           </div>
           <Badge tone="warning">NOT ACTIVE YET</Badge>
         </div>
 
-        <p className="text-[13px] leading-5 text-[#57534E]">
+        <p className="text-[13px] leading-5 text-ink-secondary">
           {network === "mainnet" && !programExecutable
             ? "Options on Mainnet are opening soon. Switch to Testnet to try live Call & Put chains with free play funds."
             : "Enable 35¢ / 50¢ / 65¢ Call and Put options on this market in one click."}
@@ -70,11 +63,11 @@ export function OptionChainMatrix({
           <div
             className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
               deployLifecycle.phase === "finalized"
-                ? "border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E]"
+                ? "border-call-border bg-call-soft text-call"
                 : deployLifecycle.phase === "tx_failed" ||
                     deployLifecycle.phase === "simulation_failed"
-                  ? "border-[#B91C1C]/30 bg-[#FEF2F2] text-[#B91C1C]"
-                  : "border-[#E7E5E0] bg-[#FAF9F6] text-[#141413]"
+                  ? "border-put-border bg-put-soft text-put"
+                  : "border-border bg-surface-muted text-ink"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -117,7 +110,7 @@ export function OptionChainMatrix({
                   onLifecycle: setDeployLifecycle,
                 }).catch(() => {});
               }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F766E] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D5E58] disabled:opacity-50"
+              className="btn-electric inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-[13px] font-semibold disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
               {isDeploying ? deployLifecycle.label : "Enable 35¢ / 50¢ / 65¢ Options"}
@@ -126,7 +119,7 @@ export function OptionChainMatrix({
             <button
               type="button"
               onClick={() => openMarketSelector("list")}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E7E5E0] bg-white px-3.5 text-[13px] font-semibold text-[#141413] hover:border-[#0F766E]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-3.5 text-[13px] font-semibold text-ink hover:border-accent"
             >
               Choose Strikes
             </button>
@@ -140,27 +133,27 @@ export function OptionChainMatrix({
   const spotInsertIndex = rows.findIndex((r) => r.strikeBps / 10_000 >= spot);
 
   const renderSpotDivider = () => (
-    <tr key="live-spot-divider" className="bg-[#FAF9F6]">
+    <tr key="live-spot-divider" className="bg-surface-muted/60">
       <td colSpan={7} className="px-3 py-1.5">
         <div className="flex items-center gap-2.5">
-          <span className="h-[1px] flex-1 bg-[#0F766E]/35" />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0F766E]/30 bg-white px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#0F766E]">
+          <span className="h-[1px] flex-1 bg-accent/40" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-accent-text">
             CURRENT YES {(spot * 100).toFixed(1)}¢
           </span>
-          <span className="h-[1px] flex-1 bg-[#0F766E]/35" />
+          <span className="h-[1px] flex-1 bg-accent/40" />
         </div>
       </td>
     </tr>
   );
 
   return (
-    <section className="editorial-card rounded-2xl p-4 md:p-5 space-y-3">
+    <section className="editorial-card space-y-3 rounded-2xl p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[#141413]">
+          <h2 className="text-[15px] font-bold tracking-[-0.01em] text-ink">
             Option Chain
           </h2>
-          <p className="text-[12px] text-[#57534E]">
+          <p className="text-[12px] text-ink-secondary">
             Tap any Call or Put price to trade · Shaded strikes are currently in the money
           </p>
         </div>
@@ -177,17 +170,17 @@ export function OptionChainMatrix({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[480px] border-collapse text-[12px]">
           <thead>
-            <tr className="border-b border-[#E7E5E0] text-[10.5px] font-semibold uppercase tracking-[0.03em] text-[#8A8680]">
-              <th className="py-2 pr-2 text-left text-[#0F766E]">Calls (YES Up)</th>
+            <tr className="border-b border-border text-[10.5px] font-semibold uppercase tracking-[0.03em] text-ink-muted">
+              <th className="py-2 pr-2 text-left text-call">Calls (YES Up)</th>
               <th className="py-2 px-2 text-right">Est. / Sell</th>
               <th className="py-2 px-2 text-right">Buy Price</th>
-              <th className="py-2 px-3 text-center text-[#141413]">Strike</th>
+              <th className="py-2 px-3 text-center text-ink-sand">Strike</th>
               <th className="py-2 px-2 text-left">Buy Price</th>
               <th className="py-2 px-2 text-left">Est. / Sell</th>
-              <th className="py-2 pl-2 text-right text-[#B91C1C]">Puts (Floor)</th>
+              <th className="py-2 pl-2 text-right text-put">Puts (Floor)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E7E5E0]/70 font-mono tabular-nums">
+          <tbody className="divide-y divide-border/70 font-mono tabular-nums">
             {rows.flatMap((r, idx) => {
               const k = r.strikeBps / 10_000;
               const isAtm = Math.abs(spot - k) <= 0.08;
@@ -210,53 +203,53 @@ export function OptionChainMatrix({
               const putSelected = Boolean(r.put && selectedSeriesPda === r.put.seriesPda);
 
               const rowEl = (
-                <tr key={r.strikeBps} className="group transition-colors hover:bg-[#FAF9F6]/80">
+                <tr key={r.strikeBps} className="group transition-colors hover:bg-surface-elevated/70">
                   {/* Call Status + Available */}
-                  <td className={`py-2 pr-2 pl-1.5 text-left ${callItm ? "bg-[#F0FDFA]/45" : ""}`}>
+                  <td className={`py-2 pr-2 pl-1.5 text-left ${callItm ? "bg-call-soft/45" : ""}`}>
                     {r.call ? (
                       <button
                         type="button"
                         onClick={() => onSelectLeg("call", r.call!.seriesPda)}
                         className="flex flex-col items-start text-left"
                       >
-                        <span className="font-sans text-[11px] font-semibold text-[#141413]">
+                        <span className="font-sans text-[11px] font-semibold">
                           {callItm ? (
-                            <span className="text-[#0F766E]">In the Money</span>
+                            <span className="text-call">In the Money</span>
                           ) : (
-                            <span className="text-[#57534E]">Max {formatCents(1 - k, 0)}</span>
+                            <span className="text-ink-secondary">Max {formatCents(1 - k, 0)}</span>
                           )}
                         </span>
-                        <span className="text-[10px] text-[#8A8680]">
+                        <span className="text-[10px] text-ink-muted">
                           {callDepth > 0 ? `${callDepth.toFixed(0)} avail` : "0 avail"}
                         </span>
                       </button>
                     ) : (
-                      <span className="text-[#8A8680]">—</span>
+                      <span className="text-ink-muted">—</span>
                     )}
                   </td>
 
-                  {/* Call Fair Value + Early Sell */}
-                  <td className={`py-2 px-2 text-right ${callItm ? "bg-[#F0FDFA]/45" : ""}`}>
-                    <div className="text-[#141413]">
+                  {/* Call Est. Value + Early Sell */}
+                  <td className={`py-2 px-2 text-right ${callItm ? "bg-call-soft/45" : ""}`}>
+                    <div className="text-ink">
                       {r.call?.bvnFairUsdc != null ? formatCents(r.call.bvnFairUsdc, 1) : "—"}
                     </div>
-                    <div className="text-[10px] text-[#8A8680]">
+                    <div className="text-[10px] text-ink-muted">
                       {r.call?.earlyTakeProfitBidUsdc != null
                         ? `Sell ${formatCents(r.call.earlyTakeProfitBidUsdc, 1)}`
                         : "—"}
                     </div>
                   </td>
 
-                  {/* Call Buy Price Pill */}
-                  <td className={`py-2 px-2 text-right ${callItm ? "bg-[#F0FDFA]/45" : ""}`}>
+                  {/* Call Buy Price Pill (Distinct Emerald) */}
+                  <td className={`py-2 px-2 text-right ${callItm ? "bg-call-soft/45" : ""}`}>
                     {r.call ? (
                       <button
                         type="button"
                         onClick={() => onSelectLeg("call", r.call!.seriesPda)}
                         className={`inline-flex min-h-[34px] min-w-[66px] items-center justify-center rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${
                           callSelected
-                            ? "border-[#0F766E] bg-[#0F766E] text-white"
-                            : "border-[#0F766E]/25 bg-[#F0FDFA] text-[#0F766E] hover:bg-[#0F766E] hover:text-white"
+                            ? "border-call bg-call text-white"
+                            : "border-call-border bg-call-soft text-call hover:bg-call hover:text-white"
                         }`}
                       >
                         {callAsk != null ? formatCents(callAsk, 1) : "—"}
@@ -264,30 +257,30 @@ export function OptionChainMatrix({
                     ) : null}
                   </td>
 
-                  {/* Center Strike Pillar */}
+                  {/* Center Strike Pillar (Sand/Charcoal spine) */}
                   <td className="py-2 px-3 text-center">
-                    <div className="inline-flex flex-col items-center rounded-lg bg-[#F3F2EE] px-2.5 py-1">
-                      <span className="text-[13px] font-bold text-[#141413]">
+                    <div className="inline-flex flex-col items-center rounded-lg border border-border bg-surface-muted px-2.5 py-1">
+                      <span className="text-[13px] font-bold text-ink-sand">
                         {formatStrikeCents(r.strikeBps)}
                       </span>
                       {isAtm ? (
-                        <span className="font-sans text-[9px] font-bold uppercase tracking-[0.04em] text-[#0F766E]">
+                        <span className="font-sans text-[9px] font-bold uppercase tracking-[0.04em] text-accent-text">
                           NEAR
                         </span>
                       ) : null}
                     </div>
                   </td>
 
-                  {/* Put Buy Price Pill */}
-                  <td className={`py-2 px-2 text-left ${putItm ? "bg-[#FEF2F2]/40" : ""}`}>
+                  {/* Put Buy Price Pill (Distinct Crimson) */}
+                  <td className={`py-2 px-2 text-left ${putItm ? "bg-put-soft/45" : ""}`}>
                     {r.put ? (
                       <button
                         type="button"
                         onClick={() => onSelectLeg("put", r.put!.seriesPda)}
                         className={`inline-flex min-h-[34px] min-w-[66px] items-center justify-center rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${
                           putSelected
-                            ? "border-[#B91C1C] bg-[#B91C1C] text-white"
-                            : "border-[#B91C1C]/25 bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white"
+                            ? "border-put bg-put text-white"
+                            : "border-put-border bg-put-soft text-put hover:bg-put hover:text-white"
                         }`}
                       >
                         {putAsk != null ? formatCents(putAsk, 1) : "—"}
@@ -295,12 +288,12 @@ export function OptionChainMatrix({
                     ) : null}
                   </td>
 
-                  {/* Put Fair Value + Early Sell */}
-                  <td className={`py-2 px-2 text-left ${putItm ? "bg-[#FEF2F2]/40" : ""}`}>
-                    <div className="text-[#141413]">
+                  {/* Put Est. Value + Early Sell */}
+                  <td className={`py-2 px-2 text-left ${putItm ? "bg-put-soft/45" : ""}`}>
+                    <div className="text-ink">
                       {r.put?.bvnFairUsdc != null ? formatCents(r.put.bvnFairUsdc, 1) : "—"}
                     </div>
-                    <div className="text-[10px] text-[#8A8680]">
+                    <div className="text-[10px] text-ink-muted">
                       {r.put?.earlyTakeProfitBidUsdc != null
                         ? `Sell ${formatCents(r.put.earlyTakeProfitBidUsdc, 1)}`
                         : "—"}
@@ -308,26 +301,26 @@ export function OptionChainMatrix({
                   </td>
 
                   {/* Put Status + Available */}
-                  <td className={`py-2 pl-2 pr-1.5 text-right ${putItm ? "bg-[#FEF2F2]/40" : ""}`}>
+                  <td className={`py-2 pl-2 pr-1.5 text-right ${putItm ? "bg-put-soft/45" : ""}`}>
                     {r.put ? (
                       <button
                         type="button"
                         onClick={() => onSelectLeg("put", r.put!.seriesPda)}
                         className="ml-auto flex flex-col items-end text-right"
                       >
-                        <span className="font-sans text-[11px] font-semibold text-[#141413]">
+                        <span className="font-sans text-[11px] font-semibold">
                           {putItm ? (
-                            <span className="text-[#B91C1C]">In the Money</span>
+                            <span className="text-put">In the Money</span>
                           ) : (
-                            <span className="text-[#57534E]">Max {formatCents(k, 0)}</span>
+                            <span className="text-ink-secondary">Max {formatCents(k, 0)}</span>
                           )}
                         </span>
-                        <span className="text-[10px] text-[#8A8680]">
+                        <span className="text-[10px] text-ink-muted">
                           {putDepth > 0 ? `${putDepth.toFixed(0)} avail` : "0 avail"}
                         </span>
                       </button>
                     ) : (
-                      <span className="text-[#8A8680]">—</span>
+                      <span className="text-ink-muted">—</span>
                     )}
                   </td>
                 </tr>
