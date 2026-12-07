@@ -22,8 +22,10 @@ import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { computeAlpha, priceCall, pricePut } from "@prob-option/math";
 import {
   createRpcFailoverFromEnv,
+  decodeMarketQuestion,
   DEVNET_USDC_MINT,
   estimateExecutableIntrinsicUsdc,
+  fetchLiveCryptoSpotPrices,
   marketState,
   PM_AMM_PROGRAM_ID,
   PROB_OPTION_PROGRAM_ID,
@@ -184,32 +186,35 @@ async function main() {
     }
     console.log(`Found ${seededMarkets.length} seeded Devnet market(s).`);
   } else {
-    // 2. Seed 2 active $PREDICT Devnet markets
-    const marketSpecs = [
-      {
-        name: "Will SOL close above $200 before Hackathon Judging Ends?",
-        durationSecs: 14 * 86_400, // stays live through Dec 9-15 judging window
-        initialPriceBps: 5000,
-        depositUsdc: 120,
-      },
-      {
-        name: "Will BTC trade above $120k before Dec 15, 2026?",
-        durationSecs: 14 * 86_400,
-        initialPriceBps: 5500,
-        depositUsdc: 120,
-      },
-    ];
+    // 2. Discover 2 active, spot-calibrated live $PREDICT Devnet markets (zero stale static specs)
+    const nowSec = Math.floor(Date.now() / 1000);
+    const spotPrices = await fetchLiveCryptoSpotPrices();
+    const liveTargets = await sdk.pmAmm.fetchActiveMarketsSummary({
+      now: nowSec,
+      minSecondsLeft: 24 * 3_600,
+      maxStaleAccrualSecs: 12 * 3_600,
+      minLiquidityUsdc: 300,
+      limit: 2,
+      excludeSyntheticFeeds: true,
+      spotPrices,
+      excludeUncalibratedAuthorities: true,
+    });
+    if (liveTargets.length === 0) {
+      throw new Error("No live spot-calibrated $PREDICT Devnet markets found to seed.");
+    }
 
-    for (const spec of marketSpecs) {
-      console.log(`Creating $PREDICT Devnet market: "${spec.name}"...`);
-      const created = await sdk.pmAmm.client.send.createMarket(spec);
-      const marketPda = new PublicKey(created.marketPda);
-      console.log(`  Market PDA: ${marketPda.toBase58()} (tx: ${solscanTx(created.signature)})`);
-
+    for (const target of liveTargets) {
+      const marketPda = target.marketPda;
       const mAcc = (await sdk.pmAmm.fetchMarket(marketPda))!;
+      const name = decodeMarketQuestion(mAcc.name);
+      console.log(`Seeding options on live $PREDICT Devnet market: "${name}" (${marketPda.toBase58()})...`);
+
       const now = Math.floor(Date.now() / 1000);
       const eventExpiryTs = mAcc.endTs.toNumber();
-      const optionExpiryTs = now + 7 * 86_400;
+      const optionExpiryTs = Math.max(
+        now + 12 * 3_600,
+        Math.min(now + 7 * 86_400, eventExpiryTs - 6 * 3_600),
+      );
       const strikeBps = 5000;
 
       // 3. Create Call & Put OptionSeries
@@ -284,8 +289,8 @@ async function main() {
       console.log(`  Posted Cash-Secured Put ask (50 contracts @ $${Number(putAskPrice) / 1e6}): ${solscanTx(cspSig)}`);
 
       seededMarkets.push({
-        name: spec.name,
-        marketId: created.marketId,
+        name,
+        marketId: target.marketId,
         marketPda: marketPda.toBase58(),
         yesMint: mAcc.yesMint.toBase58(),
         callSeriesPda: callBuild.pdas.series.toBase58(),

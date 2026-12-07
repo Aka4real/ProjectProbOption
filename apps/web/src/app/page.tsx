@@ -25,7 +25,7 @@ import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 import { Badge, ProbabilityMeter } from "../components/ui/Primitives";
 import { useApp } from "../features/capabilities/AppContext";
 import { solscanAccountUrl } from "../lib/constants";
-import { formatCountdown, formatProbPct } from "../lib/format";
+import { formatCountdown, formatProbPct, formatRelativeTime } from "../lib/format";
 
 const RIBBON_CATEGORIES = ["All", "Crypto", "Macro", "Tech", "Sports"] as const;
 
@@ -248,10 +248,14 @@ export default function TradePage() {
               <button
                 type="button"
                 onClick={() => openMarketSelector("browse")}
-                className="hidden h-8 items-center gap-1.5 rounded-full border border-border bg-surface/90 px-3 text-[11px] font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink md:inline-flex"
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface/90 px-2.5 text-[11px] font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink md:gap-1.5 md:px-3"
+                title="View live CFTC-regulated Kalshi odds"
               >
                 <Globe className="h-3.5 w-3.5 text-accent-text" />
-                Kalshi ({kalshiMarkets.length})
+                <span className="hidden sm:inline">Kalshi</span>
+                <span className="font-mono text-[10.5px] tabular-nums">
+                  ({kalshiMarkets.length})
+                </span>
               </button>
             ) : null}
 
@@ -302,7 +306,11 @@ export default function TradePage() {
                       hasSeries ? "text-accent-text" : "text-ink-muted"
                     }`}
                   >
-                    {hasSeries ? `${m.series.length} OPTIONS` : "ADD OPTIONS"}
+                    {hasSeries
+                      ? `${m.series.length} OPTIONS`
+                      : m.lastTradeTs
+                        ? `TRADED ${formatRelativeTime(m.lastTradeTs).toUpperCase()}`
+                        : "ADD OPTIONS"}
                   </span>
                 </div>
 
@@ -366,12 +374,22 @@ export default function TradePage() {
                 ) : selectedMarket.series.length > 0 ? (
                   <Badge tone="call">LIVE</Badge>
                 ) : (
-                  <Badge tone="warning">NEW MARKET</Badge>
+                  <Badge tone="call">LIVE POOL</Badge>
                 )}
+                {selectedMarket.spotReference ? (
+                  <Badge tone="muted" className="font-mono tabular-nums">
+                    {selectedMarket.spotReference.asset} $
+                    {selectedMarket.spotReference.spotUsd.toLocaleString("en-US", {
+                      maximumFractionDigits: selectedMarket.spotReference.spotUsd >= 1000 ? 0 : 2,
+                    })}
+                  </Badge>
+                ) : null}
               </div>
 
               <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-                Updated {Math.floor(quoteAgeMs / 1000)}s ago
+                {selectedMarket.lastTradeTs
+                  ? `Traded ${formatRelativeTime(selectedMarket.lastTradeTs)}`
+                  : `Synced ${Math.floor(quoteAgeMs / 1000)}s ago`}
               </span>
             </div>
 
@@ -474,7 +492,7 @@ export default function TradePage() {
               </div>
             </div>
 
-            {/* Expandable Resolution Details */}
+            {/* Expandable Odds & Resolution Details */}
             <div className="rounded-xl border border-border bg-surface-muted/60">
               <button
                 type="button"
@@ -484,7 +502,7 @@ export default function TradePage() {
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-secondary">
                   <Info className="h-3.5 w-3.5 shrink-0 text-accent-text" />
                   <span className="truncate font-semibold text-ink">
-                    Resolution Rules
+                    Odds &amp; Resolution Rules
                   </span>
                   <span className="hidden text-ink-muted sm:inline">
                     · {selectedMarket.resolutionSource}
@@ -502,6 +520,17 @@ export default function TradePage() {
                   <p>{selectedMarket.resolutionDisclosure}</p>
                   <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
                     <span>Source: {selectedMarket.resolutionSource}</span>
+                    <span>Resolver: {selectedMarket.resolutionAuthorityLabel}</span>
+                    {selectedMarket.spotReference ? (
+                      <span className="font-mono tabular-nums text-ink">
+                        Live {selectedMarket.spotReference.asset}: $
+                        {selectedMarket.spotReference.spotUsd.toLocaleString("en-US", {
+                          maximumFractionDigits:
+                            selectedMarket.spotReference.spotUsd >= 1000 ? 0 : 2,
+                        })}{" "}
+                        (implied ~{(selectedMarket.spotReference.referenceProb * 100).toFixed(0)}%)
+                      </span>
+                    ) : null}
                     <a
                       href={solscanAccountUrl(selectedMarket.marketPda, network)}
                       target="_blank"

@@ -25,6 +25,7 @@ import {
   decodeMarketQuestion,
   DEVNET_USDC_MINT,
   estimateExecutableIntrinsicUsdc,
+  fetchLiveCryptoSpotPrices,
   type MarketCategory,
   marketState,
   PM_AMM_PROGRAM_ID,
@@ -48,91 +49,7 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 
-interface DevnetCategoryTarget {
-  id: string;
-  category: MarketCategory;
-  existingMarketPda: string;
-  fallbackCreateSpec: {
-    name: string;
-    durationSecs: number;
-    initialPriceBps: number;
-    depositUsdc: number;
-  };
-}
-
-/**
- * Curated real live `$PREDICT` Devnet markets spanning all 4 Market Selector categories:
- * Crypto (BTC > $120k, SOL > $200, ETH > $4,000), Macro (Fed Dec FOMC), Tech, and Sports.
- */
-const CATEGORY_TARGETS: DevnetCategoryTarget[] = [
-  {
-    id: "devnet-btc-120k",
-    category: "Crypto",
-    existingMarketPda: "9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE",
-    fallbackCreateSpec: {
-      name: "Will BTC trade above $120k before Dec 15, 2026?",
-      durationSecs: 13 * 86_400,
-      initialPriceBps: 5200,
-      depositUsdc: 120,
-    },
-  },
-  {
-    id: "devnet-sol-200",
-    category: "Crypto",
-    existingMarketPda: "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D",
-    fallbackCreateSpec: {
-      name: "Will SOL close above $200 before Hackathon Judging Ends?",
-      durationSecs: 13 * 86_400,
-      initialPriceBps: 5400,
-      depositUsdc: 120,
-    },
-  },
-  {
-    id: "devnet-eth-4000",
-    category: "Crypto",
-    existingMarketPda: "BnL3uNdGcbcXaCngomtChbfTntK76F7CUFkQqPnZ3T5k",
-    fallbackCreateSpec: {
-      name: "Will ETH trade above $4,000 before Dec 15, 2026?",
-      durationSecs: 13 * 86_400,
-      initialPriceBps: 5600,
-      depositUsdc: 100,
-    },
-  },
-  {
-    id: "devnet-macro-fomc",
-    category: "Macro",
-    existingMarketPda: "AjNF6Ta7M2gVBJSST5RFpR3LPrZepzgFLwQ7fdkQ75oa",
-    fallbackCreateSpec: {
-      name: "Will the Fed cut rates at the December FOMC meeting?",
-      durationSecs: 14 * 86_400,
-      initialPriceBps: 4800,
-      depositUsdc: 100,
-    },
-  },
-  {
-    id: "devnet-tech-ai",
-    category: "Tech",
-    existingMarketPda: "GKDNtp2iYtbxUxRhTHXMhgN4sZoPt24zMugEsEg1Ztrn",
-    fallbackCreateSpec: {
-      name: "Will OpenAI or Google ship a flagship AI model by Dec 15?",
-      durationSecs: 12 * 86_400,
-      initialPriceBps: 5000,
-      depositUsdc: 100,
-    },
-  },
-  {
-    id: "devnet-sports-epl",
-    category: "Sports",
-    existingMarketPda: "Gz4fv2TjFDzBrATjYA4PuFN871jyMurbNiJ77beGBeVG",
-    fallbackCreateSpec: {
-      name: "Will Arsenal top the Premier League table on Dec 15?",
-      durationSecs: 12 * 86_400,
-      initialPriceBps: 5500,
-      depositUsdc: 100,
-    },
-  },
-];
-
+const TARGET_MARKET_LIMIT = 6;
 const TARGET_STRIKES_BPS = [3500, 5000, 6500];
 const CALL_ASK_QTY_RAW = 15_000_000n; // 15 contracts
 const PUT_ASK_QTY_RAW = 25_000_000n; // 25 contracts
@@ -197,7 +114,6 @@ async function ensureSparkDevnetUsdc(conn: Connection, wallet: PublicKey, minUsd
 }
 
 async function main() {
-  const createFresh = process.argv.includes("--create-fresh");
   const forceDryRun = process.argv.includes("--dry-run");
   const deployer = loadKeypairIfPresent(process.env.ANCHOR_WALLET ?? "~/.config/solana/id.json");
   const dripPath = path.join(homedir(), ".config/solana/devnet-sol-drip.json");
@@ -223,7 +139,7 @@ async function main() {
 
   console.log("=================================================================");
   console.log(
-    `ProbOption V3.1 Devnet 4-Category Multi-Strike Seeder (${dryRun ? "DRY-RUN PREVIEW" : "LIVE EXECUTE"})`,
+    `ProbOption V3.1 Devnet Live Multi-Strike Seeder (${dryRun ? "DRY-RUN PREVIEW" : "LIVE EXECUTE"})`,
   );
   console.log("=================================================================");
 
@@ -235,11 +151,26 @@ async function main() {
       await ensureSparkDevnetUsdc(conn, keeper.publicKey, 250);
     }
   } else {
-    console.log("No local keypair found at ANCHOR_WALLET — verifying all 6 live Devnet markets & BVN chain quotes in dry-run mode.");
+    console.log(
+      "No local keypair found at ANCHOR_WALLET — verifying live spot-calibrated Devnet markets & BVN chain quotes in dry-run mode.",
+    );
   }
 
-  const existingSeries = await sdk.fetchAllSeries();
   const nowSec = Math.floor(Date.now() / 1000);
+  const spotPrices = await fetchLiveCryptoSpotPrices();
+  const [existingSeries, discoveredTargets] = await Promise.all([
+    sdk.fetchAllSeries(),
+    sdk.pmAmm.fetchActiveMarketsSummary({
+      now: nowSec,
+      minSecondsLeft: 24 * 3_600,
+      maxStaleAccrualSecs: 12 * 3_600,
+      minLiquidityUsdc: 300,
+      limit: TARGET_MARKET_LIMIT,
+      excludeSyntheticFeeds: true,
+      spotPrices,
+      excludeUncalibratedAuthorities: true,
+    }),
+  ]);
   const manifestMarkets: Array<{
     name: string;
     category: MarketCategory;
@@ -252,33 +183,9 @@ async function main() {
     resolutionAuthority: string;
   }> = [];
 
-  for (const target of CATEGORY_TARGETS) {
-    let marketPda = new PublicKey(target.existingMarketPda);
+  for (const target of discoveredTargets) {
+    const marketPda = target.marketPda;
     let mAcc = await sdk.pmAmm.fetchMarket(marketPda);
-    const stCheck = mAcc ? marketState(mAcc, nowSec) : null;
-    const needsFreshMarket =
-      (createFresh && target.id !== "devnet-btc-120k" && target.id !== "devnet-sol-200") ||
-      !mAcc ||
-      !stCheck ||
-      stCheck.resolved ||
-      stCheck.secondsLeft < 24 * 3_600;
-
-    if (needsFreshMarket) {
-      if (dryRun || !deployer) {
-        console.log(
-          `\n[${target.category}] Would create fresh $PREDICT market: "${target.fallbackCreateSpec.name}"`,
-        );
-        continue;
-      }
-      console.log(
-        `\n[${target.category}] Creating fresh $PREDICT Devnet market: "${target.fallbackCreateSpec.name}"...`,
-      );
-      const created = await sdk.pmAmm.client.send.createMarket(target.fallbackCreateSpec);
-      marketPda = new PublicKey(created.marketPda);
-      mAcc = (await sdk.pmAmm.fetchMarket(marketPda))!;
-      console.log(`  Created Market PDA: ${marketPda.toBase58()} (tx: ${created.signature.slice(0, 12)}...)`);
-    }
-
     if (!mAcc) continue;
     const name = decodeMarketQuestion(mAcc.name);
     const eventExpiryTs = mAcc.endTs.toNumber();

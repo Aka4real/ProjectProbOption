@@ -41,8 +41,11 @@ import {
   derivePerpMarketPda,
   derivePerpVaultPda,
   estimateExecutableIntrinsicUsdc,
+  evaluateCryptoMarketSanity,
   floorMulDiv,
   inferResolutionMetadata,
+  isSyntheticOrTestMarketQuestion,
+  type LiveSpotPrices,
   marketState,
   PERP_FUNDING_SCALE,
   PERP_SIDE_LONG,
@@ -373,6 +376,31 @@ function InnerAppProvider({
   const liveDiscoverCacheRef = useRef<
     Partial<Record<NetworkMode, { expiresAtMs: number; pdas: string[] }>>
   >({});
+  const spotPricesCacheRef = useRef<{ expiresAtMs: number; prices: LiveSpotPrices } | null>(null);
+
+  const getLiveSpotPrices = useCallback(async (): Promise<LiveSpotPrices> => {
+    const now = Date.now();
+    if (spotPricesCacheRef.current && now < spotPricesCacheRef.current.expiresAtMs) {
+      return spotPricesCacheRef.current.prices;
+    }
+    try {
+      const res = await fetch("/api/spot-prices", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { prices?: LiveSpotPrices };
+        const prices = json.prices ?? {};
+        if (Object.keys(prices).length > 0) {
+          spotPricesCacheRef.current = { expiresAtMs: now + 30_000, prices };
+          return prices;
+        }
+      }
+    } catch {
+      // return last known or empty (never fabricate spot prices)
+    }
+    return spotPricesCacheRef.current?.prices ?? {};
+  }, []);
 
   const openMarketSelector = useCallback((tab: "browse" | "list" = "browse") => {
     setMarketSelectorTab(tab);
@@ -588,10 +616,11 @@ function InnerAppProvider({
         network === "mainnet" ? CURATED_MAINNET_MARKETS_META : CURATED_DEVNET_MARKETS_META;
       const customListed = loadCustomListedMarkets(network);
 
-      const [progInfo, cfg, allSeries] = await Promise.all([
+      const [progInfo, cfg, allSeries, spotPrices] = await Promise.all([
         connection.getAccountInfo(sdk.programId, "confirmed").catch(() => null),
         sdk.fetchProtocolConfig().catch(() => null),
         sdk.fetchAllSeries().catch(() => []),
+        getLiveSpotPrices(),
       ]);
       if (isStaleEpoch()) return;
 
@@ -612,7 +641,8 @@ function InnerAppProvider({
     const curatedByPda = new Map(curatedSeeds.map((m) => [m.marketPda, m]));
     const customByPda = new Map(customListed.map((m) => [m.marketPda, m]));
 
-    // Collect every unique live $PREDICT market PDA: all on-chain OptionSeries + curated + custom + live discovery
+    // Collect every unique live $PREDICT market PDA for batched reads:
+    // live verified discovery + custom listed + existing on-chain OptionSeries (needed for position exits)
     const uniqueMarketPdas: string[] = [];
     const seen = new Set<string>();
     const pushUnique = (pdaStr: string) => {
@@ -622,11 +652,7 @@ function InnerAppProvider({
       }
     };
 
-    for (const s of allSeries) pushUnique(s.pmAmmMarket.toBase58());
-    for (const c of curatedSeeds) pushUnique(c.marketPda);
-    for (const u of customListed) pushUnique(u.marketPda);
-
-    // Dynamically auto-discover live, unexpired, liquid $PREDICT markets on BOTH Devnet & Mainnet
+    // Dynamically auto-discover live, actively-traded, spot-calibrated $PREDICT markets on Devnet & Mainnet
     const nowDiscover = Date.now();
     let discoveredPdas: string[] = [];
     const cachedDiscover = liveDiscoverCacheRef.current[network];
@@ -636,8 +662,12 @@ function InnerAppProvider({
       const liveActive = await sdk.pmAmm
         .fetchActiveMarketsSummary({
           minSecondsLeft: 3_600,
-          limit: network === "devnet" ? 14 : 8,
+          maxStaleAccrualSecs: network === "devnet" ? 12 * 3_600 : undefined,
+          minLiquidityUsdc: network === "devnet" ? 300 : 0.01,
+          limit: network === "devnet" ? 20 : 25,
           excludeSyntheticFeeds: true,
+          spotPrices,
+          excludeUncalibratedAuthorities: true,
         })
         .catch(() => []);
       if (isStaleEpoch()) return;
@@ -649,7 +679,12 @@ function InnerAppProvider({
         };
       }
     }
+
+    const discoveredSet = new Set(discoveredPdas);
     for (const pda of discoveredPdas) pushUnique(pda);
+    for (const c of curatedSeeds) pushUnique(c.marketPda);
+    for (const u of customListed) pushUnique(u.marketPda);
+    for (const s of allSeries) pushUnique(s.pmAmmMarket.toBase58());
 
     const marketPubkeys = uniqueMarketPdas.map((p) => new PublicKey(p));
     const marketAccounts =
@@ -700,21 +735,39 @@ function InnerAppProvider({
       const custom = customByPda.get(marketPdaStr);
       const matchingSeries = allSeries.filter((s) => s.pmAmmMarket.toBase58() === marketPdaStr);
 
-      // Skip non-existent accounts if RPC couldn't load them and no series exist
-      if (!mAcc && matchingSeries.length === 0) return;
+      // Skip missing, expired, or already-resolved markets from the active trading feed
+      if (!mAcc) return;
+      const st = marketState(mAcc, nowSec);
+      if (st.expired || st.resolved || st.lEff <= 0) return;
 
-      const st = mAcc ? marketState(mAcc, nowSec) : null;
-      // Expired/resolved markets with zero live series have nothing to trade or settle — hide them.
-      if (st && (st.expired || st.resolved) && matchingSeries.length === 0) return;
-      const onChainQuestion = mAcc ? decodeMarketQuestion(mAcc.name) : "";
+      const onChainQuestion = decodeMarketQuestion(mAcc.name);
       const question =
         curated?.question ||
         custom?.question ||
         onChainQuestion ||
         `Market ${marketPdaStr.slice(0, 8)}…`;
+
+      const lastTradeTs = mAcc.lastAccrualTs.toNumber();
+      const lastTradeAgeSecs = Math.max(0, nowSec - lastTradeTs);
+      const spotSanity = evaluateCryptoMarketSanity(question, st.price, st.secondsLeft, spotPrices);
+
+      // Strict live-odds gate: reject stale Devnet play pools, bot noise, and spot-mispriced markets
+      // (even if legacy on-chain OptionSeries still reference them; existing user holdings are
+      // scanned separately below so exits/exercises always remain open).
+      if (!discoveredSet.has(marketPdaStr)) {
+        if (!custom && isSyntheticOrTestMarketQuestion(question)) return;
+        if (spotSanity.checked && !spotSanity.ok) return;
+        if (network === "devnet" && !custom) {
+          if (lastTradeAgeSecs > 12 * 3_600) return;
+          if (st.lEff < 300_000_000) return;
+        }
+      } else if (spotSanity.checked && !spotSanity.ok) {
+        return;
+      }
+
       const authorityStr =
         curated?.resolutionAuthority ||
-        mAcc?.authority.toBase58() ||
+        mAcc.authority.toBase58() ||
         "Market Creator";
       const inferred = inferResolutionMetadata(question, authorityStr, clusterLabel);
 
@@ -829,43 +882,47 @@ function InnerAppProvider({
         cluster: clusterLabel,
         source: "predict-pm-amm",
         marketPda: marketPdaStr,
-        marketId: mAcc && mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : undefined,
+        marketId: mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : undefined,
         question,
         category: custom?.category ?? curated?.category ?? inferred.category,
         resolutionAuthority: curated?.resolutionAuthority ?? inferred.resolutionAuthority,
         resolutionAuthorityLabel:
-          curated?.resolutionAuthorityLabel ?? "Resolved by Market Creator",
+          curated?.resolutionAuthorityLabel ?? inferred.resolutionAuthorityLabel,
         resolutionSource: curated?.resolutionSource ?? inferred.resolutionSource,
-        resolutionDisclosure:
-          curated?.resolutionDisclosure ??
-          (network === "mainnet"
-            ? "Settled after the event deadline using the listed reference source. Mainnet orders are capped at $25 per trade."
-            : "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value."),
-        yesMint: mAcc?.yesMint.toBase58() ?? null,
-        noMint: mAcc?.noMint.toBase58() ?? null,
-        spotYes: st?.price ?? null,
-        spotNo: st ? 1 - st.price : null,
-        lEff: st?.lEff ?? null,
-        secondsLeft: st?.secondsLeft ?? 0,
-        expired: st?.expired ?? true,
-        resolved: st?.resolved ?? false,
-        winner: st?.winner ?? null,
+        resolutionDisclosure: curated?.resolutionDisclosure ?? inferred.resolutionDisclosure,
+        yesMint: mAcc.yesMint.toBase58(),
+        noMint: mAcc.noMint.toBase58(),
+        spotYes: st.price,
+        spotNo: 1 - st.price,
+        lEff: st.lEff,
+        lastTradeTs,
+        spotReference:
+          spotSanity.checked &&
+          spotSanity.ok &&
+          spotSanity.asset &&
+          spotSanity.spotUsd != null &&
+          spotSanity.strikeUsd != null &&
+          spotSanity.referenceProb != null
+            ? {
+                asset: spotSanity.asset,
+                spotUsd: spotSanity.spotUsd,
+                strikeUsd: spotSanity.strikeUsd,
+                referenceProb: spotSanity.referenceProb,
+              }
+            : null,
+        secondsLeft: st.secondsLeft,
+        expired: st.expired,
+        resolved: st.resolved,
+        winner: st.winner,
         series: seriesViews,
       });
     });
 
-    // Prioritize markets with live OptionSeries & asks (preserving flagship curated order),
-    // then dynamically discovered live markets sorted by liquidity
-    const curatedRankByPda = new Map(curatedSeeds.map((m, idx) => [m.marketPda, idx]));
+    // Prioritize verified markets with live OptionSeries & asks, then sort by real liquidity
     builtMarkets.sort((a, b) => {
       const aLiveAsks = a.series.some((s) => s.asks.length > 0) ? 2 : a.series.length > 0 ? 1 : 0;
       const bLiveAsks = b.series.some((s) => s.asks.length > 0) ? 2 : b.series.length > 0 ? 1 : 0;
       if (bLiveAsks !== aLiveAsks) return bLiveAsks - aLiveAsks;
-      const aRank = curatedRankByPda.get(a.marketPda);
-      const bRank = curatedRankByPda.get(b.marketPda);
-      if (aRank !== undefined && bRank !== undefined) return aRank - bRank;
-      if (aRank !== undefined) return -1;
-      if (bRank !== undefined) return 1;
       return (b.lEff ?? 0) - (a.lEff ?? 0);
     });
 
@@ -1162,55 +1219,66 @@ function InnerAppProvider({
 
     if (activePubkey) {
       const openPos: PositionView[] = [];
-      for (const m of builtMarkets) {
-        const mAcc = marketAccountByPda.get(m.marketPda) ?? null;
-        for (const s of m.series) {
-          const sIdx = seriesIndexByPda.get(s.seriesPda);
-          if (sIdx === undefined) continue;
-          const amount = decodeSplAmount(posAtaOffset + sIdx);
-          if (amount === 0n) continue;
+      for (let sIdx = 0; sIdx < allSeries.length; sIdx++) {
+        const s = allSeries[sIdx]!;
+        const amount = decodeSplAmount(posAtaOffset + sIdx);
+        if (amount === 0n) continue;
 
-          const bvnPerUnit = BigInt(Math.round((s.bvnFairUsdc ?? 0) * 1_000_000));
-          const tpPerUnit = BigInt(Math.round((s.earlyTakeProfitBidUsdc ?? 0) * 1_000_000));
-          const bvnVal = floorMulDiv(amount, bvnPerUnit, PRICE_SCALE);
-          const tpVal = floorMulDiv(amount, tpPerUnit, PRICE_SCALE);
-          let execIntr = 0n;
-          let feeRaw = 0n;
-          if (mAcc && nowSec < s.optionExpiryTs) {
-            const intr = estimateExecutableIntrinsicUsdc(
-              mAcc,
-              s.side === "call" ? 0 : 1,
-              s.strikeBps,
-              amount,
-              100,
-              nowSec,
-            );
-            execIntr = intr.executableIntrinsicUsdcRaw;
-            feeRaw = intr.pmAmmFeeUsdcRaw;
-          }
-          const forfeited = bvnVal > execIntr ? bvnVal - execIntr : 0n;
+        const mPdaStr = s.pmAmmMarket.toBase58();
+        const mAcc = marketAccountByPda.get(mPdaStr) ?? null;
+        const isCall = s.side === SIDE_CALL;
+        const stM = mAcc ? marketState(mAcc, nowSec) : null;
 
-          openPos.push({
-            seriesPda: s.seriesPda,
-            marketPda: m.marketPda,
-            positionMint: s.positionMint,
-            side: s.side,
-            strikeBps: s.strikeBps,
-            optionExpiryTs: s.optionExpiryTs,
-            qtyRaw: amount.toString(),
-            bvnValueUsdcRaw: bvnVal.toString(),
-            earlyTakeProfitUsdcRaw: tpVal.toString(),
-            executableIntrinsicUsdcRaw: execIntr.toString(),
-            forfeitedTimeValueUsdcRaw: forfeited.toString(),
-            pmAmmFeeUsdcRaw: feeRaw.toString(),
-          });
+        let bvnFairUsdc = 0;
+        let tpBidUsdc = 0;
+        if (mAcc && stM && !stM.resolved && !stM.expired && nowSec < s.optionExpiryTs) {
+          const alpha = computeAlpha(nowSec, s.optionExpiryTs, s.eventExpiryTs);
+          const p0 = Math.min(0.9999, Math.max(0.0001, stM.price));
+          const k = s.strikeBps / 10_000;
+          bvnFairUsdc = isCall ? priceCall(p0, k, alpha) : pricePut(p0, k, alpha);
+          tpBidUsdc = Math.max(0, bvnFairUsdc * 0.97);
         }
+
+        const bvnPerUnit = BigInt(Math.round(bvnFairUsdc * 1_000_000));
+        const tpPerUnit = BigInt(Math.round(tpBidUsdc * 1_000_000));
+        const bvnVal = floorMulDiv(amount, bvnPerUnit, PRICE_SCALE);
+        const tpVal = floorMulDiv(amount, tpPerUnit, PRICE_SCALE);
+        let execIntr = 0n;
+        let feeRaw = 0n;
+        if (mAcc && nowSec < s.optionExpiryTs) {
+          const intr = estimateExecutableIntrinsicUsdc(
+            mAcc,
+            s.side,
+            s.strikeBps,
+            amount,
+            100,
+            nowSec,
+          );
+          execIntr = intr.executableIntrinsicUsdcRaw;
+          feeRaw = intr.pmAmmFeeUsdcRaw;
+        }
+        const forfeited = bvnVal > execIntr ? bvnVal - execIntr : 0n;
+
+        openPos.push({
+          seriesPda: s.address.toBase58(),
+          marketPda: mPdaStr,
+          positionMint: s.positionMint.toBase58(),
+          side: isCall ? "call" : "put",
+          strikeBps: s.strikeBps,
+          optionExpiryTs: s.optionExpiryTs,
+          qtyRaw: amount.toString(),
+          bvnValueUsdcRaw: bvnVal.toString(),
+          earlyTakeProfitUsdcRaw: tpVal.toString(),
+          executableIntrinsicUsdcRaw: execIntr.toString(),
+          forfeitedTimeValueUsdcRaw: forfeited.toString(),
+          pmAmmFeeUsdcRaw: feeRaw.toString(),
+        });
       }
       setPositions(openPos);
       setActivity(localActivityRef.current);
     }
     },
-    [activePubkey, connection, network, perpsSdk, quoteMint, sdk],
+    [activePubkey, connection, getLiveSpotPrices, network, perpsSdk, quoteMint, sdk],
   );
 
   const refreshAll = useCallback(async () => {
@@ -1855,7 +1923,7 @@ function InnerAppProvider({
     [activePubkey, connection, executeSignedV0Base64, network, pushToast],
   );
 
-  /** Scans all 756+ live `$PREDICT` pm-AMM markets on the active cluster (cached 30s). */
+  /** Scans live, verified `$PREDICT` pm-AMM markets on the active cluster (cached 30s). */
   const scanPredictMarkets = useCallback(
     async (forceRefresh = false) => {
       const now = Date.now();
@@ -1880,10 +1948,15 @@ function InnerAppProvider({
         }
       }
 
+      const spotPrices = await getLiveSpotPrices();
       const [allActive, allSeries] = await Promise.all([
         sdk.pmAmm.fetchActiveMarketsSummary({
           minSecondsLeft: 3_600,
-          excludeSyntheticFeeds: false,
+          maxStaleAccrualSecs: network === "devnet" ? 12 * 3_600 : undefined,
+          minLiquidityUsdc: network === "devnet" ? 200 : 0.01,
+          excludeSyntheticFeeds: true,
+          spotPrices,
+          excludeUncalibratedAuthorities: true,
         }),
         sdk.fetchAllSeries().catch(() => []),
       ]);
@@ -1895,8 +1968,7 @@ function InnerAppProvider({
       }
 
       const cleanItems: DiscoveredPredictMarketItem[] = allActive
-        .filter((m) => !/^(PREC:|RAIN:|BASIS\||AC\s)/i.test(m.question))
-        .slice(0, 140)
+        .slice(0, 120)
         .map((m) => ({
           marketPda: m.marketPda.toBase58(),
           marketId: m.marketId,
@@ -1910,18 +1982,19 @@ function InnerAppProvider({
           lEff: m.lEff,
           secondsLeft: m.secondsLeft,
           endTs: m.endTs,
+          lastAccrualTs: m.lastAccrualTs,
           existingSeriesCount: seriesCountByMkt.get(m.marketPda.toBase58()) ?? 0,
         }));
 
       predictScanCacheRef.current = {
         network,
         expiresAtMs: now + 30_000,
-        totalActive: allActive.length,
+        totalActive: cleanItems.length,
         items: cleanItems,
       };
-      return { totalActive: allActive.length, items: cleanItems };
+      return { totalActive: cleanItems.length, items: cleanItems };
     },
-    [apiOnline, network, sdk],
+    [apiOnline, getLiveSpotPrices, network, sdk],
   );
 
   /**

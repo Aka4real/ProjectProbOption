@@ -85,7 +85,7 @@ export interface FastSettlingMarketSpec {
  */
 export const CURATED_FAST_SETTLING_MAINNET_SPECS: FastSettlingMarketSpec[] = [
   {
-    name: "Will SOL close above $200 within 48 hours? (Pyth SOL/USD)",
+    name: "Will SOL gain +3% over the next 48 hours? (Pyth SOL/USD)",
     durationSecs: 48 * 3_600,
     initialPriceBps: 5000,
     depositUsdc: 60,

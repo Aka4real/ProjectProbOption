@@ -34,6 +34,7 @@ import {
   formatCents,
   formatCountdown,
   formatProbPct,
+  formatRelativeTime,
   formatStrikeCents,
   truncatePubkey,
 } from "../../lib/format";
@@ -544,8 +545,16 @@ export function MarketSelectorSheet({
                                 {m.series.length} OPTIONS · {liveAskCount} OFFERS
                               </Badge>
                             ) : (
-                              <Badge tone="warning">NEW</Badge>
+                              <Badge tone="call">LIVE POOL</Badge>
                             )}
+                            {m.spotReference ? (
+                              <Badge tone="muted" className="font-mono tabular-nums">
+                                {m.spotReference.asset} $
+                                {m.spotReference.spotUsd.toLocaleString("en-US", {
+                                  maximumFractionDigits: m.spotReference.spotUsd >= 1000 ? 0 : 2,
+                                })}
+                              </Badge>
+                            ) : null}
                           </div>
                           {selected ? (
                             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-white">
@@ -564,11 +573,13 @@ export function MarketSelectorSheet({
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px]">
                         <span className="inline-flex items-center gap-1 font-mono tabular-nums text-ink-muted">
                           <Clock className="h-3 w-3" />
-                          {nextExpiry > 0
-                            ? `Expires ${formatCountdown(nextExpiry)}`
-                            : m.secondsLeft > 0
-                              ? `Ends ${formatCountdown(Math.floor(Date.now() / 1000) + m.secondsLeft)}`
-                              : "Ended"}
+                          {m.lastTradeTs
+                            ? `Traded ${formatRelativeTime(m.lastTradeTs)}`
+                            : nextExpiry > 0
+                              ? `Expires ${formatCountdown(nextExpiry)}`
+                              : m.secondsLeft > 0
+                                ? `Ends ${formatCountdown(Math.floor(Date.now() / 1000) + m.secondsLeft)}`
+                                : "Ended"}
                         </span>
 
                         {hasSeries ? (
@@ -610,11 +621,11 @@ export function MarketSelectorSheet({
                     <Globe className="h-4 w-4" />
                     Live Kalshi Event Feed
                   </span>
-                  <Badge tone="brand">VIEW ONLY</Badge>
+                  <Badge tone="brand">REAL-MONEY ODDS · VIEW ONLY</Badge>
                 </div>
                 <p className="mt-1 text-ink-secondary">
-                  Live event odds from Kalshi with estimated Call and Put option prices. Direct
-                  trading coming soon.
+                  High-volume regulated orderbook odds streamed directly from Kalshi with indicative
+                  Call and Put prices. Direct SPL outcome execution coming soon.
                 </p>
               </div>
 
@@ -644,7 +655,7 @@ export function MarketSelectorSheet({
                           <Badge tone="muted">{km.category}</Badge>
                         </div>
                         <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-                          {km.ticker}
+                          24h Vol {Math.round(km.volume24h).toLocaleString("en-US")}
                         </span>
                       </div>
 
@@ -653,6 +664,15 @@ export function MarketSelectorSheet({
                       </p>
 
                       <ProbabilityMeter spotYes={km.spotYes} compact />
+
+                      {km.yesBid != null && km.yesAsk != null ? (
+                        <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-ink-muted">
+                          <span>
+                            Bid {formatCents(km.yesBid, 1)} / Ask {formatCents(km.yesAsk, 1)}
+                          </span>
+                          <span>{km.ticker}</span>
+                        </div>
+                      ) : null}
 
                       <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-muted p-2 text-center font-mono text-[11px] tabular-nums">
                         {km.indicativeChain.map((c) => (
@@ -917,15 +937,15 @@ export function MarketSelectorSheet({
                     {
                       cat: "Crypto" as MarketCategory,
                       label: "Crypto · BTC",
-                      q: "Will BTC trade above $120k within 7 days?",
-                      prob: 55,
+                      q: "Will BTC trade above $52,000 within 7 days?",
+                      prob: 35,
                       hrs: 168,
                     },
                     {
                       cat: "Macro" as MarketCategory,
                       label: "Macro · Fed",
-                      q: "Will the Fed cut rates at the next FOMC meeting?",
-                      prob: 55,
+                      q: "Will the Fed hold or hike rates at the next FOMC?",
+                      prob: 50,
                       hrs: 168,
                     },
                     {
@@ -985,7 +1005,7 @@ export function MarketSelectorSheet({
                   type="text"
                   value={newQuestion}
                   onChange={(e) => setNewQuestion(e.target.value)}
-                  placeholder="e.g. Will BTC trade above $120k within 7 days?"
+                  placeholder="e.g. Will BTC trade above $52,000 within 7 days?"
                   className="min-h-[46px] w-full rounded-xl border border-border bg-surface px-3.5 text-[14px] text-ink placeholder:text-ink-muted focus:border-accent"
                 />
               </div>

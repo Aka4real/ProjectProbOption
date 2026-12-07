@@ -32,8 +32,12 @@ import {
   decodeMarketQuestion,
   DEVNET_USDC_MINT,
   estimateExecutableIntrinsicUsdc,
+  evaluateCryptoMarketSanity,
+  fetchLiveCryptoSpotPrices,
   floorMulDiv,
   inferResolutionMetadata,
+  isSyntheticOrTestMarketQuestion,
+  type LiveSpotPrices,
   MAINNET_USDC_MINT,
   marketState,
   PERP_FUNDING_SCALE,
@@ -117,12 +121,27 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
 
   let marketsCache: { expiresAtMs: number; payload: unknown } | null = null;
   let marketsInFlight: Promise<unknown> | null = null;
+  let spotPricesCache: { expiresAtMs: number; prices: LiveSpotPrices } | null = null;
   const MARKETS_CACHE_TTL_MS = 8_000;
+  const SPOT_PRICES_CACHE_TTL_MS = 30_000;
+
+  const getSpotPrices = async (): Promise<LiveSpotPrices> => {
+    const nowMs = Date.now();
+    if (spotPricesCache && nowMs < spotPricesCache.expiresAtMs) {
+      return spotPricesCache.prices;
+    }
+    const prices = await fetchLiveCryptoSpotPrices(fetchFn);
+    if (Object.keys(prices).length > 0) {
+      spotPricesCache = { expiresAtMs: nowMs + SPOT_PRICES_CACHE_TTL_MS, prices };
+      return prices;
+    }
+    return spotPricesCache?.prices ?? {};
+  };
 
   /**
-   * GET /api/markets — Dynamically discovers EVERY `$PREDICT` market that has active ProbOption
-   * `OptionSeries` on-chain alongside curated multi-category markets, returning live accrued
-   * `marketState()`, Resolution Authority metadata, BVN fair values + Greeks, and 4-Check Solvency.
+   * GET /api/markets — Dynamically discovers live, actively-traded, spot-calibrated `$PREDICT`
+   * markets alongside verified `OptionSeries`, returning live accrued `marketState()`,
+   * Resolution Authority metadata, BVN fair values + Greeks, and 4-Check Solvency.
    */
   app.get("/api/markets", async (_req, reply) => {
     try {
@@ -138,22 +157,41 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
       const fetchJob = (async () => {
         const fetchedAtMs = Date.now();
         const nowSec = Math.floor(fetchedAtMs / 1000);
-        const allSeries = await cfg.sdk.fetchAllSeries().catch(() => []);
+        const spotPrices = await getSpotPrices();
+        const [allSeries, liveActive] = await Promise.all([
+          cfg.sdk.fetchAllSeries().catch(() => []),
+          cfg.sdk.pmAmm
+            .fetchActiveMarketsSummary({
+              now: nowSec,
+              minSecondsLeft: 3_600,
+              maxStaleAccrualSecs: cfg.cluster === "devnet" ? 12 * 3_600 : undefined,
+              minLiquidityUsdc: cfg.cluster === "devnet" ? 300 : 0.01,
+              limit: cfg.cluster === "devnet" ? 20 : 25,
+              excludeSyntheticFeeds: true,
+              spotPrices,
+              excludeUncalibratedAuthorities: true,
+            })
+            .catch(() => []),
+        ]);
 
         const curatedByPda = new Map<string, CuratedMarketConfig>();
         for (const m of cfg.markets) {
           curatedByPda.set(m.marketPda, m);
         }
 
-        const uniqueMarketPdas: string[] = [...curatedByPda.keys()];
-        const seenPdas = new Set(uniqueMarketPdas);
-        for (const s of allSeries) {
-          const mPda = s.pmAmmMarket.toBase58();
-          if (!seenPdas.has(mPda)) {
-            seenPdas.add(mPda);
-            uniqueMarketPdas.push(mPda);
+        const discoveredSet = new Set(liveActive.map((m) => m.marketPda.toBase58()));
+        const uniqueMarketPdas: string[] = [];
+        const seenPdas = new Set<string>();
+        const pushPda = (pda: string) => {
+          if (!seenPdas.has(pda)) {
+            seenPdas.add(pda);
+            uniqueMarketPdas.push(pda);
           }
-        }
+        };
+
+        for (const m of liveActive) pushPda(m.marketPda.toBase58());
+        for (const pda of curatedByPda.keys()) pushPda(pda);
+        for (const s of allSeries) pushPda(s.pmAmmMarket.toBase58());
 
         const marketPubkeys = uniqueMarketPdas.map((p) => new PublicKey(p));
         const marketAccounts =
@@ -170,17 +208,34 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
                 (s) => s.pmAmmMarket.toBase58() === marketPdaStr,
               );
 
-              // Skip missing un-seeded curated accounts that don't exist on this RPC
-              if (!mAcc && !curated && matchingSeries.length === 0) {
+              if (!mAcc) return null;
+              const st = marketState(mAcc, nowSec);
+              if (st.expired || st.resolved || st.lEff <= 0) return null;
+
+              const decodedQuestion = decodeMarketQuestion(mAcc.name);
+              const question = curated?.question || decodedQuestion || `Market ${marketPdaStr.slice(0, 8)}…`;
+              const lastTradeTs = mAcc.lastAccrualTs.toNumber();
+              const lastTradeAgeSecs = Math.max(0, nowSec - lastTradeTs);
+              const spotSanity = evaluateCryptoMarketSanity(
+                question,
+                st.price,
+                st.secondsLeft,
+                spotPrices,
+              );
+
+              if (!discoveredSet.has(marketPdaStr)) {
+                if (isSyntheticOrTestMarketQuestion(question)) return null;
+                if (spotSanity.checked && !spotSanity.ok) return null;
+                if (cfg.cluster === "devnet") {
+                  if (lastTradeAgeSecs > 12 * 3_600 || st.lEff < 300_000_000) return null;
+                }
+              } else if (spotSanity.checked && !spotSanity.ok) {
                 return null;
               }
 
-              const st = mAcc ? marketState(mAcc, nowSec) : null;
-              const decodedQuestion = mAcc ? decodeMarketQuestion(mAcc.name) : "";
-              const question = curated?.question || decodedQuestion || `Market ${marketPdaStr.slice(0, 8)}…`;
               const authorityStr =
                 curated?.resolutionAuthority ||
-                mAcc?.authority.toBase58() ||
+                mAcc.authority.toBase58() ||
                 "Spark $PREDICT Market Creator Authority";
               const inferred = inferResolutionMetadata(question, authorityStr, cfg.cluster);
 
@@ -190,7 +245,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
                 source: "predict-pm-amm",
                 marketPda: marketPdaStr,
                 marketId:
-                  mAcc && mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : undefined,
+                  mAcc.marketId.bitLength() <= 53 ? mAcc.marketId.toNumber() : undefined,
                 question,
                 category: inferred.category,
                 resolutionAuthority: inferred.resolutionAuthority,
@@ -297,25 +352,42 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
 
               return {
                 ...meta,
-                yesMint: mAcc?.yesMint.toBase58() ?? null,
-                noMint: mAcc?.noMint.toBase58() ?? null,
-                spotYes: st?.price ?? null,
-                spotNo: st ? 1 - st.price : null,
-                secondsLeft: st?.secondsLeft ?? 0,
-                expired: st?.expired ?? true,
-                resolved: st?.resolved ?? false,
-                winner: st?.winner ?? null,
+                yesMint: mAcc.yesMint.toBase58(),
+                noMint: mAcc.noMint.toBase58(),
+                spotYes: st.price,
+                spotNo: 1 - st.price,
+                lEff: st.lEff,
+                lastTradeTs,
+                spotReference:
+                  spotSanity.checked &&
+                  spotSanity.ok &&
+                  spotSanity.asset &&
+                  spotSanity.spotUsd != null &&
+                  spotSanity.strikeUsd != null &&
+                  spotSanity.referenceProb != null
+                    ? {
+                        asset: spotSanity.asset,
+                        spotUsd: spotSanity.spotUsd,
+                        strikeUsd: spotSanity.strikeUsd,
+                        referenceProb: spotSanity.referenceProb,
+                      }
+                    : null,
+                secondsLeft: st.secondsLeft,
+                expired: st.expired,
+                resolved: st.resolved,
+                winner: st.winner,
                 series: enrichedSeries,
               };
             }),
           )
         ).filter((m): m is NonNullable<typeof m> => m !== null);
 
-        // Sort markets with active OptionSeries first so live option chains lead
+        // Sort verified markets with active OptionSeries first, then by live liquidity
         marketsPayload.sort((a, b) => {
           const aHas = a.series.length > 0 ? 1 : 0;
           const bHas = b.series.length > 0 ? 1 : 0;
-          return bHas - aHas;
+          if (bHas !== aHas) return bHas - aHas;
+          return (b.lEff ?? 0) - (a.lEff ?? 0);
         });
 
         const responsePayload = {
@@ -974,15 +1046,20 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
     return reply.code(res.status).send(payload);
   });
 
-  /** GET /api/predict-markets — Scans active unresolved `$PREDICT` markets on-chain for 1-click listing. */
+  /** GET /api/predict-markets — Scans active, verified, live-odds `$PREDICT` markets on-chain for 1-click listing. */
   app.get<{ Querystring: { limit?: string } }>("/api/predict-markets", async (req, reply) => {
     try {
       const limit = Math.min(200, Math.max(5, Number(req.query?.limit ?? 80)));
+      const spotPrices = await getSpotPrices();
       const [activeMarkets, allSeries] = await Promise.all([
         cfg.sdk.pmAmm.fetchActiveMarketsSummary({
           minSecondsLeft: 3_600,
+          maxStaleAccrualSecs: cfg.cluster === "devnet" ? 12 * 3_600 : undefined,
+          minLiquidityUsdc: cfg.cluster === "devnet" ? 200 : 0.01,
           limit,
           excludeSyntheticFeeds: true,
+          spotPrices,
+          excludeUncalibratedAuthorities: true,
         }),
         cfg.sdk.fetchAllSeries().catch(() => []),
       ]);
@@ -1007,6 +1084,7 @@ export function createApiIndexerApp(cfg: ApiIndexerConfig): FastifyInstance {
           lEff: m.lEff,
           secondsLeft: m.secondsLeft,
           endTs: m.endTs,
+          lastAccrualTs: m.lastAccrualTs,
           existingSeriesCount: seriesCountByMarket.get(m.marketPda.toBase58()) ?? 0,
         })),
       });

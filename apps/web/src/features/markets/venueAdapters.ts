@@ -51,93 +51,11 @@ export const VENUE_ADAPTER_DESCRIPTORS: Record<MarketVenueSource, VenueAdapterDe
 };
 
 /**
- * Enrichment metadata for active, option-enabled Devnet markets.
- * Every market is verified live on-chain via RPC; expired/missing accounts are
- * automatically excluded and additional live markets are auto-discovered on-chain.
+ * Both Devnet and Mainnet markets are discovered 100% dynamically on-chain with live
+ * freshness and real-time spot-price sanity checks — zero stale hardcoded seeds.
  */
-export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [
-  {
-    id: "devnet-btc-120k",
-    marketPda: "9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE",
-    question: "Will BTC trade above $120k before Dec 15, 2026?",
-    category: "Crypto",
-    resolutionAuthority: "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw",
-    resolutionAuthorityLabel: "Resolved by Market Authority",
-    resolutionSource: "Pyth BTC/USD Reference Feed",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-sol-200",
-    marketPda: "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D",
-    question: "Will SOL close above $200 before Dec 15, 2026?",
-    category: "Crypto",
-    resolutionAuthority: "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw",
-    resolutionAuthorityLabel: "Resolved by Market Authority",
-    resolutionSource: "Pyth SOL/USD Reference Feed",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-eth-4000",
-    marketPda: "BnL3uNdGcbcXaCngomtChbfTntK76F7CUFkQqPnZ3T5k",
-    question: "Will ETH close the month above $4,000?",
-    category: "Crypto",
-    resolutionAuthority: "EWTDesMX98LrTS5LgtRtnQfi1YPoFoC2WDXLgJEb9F8f",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Pyth ETH/USD Reference Feed",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-macro-fomc",
-    marketPda: "AjNF6Ta7M2gVBJSST5RFpR3LPrZepzgFLwQ7fdkQ75oa",
-    question: "Will the Fed cut rates in December 2026?",
-    category: "Macro",
-    resolutionAuthority: "FLj2hrK9YXj8XyWKZ6NX4Fk38tnFsNLq6dJMokvNewQw",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Federal Reserve FOMC Official Policy Statement",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-macro-25bps",
-    marketPda: "Bn5NNHAiPDJ6xtN7F8h1ReVa2MtedKSY9o4ufnRqTKdZ",
-    question: "25 bps increase",
-    category: "Macro",
-    resolutionAuthority: "Market Creator",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Federal Reserve FOMC Official Policy Statement",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-tech-openai",
-    marketPda: "GKDNtp2iYtbxUxRhTHXMhgN4sZoPt24zMugEsEg1Ztrn",
-    question: "OpenAI ships a new frontier model this month",
-    category: "Tech",
-    resolutionAuthority: "EaVMsvjjKQs7qT1uqv4K2vimnpA625XGRxtZg33BgNXd",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "Official OpenAI Release Announcements",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-  {
-    id: "devnet-sports-ucl",
-    marketPda: "Gz4fv2TjFDzBrATjYA4PuFN871jyMurbNiJ77beGBeVG",
-    question: "Real Madrid finish top 8 in the UCL league phase?",
-    category: "Sports",
-    resolutionAuthority: "BKPteB48wbbRRmpcKEfjwkNbMhuHgozSG5T31m4vP8Rd",
-    resolutionAuthorityLabel: "Resolved by Market Creator",
-    resolutionSource: "UEFA Champions League Official Standings",
-    resolutionDisclosure:
-      "Settled after the event deadline using the listed reference source. Testnet markets use free play funds with no real value.",
-  },
-];
+export const CURATED_DEVNET_MARKETS_META: CuratedMarketSeedMeta[] = [];
 
-/**
- * Mainnet markets are discovered 100% dynamically on-chain — zero stale hardcoded seeds.
- */
 export const CURATED_MAINNET_MARKETS_META: CuratedMarketSeedMeta[] = [];
 
 const CUSTOM_META_STORAGE_KEY = "prob-option-listed-markets-v1";

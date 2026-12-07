@@ -4,9 +4,8 @@
  *
  * Idempotently:
  *  1. Initializes `PerpConfig` (`taker_fee_bps = 10`, `liq_bounty_bps = 500`, `max_notional_per_tx = 0` on Devnet).
- *  2. Calls permissionless `create_perp_market` across live `$PREDICT` markets spanning all 4 categories:
- *     Crypto (`BTC > $120k`, `SOL > $200`), Macro (`Fed Cut Rates Dec 2026`), Tech (`OpenAI Frontier Model`),
- *     and Sports (`Real Madrid UCL Top 8`).
+ *  2. Dynamically discovers live, actively-traded, spot-calibrated `$PREDICT` Devnet markets
+ *     and calls permissionless `create_perp_market` (zero stale hardcoded PDAs).
  *  3. Seeds initial `pLP` USDC liquidity (`$150 devUSDC` per market) and cranks initial Gaussian funding.
  *
  * Automatically runs in safe dry-run preview mode if no keypair exists at `ANCHOR_WALLET`
@@ -22,6 +21,7 @@ import {
   decodeMarketQuestion,
   derivePmAmmYesMintPda,
   DEVNET_USDC_MINT,
+  fetchLiveCryptoSpotPrices,
   marketState,
   PROB_PERPS_PROGRAM_ID,
   ProbPerpsClient,
@@ -29,18 +29,11 @@ import {
 import {
   ComputeBudgetProgram,
   Keypair,
-  PublicKey,
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
 
-const TARGET_MARKETS = [
-  { category: "Crypto", pda: "9Sq3xbJtbywrZSkCvSm4T9XFHSVQ2YUAqmu7K3dpfkbE", lpUsdc: 150 },
-  { category: "Crypto", pda: "GLkCR2fchLd9rarjxUB3wiM14s42QCWDhj2CMQoKV56D", lpUsdc: 150 },
-  { category: "Macro", pda: "AjNF6Ta7M2gVBJSST5RFpR3LPrZepzgFLwQ7fdkQ75oa", lpUsdc: 150 },
-  { category: "Tech", pda: "GKDNtp2iYtbxUxRhTHXMhgN4sZoPt24zMugEsEg1Ztrn", lpUsdc: 150 },
-  { category: "Sports", pda: "Gz4fv2TjFDzBrATjYA4PuFN871jyMurbNiJ77beGBeVG", lpUsdc: 150 },
-];
+const DEFAULT_LP_SEED_USDC = 150;
 
 function loadOptionalKeypair(): Keypair | null {
   const walletPath = (process.env.ANCHOR_WALLET ?? "~/.config/solana/id.json").replace(
@@ -100,8 +93,21 @@ async function main() {
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
-  for (const t of TARGET_MARKETS) {
-    const pmAmmPda = new PublicKey(t.pda);
+  const spotPrices = await fetchLiveCryptoSpotPrices();
+  const discovered = await sdk.pmAmm.fetchActiveMarketsSummary({
+    now: nowSec,
+    minSecondsLeft: 12 * 3_600,
+    maxStaleAccrualSecs: 12 * 3_600,
+    minLiquidityUsdc: 300,
+    limit: 6,
+    excludeSyntheticFeeds: true,
+    spotPrices,
+    excludeUncalibratedAuthorities: true,
+  });
+
+  for (const target of discovered) {
+    const t = { category: target.category, pda: target.marketPda.toBase58(), lpUsdc: DEFAULT_LP_SEED_USDC };
+    const pmAmmPda = target.marketPda;
     const mAcc = await sdk.pmAmm.fetchMarket(pmAmmPda);
     if (!mAcc) {
       console.log(`[SKIP] ${t.pda} not found on Devnet`);

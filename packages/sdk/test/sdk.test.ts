@@ -14,9 +14,13 @@ import {
   DEVNET_USDC_MINT,
   estimateExecutableIntrinsicUsdc,
   estimateUsdcInForYesOut,
+  evaluateCryptoMarketSanity,
   floorMulDiv,
+  inferMarketCategory,
+  isSyntheticOrTestMarketQuestion,
   marketState,
   minOutput,
+  parseCryptoPriceThreshold,
   PM_AMM_PROGRAM_ID,
   PROB_OPTION_PROGRAM_ID,
   ProbOptionClient,
@@ -443,3 +447,107 @@ describe("@prob-option/sdk — PDA parity & Hero Flow Instruction Builders", () 
     expect(exPut.instructions.some((ix) => ix.programId.equals(PROB_OPTION_PROGRAM_ID))).toBe(true);
   });
 });
+
+describe("@prob-option/sdk — Live Spot Sanity, Noise Filtering & Category Classification", () => {
+  const spots = { BTC: 48_500, ETH: 1_505, SOL: 62.7 };
+
+  it("rejects stale/unrealistic crypto markets and accepts spot-calibrated live markets", () => {
+    // Stale/absurd Devnet sandbox markets MUST be rejected
+    const btc120k = evaluateCryptoMarketSanity(
+      "Will BTC trade above $120k before Dec 15, 2026?",
+      0.62,
+      8 * 86_400,
+      spots,
+    );
+    expect(btc120k.checked).toBe(true);
+    expect(btc120k.ok).toBe(false);
+    expect(btc120k.referenceProb).toBeLessThan(0.01);
+
+    const sol200 = evaluateCryptoMarketSanity(
+      "Will SOL close above $200 before Dec 15, 2026?",
+      0.668,
+      8 * 86_400,
+      spots,
+    );
+    expect(sol200.checked).toBe(true);
+    expect(sol200.ok).toBe(false);
+
+    const btc100kDec31 = evaluateCryptoMarketSanity(
+      "BTC above $100k on Dec 31?",
+      0.374,
+      24 * 86_400,
+      spots,
+    );
+    expect(btc100kDec31.checked).toBe(true);
+    expect(btc100kDec31.ok).toBe(false);
+
+    const eth4000 = evaluateCryptoMarketSanity(
+      "Will ETH close the month above $4,000?",
+      0.583,
+      24 * 86_400,
+      spots,
+    );
+    expect(eth4000.checked).toBe(true);
+    expect(eth4000.ok).toBe(false);
+
+    // Live oracle-arbitraged Devnet & Mainnet markets MUST pass
+    expect(
+      evaluateCryptoMarketSanity("BTC > $50,500 on Dec 10 20:00 UTC", 0.308, 3.5 * 86_400, spots).ok,
+    ).toBe(true);
+    expect(
+      evaluateCryptoMarketSanity("BTC > $56,000 on Dec 14 20:00 UTC", 0.132, 7.5 * 86_400, spots).ok,
+    ).toBe(true);
+    expect(
+      evaluateCryptoMarketSanity("SOL > $67 on Dec 9 20:00 UTC", 0.181, 2.5 * 86_400, spots).ok,
+    ).toBe(true);
+    expect(
+      evaluateCryptoMarketSanity("ETH > $1,550 on Dec 10 20:00 UTC", 0.344, 3.5 * 86_400, spots).ok,
+    ).toBe(true);
+    expect(
+      evaluateCryptoMarketSanity("Will BTC be below $40,000 on Dec 31?", 0.28, 24 * 86_400, spots)
+        .ok,
+    ).toBe(true);
+    expect(
+      evaluateCryptoMarketSanity(
+        "Will Bitcoin dip to $40,000 by December 31, 2026?",
+        0.487,
+        24 * 86_400,
+        spots,
+      ).ok,
+    ).toBe(true);
+
+    // Threshold parser extracts strike and direction cleanly
+    const parsed = parseCryptoPriceThreshold("Will BTC be below $40,000 on Dec 31?");
+    expect(parsed).toEqual({ asset: "BTC", strikeUsd: 40_000, isBelow: true, isTouch: false });
+  });
+
+  it("filters synthetic bot feeds and classifies categories accurately", () => {
+    expect(isSyntheticOrTestMarketQuestion("ABG:SOL:DN:58.4000:1796702600")).toBe(true);
+    expect(isSyntheticOrTestMarketQuestion("TW:SOL>=65.21:2026-12-07T16:00Z")).toBe(true);
+    expect(isSyntheticOrTestMarketQuestion("25 bps increase")).toBe(true);
+    expect(isSyntheticOrTestMarketQuestion("Above $3.00")).toBe(true);
+    expect(isSyntheticOrTestMarketQuestion("Will We Win the Solana Hackathon?")).toBe(true);
+    expect(isSyntheticOrTestMarketQuestion("koolkrypto223-vs-0xdoola-1208")).toBe(true);
+    expect(isSyntheticOrTestMarketQuestion("Ethereum Up or Down on December")).toBe(true);
+
+    expect(isSyntheticOrTestMarketQuestion("BTC > $50,500 on Dec 10 20:00 UTC")).toBe(false);
+    expect(isSyntheticOrTestMarketQuestion("Gold > $3,625 on Dec 17 20:00 UTC")).toBe(false);
+    expect(
+      isSyntheticOrTestMarketQuestion("Will BTC be below $40,000 on Dec 31?"),
+    ).toBe(false);
+
+    expect(inferMarketCategory("BTC > $50,500 on Dec 10 20:00 UTC")).toBe("Crypto");
+    expect(inferMarketCategory("Gold > $3,625 on Dec 17 20:00 UTC")).toBe("Macro");
+    expect(
+      inferMarketCategory("Will Harry Styles and Zoe Kravitz be married Before Jul 1, 2027?"),
+    ).toBe("Macro");
+    expect(inferMarketCategory("Pro Basketball expansion awarded before Feb 1, 2027?")).toBe(
+      "Sports",
+    );
+    expect(inferMarketCategory("Will P vs NP be resolved before 2027?")).toBe("Tech");
+    expect(inferMarketCategory("GTA VI · New story content announced before Apr 1, 2027?")).toBe(
+      "Tech",
+    );
+  });
+});
+

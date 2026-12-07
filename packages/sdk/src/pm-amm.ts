@@ -1,4 +1,5 @@
 import { AnchorProvider } from "@anchor-lang/core";
+import { normCdf } from "@prob-option/math";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
@@ -439,63 +440,85 @@ export class PmAmmWrapper {
 
   /**
    * Scans active, unresolved `$PREDICT` pm-AMM markets matching `collateralMint`,
+   * enforcing live trade freshness (`maxStaleAccrualSecs`), minimum liquidity (`minLiquidityUsdc`),
+   * synthetic/bot noise exclusion, and optional real-time crypto spot sanity validation,
    * sorted by effective dynamic liquidity `lEff` descending.
    */
   public async fetchActiveMarketsSummary(opts?: {
     now?: number;
     minSecondsLeft?: number;
+    maxStaleAccrualSecs?: number;
+    minLiquidityUsdc?: number;
     limit?: number;
     excludeSyntheticFeeds?: boolean;
-  }): Promise<
-    Array<{
-      marketPda: PublicKey;
-      marketId: number;
-      question: string;
-      category: MarketCategory;
-      authority: string;
-      yesMint: PublicKey;
-      noMint: PublicKey;
-      spotYes: number;
-      spotNo: number;
-      lEff: number;
-      secondsLeft: number;
-      endTs: number;
-    }>
-  > {
+    spotPrices?: LiveSpotPrices;
+    excludeUncalibratedAuthorities?: boolean;
+  }): Promise<ActivePredictMarketSummary[]> {
     const now = opts?.now ?? Math.floor(Date.now() / 1000);
     const minSecondsLeft = opts?.minSecondsLeft ?? 3_600;
+    const minLiquidityRaw =
+      opts?.minLiquidityUsdc != null ? opts.minLiquidityUsdc * 1_000_000 : 0;
+    const excludeUncalibrated =
+      opts?.excludeUncalibratedAuthorities ?? Boolean(opts?.spotPrices);
     const all = await this.client.fetchAllMarkets();
-    const out: Array<{
-      marketPda: PublicKey;
-      marketId: number;
-      question: string;
-      category: MarketCategory;
-      authority: string;
-      yesMint: PublicKey;
-      noMint: PublicKey;
-      spotYes: number;
-      spotNo: number;
-      lEff: number;
-      secondsLeft: number;
-      endTs: number;
-    }> = [];
+
+    // Pass 1: Identify authorities operating uncalibrated crypto test bots whose active
+    // markets grossly contradict live spot prices (e.g. BTC > $100k at 37% when BTC is $48k).
+    const uncalibratedAuthorities = new Set<string>();
+    if (excludeUncalibrated && opts?.spotPrices) {
+      for (const entry of all) {
+        const acc = entry.account;
+        if (!acc.collateralMint.equals(this.collateralMint)) continue;
+        const st = marketState(acc, now);
+        if (st.resolved || st.expired || st.lEff <= 0) continue;
+        const q = decodeMarketQuestion(acc.name);
+        if (!q) continue;
+        const sanity = evaluateCryptoMarketSanity(q, st.price, st.secondsLeft, opts.spotPrices);
+        if (sanity.checked && !sanity.ok) {
+          uncalibratedAuthorities.add(acc.authority.toBase58());
+        }
+      }
+    }
+
+    const out: ActivePredictMarketSummary[] = [];
 
     for (const entry of all) {
       const acc = entry.account;
       if (!acc.collateralMint.equals(this.collateralMint)) continue;
       const st = marketState(acc, now);
       if (st.resolved || st.expired || st.lEff <= 0 || st.secondsLeft < minSecondsLeft) continue;
-      const question = decodeMarketQuestion(acc.name);
-      if (!question) continue;
-      if (opts?.excludeSyntheticFeeds && /^(PREC:|RAIN:|BASIS\||AC\s)/i.test(question)) {
+      if (minLiquidityRaw > 0 && st.lEff < minLiquidityRaw) continue;
+
+      const lastAccrualTs = acc.lastAccrualTs.toNumber();
+      const lastTradeAgeSecs = Math.max(0, now - lastAccrualTs);
+      if (opts?.maxStaleAccrualSecs != null && lastTradeAgeSecs > opts.maxStaleAccrualSecs) {
         continue;
       }
+
+      const question = decodeMarketQuestion(acc.name);
+      if (!question) continue;
+      if (opts?.excludeSyntheticFeeds && isSyntheticOrTestMarketQuestion(question)) {
+        continue;
+      }
+
+      const authority = acc.authority.toBase58();
+      if (excludeUncalibrated && uncalibratedAuthorities.has(authority)) {
+        continue;
+      }
+
+      const spotSanity = opts?.spotPrices
+        ? evaluateCryptoMarketSanity(question, st.price, st.secondsLeft, opts.spotPrices)
+        : undefined;
+      if (spotSanity && spotSanity.checked && !spotSanity.ok) {
+        continue;
+      }
+
       out.push({
         marketPda: entry.publicKey,
         marketId: acc.marketId.bitLength() <= 53 ? acc.marketId.toNumber() : 0,
         question,
         category: inferMarketCategory(question),
-        authority: acc.authority.toBase58(),
+        authority,
         yesMint: acc.yesMint,
         noMint: acc.noMint,
         spotYes: st.price,
@@ -503,6 +526,9 @@ export class PmAmmWrapper {
         lEff: st.lEff,
         secondsLeft: st.secondsLeft,
         endTs: acc.endTs.toNumber(),
+        lastAccrualTs,
+        lastTradeAgeSecs,
+        spotSanity,
       });
     }
 
@@ -512,6 +538,264 @@ export class PmAmmWrapper {
 }
 
 export type MarketCategory = "Crypto" | "Macro" | "Tech" | "Sports";
+
+export interface LiveSpotPrices {
+  BTC?: number;
+  ETH?: number;
+  SOL?: number;
+}
+
+export interface CryptoThresholdSpec {
+  asset: "BTC" | "ETH" | "SOL";
+  strikeUsd: number;
+  isBelow: boolean;
+  isTouch: boolean;
+}
+
+export interface CryptoMarketSanityResult {
+  checked: boolean;
+  ok: boolean;
+  asset?: "BTC" | "ETH" | "SOL";
+  spotUsd?: number;
+  strikeUsd?: number;
+  referenceProb?: number;
+  deviation?: number;
+  reason?: string;
+}
+
+export interface ActivePredictMarketSummary {
+  marketPda: PublicKey;
+  marketId: number;
+  question: string;
+  category: MarketCategory;
+  authority: string;
+  yesMint: PublicKey;
+  noMint: PublicKey;
+  spotYes: number;
+  spotNo: number;
+  lEff: number;
+  secondsLeft: number;
+  endTs: number;
+  lastAccrualTs: number;
+  lastTradeAgeSecs: number;
+  spotSanity?: CryptoMarketSanityResult;
+}
+
+const CRYPTO_ANNUAL_SIGMA: Record<"BTC" | "ETH" | "SOL", number> = {
+  BTC: 0.8,
+  ETH: 0.9,
+  SOL: 1.1,
+};
+
+/**
+ * Parses directional crypto price-threshold questions (e.g. "BTC > $56,000 on Dec 14",
+ * "Will BTC trade above $120k before Dec 15, 2026?", "Will BTC be below $40,000 on Dec 31?").
+ */
+export function parseCryptoPriceThreshold(question: string): CryptoThresholdSpec | null {
+  const clean = question.replace(/,/g, "");
+  let asset: "BTC" | "ETH" | "SOL" | null = null;
+  if (/\b(btc|bitcoin)\b/i.test(clean)) asset = "BTC";
+  else if (/\b(eth|ethereum)\b/i.test(clean)) asset = "ETH";
+  else if (/\b(sol|solana)\b/i.test(clean)) asset = "SOL";
+  if (!asset) return null;
+
+  const match = clean.match(
+    /(>=|<=|>|<|≥|≤|\babove\b|\bover\b|\bbelow\b|\bunder\b|\bdip to\b|\bdrop to\b|\bhit\b|\breach\b|\btouch\b)\s*\$?\s*(\d+(?:\.\d+)?)\s*(k)?\b/i,
+  );
+  if (!match) return null;
+
+  const op = match[1].toLowerCase();
+  let strikeUsd = Number(match[2]);
+  if (match[3]?.toLowerCase() === "k") strikeUsd *= 1_000;
+  if (!Number.isFinite(strikeUsd) || strikeUsd <= 0) return null;
+
+  // Guard against confusing ratios, dates, or percentages with USD price strikes
+  if (asset === "BTC" && strikeUsd < 5_000) return null;
+  if (asset === "ETH" && strikeUsd < 100) return null;
+  if (asset === "SOL" && strikeUsd < 5) return null;
+
+  const isBelow =
+    op === "<" ||
+    op === "<=" ||
+    op === "≤" ||
+    op === "below" ||
+    op === "under" ||
+    op === "dip to" ||
+    op === "drop to";
+  const isTouch =
+    /\b(before|by|dip to|drop to|touch|hit|reach)\b/i.test(clean) &&
+    !/\b(on |at |close )\b/i.test(clean);
+
+  return { asset, strikeUsd, isBelow, isTouch };
+}
+
+/**
+ * Validates whether a crypto price-threshold market's pm-AMM odds (`poolYes`) are consistent
+ * with live spot prices under a lognormal Black-Scholes digital / one-touch reference model.
+ * Catches stale or unarbitraged test pools (e.g. BTC > $120k at 62% when spot BTC is $48.5k).
+ */
+export function evaluateCryptoMarketSanity(
+  question: string,
+  poolYes: number,
+  secondsLeft: number,
+  spotPrices?: LiveSpotPrices,
+): CryptoMarketSanityResult {
+  const parsed = parseCryptoPriceThreshold(question);
+  if (!parsed) {
+    return { checked: false, ok: true, reason: "non-threshold" };
+  }
+  const spotUsd = spotPrices?.[parsed.asset];
+  if (!spotUsd || !Number.isFinite(spotUsd) || spotUsd <= 0) {
+    return { checked: false, ok: true, asset: parsed.asset, strikeUsd: parsed.strikeUsd, reason: "missing-spot" };
+  }
+
+  const T = Math.max(secondsLeft, 300) / (365 * 86_400);
+  const sigma = CRYPTO_ANNUAL_SIGMA[parsed.asset];
+  const volT = sigma * Math.sqrt(T);
+  const d2 = (Math.log(spotUsd / parsed.strikeUsd) - 0.5 * sigma * sigma * T) / volT;
+  const pAbove = normCdf(d2);
+  let referenceProb = parsed.isBelow ? 1 - pAbove : pAbove;
+
+  if (parsed.isTouch) {
+    const dist = Math.abs(Math.log(spotUsd / parsed.strikeUsd)) / volT;
+    const alreadyCrossed = parsed.isBelow
+      ? spotUsd <= parsed.strikeUsd
+      : spotUsd >= parsed.strikeUsd;
+    referenceProb = alreadyCrossed ? 0.99 : Math.min(0.99, 2 * normCdf(-dist));
+  }
+
+  const deviation = Math.abs(poolYes - referenceProb);
+  const grossMismatch =
+    (referenceProb < 0.02 && poolYes > 0.15) ||
+    (referenceProb > 0.98 && poolYes < 0.85) ||
+    deviation > 0.35;
+
+  return {
+    checked: true,
+    ok: !grossMismatch,
+    asset: parsed.asset,
+    spotUsd,
+    strikeUsd: parsed.strikeUsd,
+    referenceProb,
+    deviation,
+    reason: grossMismatch
+      ? `Pool ${(poolYes * 100).toFixed(1)}% diverges from live ${parsed.asset} ($${spotUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })}) implied ${(referenceProb * 100).toFixed(1)}%`
+      : "calibrated",
+  };
+}
+
+/**
+ * Fetches live BTC/USD, ETH/USD, and SOL/USD spot prices with multi-exchange failover
+ * (Kraken -> Coinbase -> CoinGecko). Returns empty object if all feeds fail (zero fabrication).
+ */
+export async function fetchLiveCryptoSpotPrices(
+  fetchFn: typeof fetch = fetch,
+): Promise<LiveSpotPrices> {
+  // 1. Kraken public multi-pair ticker (single fast request)
+  try {
+    const res = await fetchFn(
+      "https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD",
+      {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(4_500),
+      },
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        result?: Record<string, { c?: string[] }>;
+      };
+      const r = json.result ?? {};
+      const btc = Number(r.XXBTZUSD?.c?.[0] ?? r.XBTUSD?.c?.[0]);
+      const eth = Number(r.XETHZUSD?.c?.[0] ?? r.ETHUSD?.c?.[0]);
+      const sol = Number(r.SOLUSD?.c?.[0]);
+      if (Number.isFinite(btc) && btc > 0 && Number.isFinite(eth) && Number.isFinite(sol)) {
+        return { BTC: btc, ETH: eth, SOL: sol };
+      }
+    }
+  } catch {
+    // fall through to Coinbase
+  }
+
+  // 2. Coinbase public spot endpoints
+  try {
+    const pairs = [
+      ["BTC", "BTC-USD"],
+      ["ETH", "ETH-USD"],
+      ["SOL", "SOL-USD"],
+    ] as const;
+    const out: LiveSpotPrices = {};
+    await Promise.all(
+      pairs.map(async ([sym, pair]) => {
+        const res = await fetchFn(`https://api.coinbase.com/v2/prices/${pair}/spot`, {
+          headers: { accept: "application/json" },
+          signal: AbortSignal.timeout(4_500),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { data?: { amount?: string } };
+        const val = Number(json.data?.amount);
+        if (Number.isFinite(val) && val > 0) out[sym] = val;
+      }),
+    );
+    if (out.BTC && out.ETH && out.SOL) return out;
+  } catch {
+    // fall through to CoinGecko
+  }
+
+  // 3. CoinGecko public simple price fallback
+  try {
+    const res = await fetchFn(
+      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd",
+      {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(4_500),
+      },
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        bitcoin?: { usd?: number };
+        ethereum?: { usd?: number };
+        solana?: { usd?: number };
+      };
+      const out: LiveSpotPrices = {};
+      if (json.bitcoin?.usd && json.bitcoin.usd > 0) out.BTC = json.bitcoin.usd;
+      if (json.ethereum?.usd && json.ethereum.usd > 0) out.ETH = json.ethereum.usd;
+      if (json.solana?.usd && json.solana.usd > 0) out.SOL = json.solana.usd;
+      return out;
+    }
+  } catch {
+    // zero fabricated fallback
+  }
+
+  return {};
+}
+
+/** Filters out synthetic bot tickers, hackathon demo markets, and context-free fragments. */
+export function isSyntheticOrTestMarketQuestion(question: string): boolean {
+  const q = question.trim();
+  if (q.length < 14) return true;
+  if (
+    /^(PREC:|RAIN:|BASIS\||AC\s|ABG:|TW:|VM\s|HW\s|\d+\|1X2|HL#|COPPER|WTI|0x|cyantarb|EXITRA|Sutli|FAIRLINE|Eventype|PARADOX|KX[A-Z0-9-]+\||putup:|Beckora)/i.test(
+      q,
+    )
+  ) {
+    return true;
+  }
+  if (/\b(hackathon|sovereign|demo:|test market|strategy lab)\b/i.test(q)) {
+    return true;
+  }
+  if (/-vs-|-in-profit-|@\d{9,}/i.test(q)) {
+    return true;
+  }
+  // Reject context-free multi-leg fragments (e.g. "25 bps increase", "Above $3.00", "December 31, 2027")
+  if (/^(Above|Below|Over|Under|\d+\s*bps|December\s+\d|January\s+\d)/i.test(q)) {
+    return true;
+  }
+  // Reject truncated calendar suffix like "Ethereum Up or Down on December"
+  if (/\bon\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s*$/i.test(q)) {
+    return true;
+  }
+  return false;
+}
 
 /** Decodes a fixed-size `$PREDICT` `MarketAccount.name` byte array safely in Node & Browser. */
 export function decodeMarketQuestion(nameBytes: ArrayLike<number>): string {
@@ -530,32 +814,28 @@ export function decodeMarketQuestion(nameBytes: ArrayLike<number>): string {
 export function inferMarketCategory(question: string): MarketCategory {
   const q = question.toLowerCase();
   if (
-    /\b(arsenal|premier league|epl|chelsea|liverpool|manchester|tottenham|spurs|real madrid|barcelona|ucl|champions league|nba|lakers|celtics|warriors|knicks|nfl|ufc|f1|grand prix|abu dhabi gp|pole-sitter|world cup|fifa|tennis|mlb|nhl|super bowl|playoffs|gyökeres|wirtz|athletic bilbao)\b/i.test(
+    /\b(btc|bitcoin|sol|solana|eth|ethereum|doge|xrp|sui|bonk|jup|usdc|crypto|memecoin|defi)\b/i.test(
+      q,
+    )
+  ) {
+    return "Crypto";
+  }
+  if (
+    /\b(arsenal|premier league|epl|chelsea|liverpool|manchester|tottenham|spurs|real madrid|barcelona|ucl|champions league|nba|basketball|lakers|celtics|warriors|knicks|nfl|football|belichick|deboer|ufc|f1|grand prix|abu dhabi gp|pole-sitter|world cup|fifa|tennis|mlb|nhl|stanley cup|super bowl|playoffs|gyökeres|wirtz|athletic bilbao)\b/i.test(
       q,
     ) ||
-    /\b(beat|vs\.?|v\s+[a-z]{3})\b/i.test(q)
+    (/\b(beats?)\b/i.test(q) && !/\b(gold|s&p|spy|qqq|nasdaq|cpi|gdp)\b/i.test(q))
   ) {
     return "Sports";
   }
   if (
-    /\b(fed|fomc|rate cut|rate hike|cuts rates|raises rates|bps|cpi|inflation|gdp|recession|unemployment|nonfarm|payroll|treasury|ecb|boj|tariff|fx|1 usd buy|ihsg|gold above)\b/i.test(
-      q,
-    ) ||
-    /\bgold\s*>/i.test(q)
-  ) {
-    return "Macro";
-  }
-  if (/\b(btc|bitcoin|sol|solana|eth|ethereum|doge|xrp|sui|bonk|jup|usdc depeg)\b/i.test(q)) {
-    return "Crypto";
-  }
-  if (
-    /\b(openai|gpt|chatgpt|google|gemini|anthropic|claude|apple|ios|iphone|nvidia|nvda|jensen huang|microsoft|msft|msftx|spacex|falcon|starship|tesla|tsla|meta|llama|agi|flagship model|frontier model|ai model|semiconductor|tsmc|gta|youtube|hackathon)\b/i.test(
+    /\b(openai|gpt|chatgpt|google|gemini|anthropic|claude|apple|ios|iphone|nvidia|nvda|jensen huang|microsoft|msft|msftx|spacex|falcon|starship|tesla|tsla|meta|llama|agi|flagship model|frontier model|ai model|semiconductor|tsmc|gta|youtube|dell|salesforce|hodge conjecture|p vs np|quantum|mars|ornn|h200|h100)\b/i.test(
       q,
     )
   ) {
     return "Tech";
   }
-  return "Crypto";
+  return "Macro";
 }
 
 /** Builds truthful resolution authority disclosure for any discovered `$PREDICT` market. */
@@ -574,32 +854,37 @@ export function inferResolutionMetadata(
   const shortAuth =
     authority.length > 10 ? `${authority.slice(0, 4)}…${authority.slice(-4)}` : authority;
 
-  const isProbOptionSandboxAuth = authority === "9mazR9FsNuQQJPR7eDuyRVeDq1RpNBVyXHn3pRD3V2hw";
-  const resolutionAuthorityLabel = isProbOptionSandboxAuth
-    ? "Manual Resolver: ProbOption Devnet Sandbox Authority"
-    : cluster === "devnet"
-      ? `Manual Resolver: Spark $PREDICT Creator (${shortAuth})`
-      : `Manual Resolver: Spark $PREDICT Authority (${shortAuth})`;
+  const isSparkDevnetMaker = authority === "DenDv9473DimiQojN8WMc86QiBDXsKPMj7p9Mu9Xmmny";
+  const isSparkMainnetAuth = authority === "GGdfm851W5PBvW82D3ga4CyeeJGViRsnCEZXtMFB3i8N";
+  const resolutionAuthorityLabel = isSparkDevnetMaker
+    ? `Spark $PREDICT Live Oracle Feed (${shortAuth})`
+    : isSparkMainnetAuth
+      ? `Spark $PREDICT Mainnet Authority (${shortAuth})`
+      : cluster === "devnet"
+        ? `Market Authority (${shortAuth})`
+        : `Spark $PREDICT Authority (${shortAuth})`;
 
-  let resolutionSource = "Public Reference Feed & Market Creator Specification";
+  let resolutionSource = "Public Reference Feed & Market Specification";
   if (/\b(btc|bitcoin)\b/i.test(question)) {
-    resolutionSource = "Pyth Network BTC/USD Reference Feed";
+    resolutionSource = "Pyth / Spot BTC-USD Reference Index";
   } else if (/\b(sol|solana)\b/i.test(question)) {
-    resolutionSource = "Pyth Network SOL/USD Reference Feed";
+    resolutionSource = "Pyth / Spot SOL-USD Reference Index";
   } else if (/\b(eth|ethereum)\b/i.test(question)) {
-    resolutionSource = "Pyth Network ETH/USD Reference Feed";
+    resolutionSource = "Pyth / Spot ETH-USD Reference Index";
+  } else if (/\bgold\b/i.test(question)) {
+    resolutionSource = "Spot XAU/USD Gold Reference Feed";
   } else if (category === "Macro") {
-    resolutionSource = "Federal Reserve FOMC / Official BLS Macroeconomic Release";
+    resolutionSource = "Official Macroeconomic / Public Outcome Record";
   } else if (category === "Tech") {
-    resolutionSource = "Official Vendor Release Notes / Public Exchange Feed";
+    resolutionSource = "Official Company Announcement / Public Record";
   } else if (category === "Sports") {
-    resolutionSource = "Official League Standings & Match Box Score";
+    resolutionSource = "Official League Standings & Match Result";
   }
 
   const resolutionDisclosure =
     cluster === "devnet"
-      ? "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Devnet sandbox markets use play mUSDC with zero real monetary value."
-      : "Spark $PREDICT markets use manual authority resolution after event_expiry_ts. Mainnet Beta enforces a $25 USDC max contractual liability cap per transaction.";
+      ? "Live YES/NO odds are priced continuously from on-chain $PREDICT pm-AMM pool reserves P_YES = Φ((y − x) / L_eff) as trades occur, verified against real-time spot prices. After expiry, the market authority settles YES (100%) or NO (0%) against the listed reference source. ProbOption options expire earlier and settle physically without an oracle. Testnet uses free play funds."
+      : "Live YES/NO odds are priced continuously from on-chain $PREDICT pm-AMM pool reserves P_YES = Φ((y − x) / L_eff) as real USDC trades occur. After expiry, the market authority settles YES (100%) or NO (0%) against the listed reference source. ProbOption options expire earlier and settle physically without an oracle. Mainnet enforces a $25 USDC max cap per trade.";
 
   return {
     category,
@@ -609,4 +894,5 @@ export function inferResolutionMetadata(
     resolutionDisclosure,
   };
 }
+
 

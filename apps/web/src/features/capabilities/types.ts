@@ -102,6 +102,15 @@ export interface MarketView {
   spotYes: number | null;
   spotNo: number | null;
   lEff?: number | null;
+  /** Unix timestamp (seconds) of the last real on-chain trade/accrual on this pool. */
+  lastTradeTs?: number | null;
+  /** Optional live spot-price verification metadata for crypto price-threshold markets. */
+  spotReference?: {
+    asset: "BTC" | "ETH" | "SOL";
+    spotUsd: number;
+    strikeUsd: number;
+    referenceProb: number;
+  } | null;
   secondsLeft: number;
   expired: boolean;
   resolved: boolean;
@@ -145,6 +154,7 @@ export interface DiscoveredPredictMarketItem {
   lEff: number;
   secondsLeft: number;
   endTs: number;
+  lastAccrualTs?: number;
   existingSeriesCount: number;
 }
 
