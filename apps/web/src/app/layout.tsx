@@ -45,13 +45,15 @@ export const viewport: Viewport = {
   themeColor: "#0d0d0c",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('proboption_theme_v1');var m=(t==='light'||t==='dark')?t:'dark';document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('proboption_theme_v1')||'dark';var m=(p==='light'||p==='dark')?p:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');var s=localStorage.getItem('proboption_surface_v1');s=(s==='oled'||s==='graphite')?s:'graphite';var a=localStorage.getItem('proboption_accent_v1');a=(a==='blue'||a==='emerald'||a==='amber'||a==='crimson')?a:'blue';var r=document.documentElement;r.dataset.theme=m;r.dataset.surface=s;r.dataset.accent=a;r.style.colorScheme=m;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
       data-theme="dark"
+      data-surface="graphite"
+      data-accent="blue"
       className={`${instrumentSans.variable} ${instrumentSerif.variable} ${ibmPlexMono.variable}`}
       suppressHydrationWarning
     >

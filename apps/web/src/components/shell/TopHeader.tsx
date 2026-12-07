@@ -3,19 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
   ArrowLeftRight,
   BarChart3,
   Home,
+  Menu,
   MessagesSquare,
-  Moon,
   Search,
-  Sun,
   User,
+  Vault,
   Wallet,
 } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
-import { useTheme } from "../../features/theme/ThemeContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
 
 const DESKTOP_NAV_ITEMS = [
@@ -23,13 +21,11 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/markets", label: "Markets", icon: BarChart3 },
   { href: "/trade", label: "Trade", icon: ArrowLeftRight },
   { href: "/rooms", label: "Rooms", icon: MessagesSquare },
-  { href: "/earn", label: "Earn", icon: Activity },
-  { href: "/portfolio", label: "Assets", icon: Wallet },
+  { href: "/vault", label: "Vault", icon: Vault },
 ];
 
-export function TopHeader() {
+export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) {
   const pathname = usePathname();
-  const { theme, toggleTheme } = useTheme();
   const {
     network,
     setNetwork,
@@ -48,29 +44,17 @@ export function TopHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-canvas/88 backdrop-blur-xl">
       <div className="mx-auto flex h-[58px] max-w-7xl items-center justify-between gap-2.5 px-3.5 sm:px-4 md:h-[64px] md:px-6 lg:px-8">
-        {/* MOBILE HEADER: Clean Brand Mark + Full Pill Search + Theme + Wallet */}
+        {/* MOBILE HEADER: Side-Drawer Menu Trigger + Pill Search + Wallet (Theme moved to Side Drawer) */}
         <div className="flex w-full items-center gap-2 md:hidden">
-          <Link
-            href="/"
-            aria-label="ProbOption Home"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-ink transition-colors hover:border-border-strong"
+          <button
+            type="button"
+            id="mobile-header-menu-btn"
+            onClick={onOpenNavDrawer}
+            aria-label="Open navigation and appearance menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink transition-colors hover:border-border-strong"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-3.5 w-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 18h6l5-12h5" />
-                <circle cx="15" cy="6" r="1.7" fill="#D8CBB3" stroke="none" />
-              </svg>
-            </span>
-          </Link>
+            <Menu className="h-[18px] w-[18px]" />
+          </button>
 
           <button
             type="button"
@@ -80,16 +64,6 @@ export function TopHeader() {
           >
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
             <span className="truncate">Search markets, BTC, Kalshi…</span>
-          </button>
-
-          <button
-            type="button"
-            id="mobile-theme-toggle-button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
 
           <button
@@ -116,13 +90,24 @@ export function TopHeader() {
           </button>
         </div>
 
-        {/* DESKTOP HEADER: Brand + Primary Pill Nav (incl. Rooms) + Search + Network + Theme + Wallet */}
-        <div className="hidden min-w-0 items-center gap-5 md:flex">
+        {/* DESKTOP HEADER: Menu Drawer Button + Brand + Primary Nav + Search + Network + Wallet */}
+        <div className="hidden min-w-0 items-center gap-4 md:flex">
+          <button
+            type="button"
+            id="desktop-header-menu-btn"
+            onClick={onOpenNavDrawer}
+            aria-label="Open tools and appearance drawer"
+            title="Tools, Strategies & Appearance"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
+          >
+            <Menu className="h-[18px] w-[18px]" />
+          </button>
+
           <Link
             href="/"
             className="group flex shrink-0 items-center gap-2.5 text-[17px] font-bold tracking-[-0.025em] text-ink"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-[0_6px_16px_-4px_rgba(47,107,255,0.65)] transition-transform group-hover:scale-[1.04]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-[var(--shadow-accent)] transition-transform group-hover:scale-[1.04]">
               <svg
                 viewBox="0 0 24 24"
                 className="h-4 w-4"
@@ -151,7 +136,9 @@ export function TopHeader() {
                   ? pathname === "/"
                   : item.href === "/trade"
                     ? pathname === "/trade" || pathname === "/perps"
-                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    : item.href === "/vault"
+                      ? pathname === "/vault" || pathname === "/portfolio"
+                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -166,7 +153,7 @@ export function TopHeader() {
                     className={`h-3.5 w-3.5 ${active ? "text-accent-text" : "text-ink-muted"}`}
                   />
                   <span>{item.label}</span>
-                  {item.href === "/portfolio" && totalOpenPositions > 0 ? (
+                  {item.href === "/vault" && totalOpenPositions > 0 ? (
                     <span className="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-accent-text">
                       {totalOpenPositions}
                     </span>
@@ -220,18 +207,6 @@ export function TopHeader() {
               Mainnet
             </button>
           </div>
-
-          {/* Light / Dark Mode Switcher */}
-          <button
-            type="button"
-            id="theme-toggle-button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            title={theme === "dark" ? "Switch to Light Mode (Sand)" : "Switch to Dark Mode (Obsidian)"}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-ink-secondary transition-colors hover:border-border-strong hover:text-ink"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
 
           {/* Wallet Button */}
           <button

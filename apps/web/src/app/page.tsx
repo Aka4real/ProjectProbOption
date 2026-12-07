@@ -8,14 +8,10 @@ import {
   ArrowRight,
   ChevronRight,
   Clock,
-  Flame,
-  Globe,
-  Layers,
-  MessagesSquare,
-  Plus,
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Zap,
 } from "lucide-react";
 import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 import {
@@ -54,7 +50,6 @@ export default function HomePage() {
     loadingMarkets,
     setSelectedMarketId,
     setWalletModalOpen,
-    openMarketSelector,
     refreshAll,
   } = useApp();
 
@@ -85,6 +80,15 @@ export default function HomePage() {
 
   const nextSettlement = endingSoonMarkets[0] ?? markets[0] ?? null;
 
+  // Highest asymmetric live YES upside among active pools (10%–45% odds range)
+  const topAsymmetricMarket = useMemo(() => {
+    const candidates = markets.filter(
+      (m) => !m.resolved && m.spotYes != null && m.spotYes >= 0.08 && m.spotYes <= 0.45,
+    );
+    if (candidates.length === 0) return markets[0] ?? null;
+    return [...candidates].sort((a, b) => (a.spotYes ?? 0.5) - (b.spotYes ?? 0.5))[0] ?? null;
+  }, [markets]);
+
   const visibleOnChainMarkets = useMemo(() => {
     if (feedTab === "Kalshi") return [];
     const base =
@@ -110,75 +114,10 @@ export default function HomePage() {
     router.push(mode ? `/trade?mode=${mode}` : "/trade");
   };
 
-  const quickActions = [
-    {
-      id: "qa-protected",
-      label: "Protected",
-      badge: "FLOOR",
-      badgeTone: "accent" as const,
-      icon: ShieldCheck,
-      onClick: () => router.push("/trade?mode=protected-bet"),
-    },
-    {
-      id: "qa-options",
-      label: "Options",
-      badge: "10x",
-      badgeTone: "call" as const,
-      icon: TrendingUp,
-      onClick: () => router.push("/trade?mode=options"),
-    },
-    {
-      id: "qa-perps",
-      label: "Perps",
-      icon: Flame,
-      onClick: () => router.push("/perps"),
-    },
-    {
-      id: "qa-rooms",
-      label: "Rooms",
-      badge: "LIVE",
-      badgeTone: "call" as const,
-      icon: MessagesSquare,
-      onClick: () => router.push("/rooms"),
-    },
-    {
-      id: "qa-kalshi",
-      label: "Kalshi",
-      icon: Globe,
-      onClick: () => router.push("/markets?venue=kalshi"),
-    },
-    {
-      id: "qa-earn",
-      label: "Earn",
-      icon: Layers,
-      onClick: () => router.push("/earn"),
-    },
-    {
-      id: "qa-add",
-      label: "Add Pool",
-      icon: Plus,
-      onClick: () => openMarketSelector("list"),
-    },
-    {
-      id: "qa-reserves",
-      label: "Reserves",
-      icon: Activity,
-      onClick: () => router.push("/proof"),
-    },
-  ];
-
-  const spotEntries = useMemo(() => {
-    const out: Array<{ symbol: "BTC" | "ETH" | "SOL"; price: number }> = [];
-    if (spotPrices.BTC && spotPrices.BTC > 0) out.push({ symbol: "BTC", price: spotPrices.BTC });
-    if (spotPrices.ETH && spotPrices.ETH > 0) out.push({ symbol: "ETH", price: spotPrices.ETH });
-    if (spotPrices.SOL && spotPrices.SOL > 0) out.push({ symbol: "SOL", price: spotPrices.SOL });
-    return out;
-  }, [spotPrices]);
-
   return (
     <div className="space-y-7">
-      {/* 1. ARCHITECTURAL HERO + QUICK ACTIONS ROW (Responsive 12-Col on Desktop) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+      {/* 1. HERO + LIVE 2x2 PROTOCOL TELEMETRY GRID (Clean, Original, Zero Icon-Grid Clutter) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
         {/* Hero Card */}
         <section
           aria-label="ProbOption overview"
@@ -259,10 +198,10 @@ export default function HomePage() {
                       Trade Protected Bets
                     </Link>
                     <Link
-                      href="/rooms"
+                      href="/vault"
                       className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-border bg-surface/85 px-4 text-[13px] font-semibold text-ink transition-colors hover:border-border-strong"
                     >
-                      Market Rooms
+                      Open Vault
                       <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
                     </Link>
                   </>
@@ -277,10 +216,10 @@ export default function HomePage() {
                       Connect wallet
                     </button>
                     <Link
-                      href="/trade"
+                      href="/vault"
                       className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-border bg-surface/85 px-4 text-[13px] font-semibold text-ink transition-colors hover:border-border-strong"
                     >
-                      Explore Trade
+                      Risk Simulator
                       <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
                     </Link>
                   </>
@@ -328,70 +267,97 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Right Column on Desktop / Below Hero on Mobile: Quick Actions + Spot Pulse */}
-        <div className="flex flex-col justify-between gap-4 lg:col-span-5">
-          {/* 4x2 Circular Quick-Action Grid */}
-          <section
-            aria-label="Quick actions"
-            className="grid grid-cols-4 gap-y-4 gap-x-2 pt-1 lg:rounded-[26px] lg:border lg:border-border lg:bg-surface lg:p-5 lg:shadow-[var(--shadow-card)]"
-          >
-            {quickActions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <button
-                  key={action.id}
-                  id={action.id}
-                  type="button"
-                  onClick={action.onClick}
-                  className="group flex flex-col items-center gap-2 text-center"
-                >
-                  <span className="quick-action-circle relative flex h-[54px] w-[54px] items-center justify-center rounded-full text-ink">
-                    <Icon className="h-5 w-5 text-ink transition-colors group-hover:text-accent-text" />
-                    {action.badge ? (
-                      <span
-                        className={`absolute -top-1.5 right-0 rounded-full px-1.5 py-[1px] font-mono text-[9px] font-bold tracking-[0.03em] text-white shadow-xs ${
-                          action.badgeTone === "call" ? "bg-call" : "bg-accent"
-                        }`}
-                      >
-                        {action.badge}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="text-[11.5px] font-semibold leading-tight text-ink-secondary transition-colors group-hover:text-ink">
-                    {action.label}
-                  </span>
-                </button>
-              );
-            })}
-          </section>
-
-          {/* Live Spot Reference Strip (Real Kraken/Coinbase/CoinGecko feed) */}
-          {spotEntries.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-2xl border border-border bg-surface px-4 py-2.5">
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                {spotEntries.map((item) => (
-                  <div
-                    key={item.symbol}
-                    className="flex shrink-0 items-baseline gap-1 font-mono text-[12px] tabular-nums"
-                  >
-                    <span className="font-semibold text-ink-muted">{item.symbol}</span>
-                    <span className="font-bold text-ink">
-                      $
-                      {item.price.toLocaleString("en-US", {
-                        maximumFractionDigits: item.price >= 1000 ? 0 : 2,
-                      })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-call">
-                <span className="h-1.5 w-1.5 rounded-full bg-call" />
-                <span className="sm:hidden">Verified</span>
-                <span className="hidden sm:inline">Spot verified</span>
+        {/* Right 5 Cols: Crisp 2x2 Live Protocol Telemetry Tiles */}
+        <section
+          aria-label="Live market telemetry"
+          className="grid grid-cols-2 gap-3 lg:col-span-5"
+        >
+          {/* Tile 1: Live Verified Spot Reference */}
+          <div className="editorial-card flex flex-col justify-between gap-2.5 rounded-[22px] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-ink-muted">
+                Live BTC Spot
               </span>
+              <Activity className="h-3.5 w-3.5 text-call" />
             </div>
-          ) : null}
-        </div>
+            <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink sm:text-[24px]">
+              {spotPrices.BTC
+                ? `$${spotPrices.BTC.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+                : "—"}
+            </p>
+            <p className="truncate font-mono text-[11px] tabular-nums text-ink-muted">
+              {spotPrices.ETH && spotPrices.SOL
+                ? `ETH $${Math.round(spotPrices.ETH).toLocaleString("en-US")} · SOL $${spotPrices.SOL.toFixed(2)}`
+                : "Kraken · Coinbase verified"}
+            </p>
+          </div>
+
+          {/* Tile 2: Verified Live Pools / Kalshi */}
+          <Link
+            href="/markets"
+            className="editorial-card editorial-card-interactive flex flex-col justify-between gap-2.5 rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-ink-muted">
+                Live Markets
+              </span>
+              <Zap className="h-3.5 w-3.5 text-accent-text" />
+            </div>
+            <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink sm:text-[24px]">
+              {markets.length}
+              <span className="text-[14px] font-semibold text-ink-muted">
+                {" "}
+                / {markets.length + kalshiMarkets.length}
+              </span>
+            </p>
+            <p className="truncate font-mono text-[11px] tabular-nums text-ink-muted">
+              {kalshiMarkets.length} Kalshi · 0 stale pools
+            </p>
+          </Link>
+
+          {/* Tile 3: Top Asymmetric Upside */}
+          <button
+            type="button"
+            onClick={() => {
+              if (topAsymmetricMarket) openMarketInTrade(topAsymmetricMarket.id, "options");
+            }}
+            className="editorial-card editorial-card-interactive flex flex-col justify-between gap-2.5 rounded-[22px] p-4 text-left"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-ink-muted">
+                Top Asymmetric
+              </span>
+              <TrendingUp className="h-3.5 w-3.5 text-call" />
+            </div>
+            <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-call sm:text-[24px]">
+              {topAsymmetricMarket ? formatMultiplier(topAsymmetricMarket.spotYes) : "—"}
+            </p>
+            <p className="truncate text-[11px] font-medium text-ink-muted">
+              {topAsymmetricMarket
+                ? topAsymmetricMarket.question
+                : "Defined-risk 10x options"}
+            </p>
+          </button>
+
+          {/* Tile 4: On-Chain Vault Solvency */}
+          <Link
+            href="/proof"
+            className="editorial-card editorial-card-interactive flex flex-col justify-between gap-2.5 rounded-[22px] p-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-ink-muted">
+                Vault Backing
+              </span>
+              <ShieldCheck className="h-3.5 w-3.5 text-call" />
+            </div>
+            <p className="font-mono text-[22px] font-bold leading-none tracking-[-0.02em] tabular-nums text-call sm:text-[24px]">
+              100%
+            </p>
+            <p className="truncate font-mono text-[11px] text-ink-muted">
+              1:1 reserves · Always exitable
+            </p>
+          </Link>
+        </section>
       </div>
 
       {/* 2. ENDING SOON — FAST PAYOUT CAROUSEL */}

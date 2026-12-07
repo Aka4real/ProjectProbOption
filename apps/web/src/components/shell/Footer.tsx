@@ -61,8 +61,8 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/portfolio" className={linkCls}>
-                Portfolio &amp; positions
+              <Link href="/vault" className={linkCls}>
+                Vault &amp; risk desk
               </Link>
             </li>
             <li>
