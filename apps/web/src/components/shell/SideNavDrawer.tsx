@@ -34,6 +34,7 @@ import {
   useTheme,
 } from "../../features/theme/ThemeContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
+import { BrandIcon } from "@/components/brand/BrandMark";
 
 const ACCENT_SWATCHES: Array<{ id: AccentTone; label: string; color: string }> = [
   { id: "blue", label: "Electric Blue", color: "#2F6BFF" },
@@ -222,21 +223,7 @@ export function SideNavDrawer({
         {/* Top Drawer Identity Header */}
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-white shadow-[var(--shadow-accent)]">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 18h6l5-12h5" />
-                <circle cx="15" cy="6" r="1.7" fill="#D8CBB3" stroke="none" />
-              </svg>
-            </span>
+            <BrandIcon className="h-10 w-10" />
             <div className="min-w-0">
               <p className="truncate text-[13.5px] font-bold tracking-[0.04em] text-ink">
                 PROBOPTION

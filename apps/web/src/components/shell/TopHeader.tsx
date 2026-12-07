@@ -16,6 +16,7 @@ import {
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
 import { AccountMenu } from "./AccountMenu";
+import { BrandIcon } from "@/components/brand/BrandMark";
 
 const DESKTOP_NAV_ITEMS = [
   { href: "/home", label: "Home", icon: Home, tour: "nav-home" },
@@ -109,21 +110,7 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
             href="/home"
             className="group flex shrink-0 items-center gap-2 text-[16.5px] font-bold tracking-[-0.025em] text-ink"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-[var(--shadow-accent)] transition-transform group-hover:scale-[1.04]">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 18h6l5-12h5" />
-                <circle cx="15" cy="6" r="1.7" fill="#D8CBB3" stroke="none" />
-              </svg>
-            </span>
+            <BrandIcon className="h-8 w-8 transition-transform group-hover:scale-[1.04]" />
             <span className="tracking-[-0.03em]">ProbOption</span>
           </Link>
 
