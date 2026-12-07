@@ -42,7 +42,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#151513",
+  themeColor: "#0d0d0c",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('proboption_theme_v1');var m=(t==='light'||t==='dark')?t:'dark';document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){document.documentElement.dataset.theme='dark';}})();`;

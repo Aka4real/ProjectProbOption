@@ -13,7 +13,7 @@ import {
   solscanTxUrl,
 } from "../../lib/constants";
 import { formatCents, formatStrikeCents, formatUsdc } from "../../lib/format";
-import { NumericInput } from "../ui/Primitives";
+import { GaussianContourArt } from "../ui/MarketVisuals";
 import type { PayoffPreviewModel } from "./PayoffChart";
 import { RiskDisclosure } from "./RiskDisclosure";
 
@@ -351,25 +351,99 @@ export function ProtectedBetTicket({
 
   return (
     <div className="space-y-4">
-      {/* Budget Input */}
-      <NumericInput
-        id="protected-bet-budget"
-        label="Amount"
-        value={budgetStr}
-        onChange={setBudgetStr}
-        suffix="USDC"
-        helper={balances ? `Balance: ${formatUsdc(balances.usdc)}` : undefined}
-        error={validationError}
-        chips={chips}
-      />
+      {/* Unified Pay -> Protected Outcome Card (inspired by modern swap/order cards) */}
+      <div className="relative overflow-hidden rounded-[22px] border border-border bg-surface-muted/75 p-4">
+        <GaussianContourArt className="absolute -top-6 -right-10 h-[155px] w-[210px] opacity-60" />
 
-      {/* Protection Floor Selector */}
+        <div className="relative z-10 space-y-3.5">
+          {/* You Pay Section */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[12px]">
+              <label htmlFor="protected-bet-budget" className="font-medium text-ink-secondary">
+                You pay
+              </label>
+              <span className="font-mono text-[11.5px] tabular-nums text-ink-muted">
+                {balances ? `Balance ${formatUsdc(balances.usdc)}` : "USDC"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <input
+                id="protected-bet-budget"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={budgetStr}
+                placeholder="0.00"
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/[^0-9.]/g, "");
+                  if ((cleaned.match(/\./g) ?? []).length <= 1) {
+                    setBudgetStr(cleaned);
+                  }
+                }}
+                className="w-full bg-transparent font-mono text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink placeholder:text-ink-muted focus:outline-none"
+              />
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-1.5 font-mono text-[12px] font-bold text-ink">
+                <span className="h-2 w-2 rounded-full bg-accent" />
+                USDC
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {chips.map((c) => {
+                const active = budgetStr === c.value;
+                return (
+                  <button
+                    key={c.label}
+                    type="button"
+                    onClick={() => setBudgetStr(c.value)}
+                    className={`h-7 rounded-full border px-2.5 font-mono text-[11.5px] font-semibold tabular-nums transition-colors ${
+                      active
+                        ? "border-accent bg-accent-soft text-accent-text"
+                        : "border-border bg-surface/90 text-ink-secondary hover:border-border-strong hover:text-ink"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="h-px w-full bg-border" />
+
+          {/* You Get / Guaranteed Floor Preview */}
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-medium text-ink-secondary">If YES wins</p>
+              <p className="mt-1 font-mono text-[24px] font-bold leading-none tracking-[-0.02em] tabular-nums text-call">
+                {preview ? formatUsdc(preview.effectiveSpend + preview.maxUpsideUsdc) : "$0.00"}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-accent-text">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Min floor
+              </p>
+              <p className="mt-1 font-mono text-[17px] font-bold leading-none tabular-nums text-ink">
+                {preview ? formatUsdc(preview.guaranteedFloorUsdc) : "$0.00"}
+              </p>
+            </div>
+          </div>
+
+          {validationError ? (
+            <p className="text-[12px] font-medium text-put" role="alert">
+              {validationError}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Protection Floor Selector Pills */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-semibold text-ink-secondary">Protection Floor</span>
-          <span className="text-[11px] font-medium text-ink-muted">
-            Backed 1:1 by Put protection
-          </span>
+        <div className="flex items-center justify-between text-[12px]">
+          <span className="font-semibold text-ink-secondary">Protection floor</span>
+          <span className="text-[11px] text-ink-muted">1:1 Put-backed</span>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -381,10 +455,10 @@ export function ProtectedBetTicket({
                 key={s.seriesPda}
                 type="button"
                 onClick={() => setSelectedSeriesPda(s.seriesPda)}
-                className={`flex min-h-[52px] flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition-all ${
+                className={`flex min-h-[52px] flex-col justify-center rounded-2xl border px-3 py-1.5 text-left transition-all ${
                   active
                     ? "border-accent bg-accent-soft text-ink shadow-2xs"
-                    : "border-border bg-surface-elevated/60 text-ink-secondary hover:border-border-strong"
+                    : "border-border bg-surface text-ink-secondary hover:border-border-strong"
                 }`}
               >
                 <span className="font-mono text-[13px] font-bold tabular-nums text-ink">
@@ -399,87 +473,9 @@ export function ProtectedBetTicket({
         </div>
       </div>
 
-      {/* Outcome Preview Box */}
-      {preview && selectedPut ? (
-        <div className="space-y-3 rounded-2xl border border-accent-border bg-accent-soft p-4 text-[13px]">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 font-bold text-accent-text">
-              <ShieldCheck className="h-4 w-4" />
-              Guaranteed Floor
-            </span>
-            <span className="font-mono text-[16px] font-bold tabular-nums text-accent-text">
-              Min {formatUsdc(preview.guaranteedFloorUsdc)}
-            </span>
-          </div>
-
-          {/* Visual Floor Retention Meter */}
-          <div className="space-y-1">
-            <div className="flex h-2 w-full overflow-hidden rounded-full border border-accent-border/60 bg-surface-muted">
-              <div
-                className="h-full bg-accent transition-all duration-300"
-                style={{ width: `${preview.floorRetentionPct}%` }}
-              />
-            </div>
-            <div className="flex justify-between font-mono text-[11px] tabular-nums text-ink-secondary">
-              <span>{preview.floorRetentionPct.toFixed(0)}% protected if YES drops to 0¢</span>
-              <span>Unprotected → $0.00</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface p-2.5">
-            <div>
-              <span className="text-[11px] font-medium text-ink-muted">Max Loss</span>
-              <p className="font-mono text-[14px] font-bold tabular-nums text-put">
-                -{formatUsdc(preview.maxLossUsdc)}
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-[11px] font-medium text-ink-muted">Profit if YES Wins</span>
-              <p className="font-mono text-[14px] font-bold tabular-nums text-call">
-                +{formatUsdc(preview.maxUpsideUsdc)} (+{preview.upsidePct.toFixed(0)}%)
-              </p>
-            </div>
-          </div>
-
-          {/* Plain-English Outcome Summary */}
-          <p className="rounded-lg border border-border bg-surface/85 px-2.5 py-2 text-[11.5px] leading-4 text-ink-secondary">
-            Spend <strong className="font-mono text-ink">{formatUsdc(preview.effectiveSpend)}</strong> →
-            If YES wins, collect{" "}
-            <strong className="font-mono text-call">
-              {formatUsdc(preview.effectiveSpend + preview.maxUpsideUsdc)}
-            </strong>
-            . Even if YES falls to <strong className="font-mono text-put">0¢</strong>, your
-            protection returns at least{" "}
-            <strong className="font-mono text-accent-text">{formatUsdc(preview.guaranteedFloorUsdc)}</strong>.
-          </p>
-
-          <div className="space-y-1 border-t border-border pt-2.5 text-[11px] text-ink-secondary">
-            <div className="flex items-center justify-between gap-2">
-              <span>You Receive</span>
-              <span className="font-mono font-semibold text-ink">
-                {preview.qty.toFixed(2)} YES + {preview.qty.toFixed(2)} Put
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span>Estimated Fees</span>
-              <span className="font-mono tabular-nums text-ink-secondary">
-                {formatUsdc(preview.pmAmmFeeUsdc + preview.protocolFeeUsdc, 3)}
-              </span>
-            </div>
-            {preview.depthLimited ? (
-              <p className="font-medium text-ink-sand">
-                Limited by available liquidity ({preview.qty.toFixed(2)} contracts).
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <RiskDisclosure />
-
       {lifecycle.phase !== "idle" ? (
         <div
-          className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
+          className={`rounded-2xl border px-3.5 py-2.5 text-[12px] ${
             lifecycle.phase === "finalized"
               ? "border-call-border bg-call-soft text-call"
               : lifecycle.phase === "tx_failed" || lifecycle.phase === "simulation_failed"
@@ -507,15 +503,16 @@ export function ProtectedBetTicket({
         </div>
       ) : null}
 
+      {/* Rounded-Full Primary CTA */}
       <button
         type="button"
         id="execute-protected-bet-btn"
         disabled={activePubkey ? !canExecute : false}
         onClick={() => void handleSubmit()}
-        className="btn-electric flex h-[52px] w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+        className="btn-electric flex h-[52px] w-full items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
       >
         {!activePubkey
-          ? "Connect Wallet to Trade"
+          ? "Connect wallet"
           : capabilities.isPaused
             ? "New Orders Paused"
             : isQuoteStale
@@ -523,9 +520,57 @@ export function ProtectedBetTicket({
               : isBusy
                 ? lifecycle.label
                 : preview
-                  ? `Buy Protected Bet · ${formatUsdc(preview.effectiveSpend)}`
+                  ? `Place Protected Bet · ${formatUsdc(preview.effectiveSpend)}`
                   : "Enter Amount"}
       </button>
+
+      {/* Clean Scannable Details Key-Value Card */}
+      {preview && selectedPut ? (
+        <div className="space-y-2.5 pt-1">
+          <p className="text-[13px] font-bold tracking-[-0.01em] text-ink">Details</p>
+
+          <div className="divide-y divide-border rounded-2xl border border-border bg-surface-muted/55 px-3.5 text-[12.5px]">
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Guaranteed floor</span>
+              <span className="font-mono font-bold tabular-nums text-accent-text">
+                {formatUsdc(preview.guaranteedFloorUsdc)} ({preview.floorRetentionPct.toFixed(0)}%)
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Max possible loss</span>
+              <span className="font-mono font-bold tabular-nums text-put">
+                -{formatUsdc(preview.maxLossUsdc)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Net profit if YES wins</span>
+              <span className="font-mono font-bold tabular-nums text-call">
+                +{formatUsdc(preview.maxUpsideUsdc)} (+{preview.upsidePct.toFixed(0)}%)
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Position received</span>
+              <span className="font-mono font-semibold tabular-nums text-ink">
+                {preview.qty.toFixed(2)} YES + {preview.qty.toFixed(2)} Put
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Est. swap &amp; protocol fee</span>
+              <span className="font-mono tabular-nums text-ink-secondary">
+                {formatUsdc(preview.pmAmmFeeUsdc + preview.protocolFeeUsdc, 3)}
+              </span>
+            </div>
+          </div>
+
+          {preview.depthLimited ? (
+            <p className="text-[11.5px] font-medium text-ink-sand">
+              Capped by available Put liquidity ({preview.qty.toFixed(2)} contracts).
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <RiskDisclosure />
     </div>
   );
 }

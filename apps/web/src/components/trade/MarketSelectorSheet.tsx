@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { computeAlpha, priceCall, pricePut } from "@prob-option/math";
 import { decodeMarketQuestion, inferMarketCategory, marketState } from "@prob-option/sdk";
 import { PublicKey } from "@solana/web3.js";
@@ -64,11 +65,20 @@ export function MarketSelectorSheet({
   initialTab?: "browse" | "list";
 } = {}) {
   const app = useApp();
+  const router = useRouter();
+  const pathname = usePathname();
   const isOpen = openProp ?? app.marketSelectorOpen;
   const handleClose = onCloseProp ?? (() => app.setMarketSelectorOpen(false));
   const markets = marketsProp ?? app.markets;
   const selectedMarketId = selectedIdProp ?? app.selectedMarketId;
-  const handleSelect = onSelectProp ?? app.setSelectedMarketId;
+  const handleSelect =
+    onSelectProp ??
+    ((marketId: string) => {
+      app.setSelectedMarketId(marketId);
+      if (pathname !== "/trade" && pathname !== "/perps") {
+        router.push("/trade");
+      }
+    });
 
   const [tab, setTab] = useState<"browse" | "list">(initialTab ?? app.marketSelectorTab);
   const [venue, setVenue] = useState<MarketVenueSource>("predict-pm-amm");

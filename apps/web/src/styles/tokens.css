@@ -1,8 +1,8 @@
 /* ProbOption — Architectural Design System
  * Core Brand Triad:
- *   Charcoal      #1E1E1C
- *   Sand          #D8CBB3
- *   Electric Blue #2F6BFF
+ *   Obsidian Charcoal #111110 / #191917
+ *   Warm Sand         #D8CBB3
+ *   Electric Blue     #2F6BFF
  *
  * Distinct Trading Semantics (preserved separately for Calls / YES vs Puts / NO):
  *   Call / YES / Long  -> Institutional Emerald
@@ -14,45 +14,45 @@
   color-scheme: light;
 
   /* Raw brand references */
-  --brand-charcoal: #1e1e1c;
+  --brand-charcoal: #171715;
   --brand-sand: #d8cbb3;
   --brand-blue: #2f6bff;
 
   /* Surfaces (Sand-forward daylight luxury) */
-  --color-canvas: #efe8da;
-  --color-canvas-subtle: #e5dcc9;
-  --color-surface: #f9f6ef;
-  --color-surface-elevated: #fdfbf7;
-  --color-surface-muted: #e6ddc9;
-  --color-surface-sand: #d8cbb3;
+  --color-canvas: #f1ebe0;
+  --color-canvas-subtle: #e7dfd0;
+  --color-surface: #fbf9f4;
+  --color-surface-elevated: #ffffff;
+  --color-surface-muted: #ebe3d3;
+  --color-surface-sand: #dfd3bc;
 
   /* Hairline architectural borders */
-  --color-border: #d8cbb3;
-  --color-border-strong: #bfb095;
+  --color-border: rgba(23, 23, 21, 0.09);
+  --color-border-strong: rgba(23, 23, 21, 0.19);
 
   /* Typography (Charcoal hierarchy on Sand) */
-  --color-ink: #1e1e1c;
-  --color-ink-sand: #1e1e1c;
-  --color-ink-secondary: #4a4842;
-  --color-ink-muted: #767064;
-  --color-ink-inverse: #f9f6ef;
+  --color-ink: #171715;
+  --color-ink-sand: #2a2721;
+  --color-ink-secondary: #524e45;
+  --color-ink-muted: #7c7568;
+  --color-ink-inverse: #fbf9f4;
 
   /* Primary Electric Blue accent */
   --color-accent: #2f6bff;
   --color-accent-hover: #1e56e6;
   --color-accent-text: #1c54e6;
   --color-accent-soft: rgba(47, 107, 255, 0.1);
-  --color-accent-border: rgba(47, 107, 255, 0.3);
+  --color-accent-border: rgba(47, 107, 255, 0.28);
 
   /* High-contrast Charcoal button / active pill inversion */
-  --color-contrast: #1e1e1c;
-  --color-contrast-hover: #32322e;
-  --color-contrast-ink: #f9f6ef;
+  --color-contrast: #171715;
+  --color-contrast-hover: #2d2d29;
+  --color-contrast-ink: #fbf9f4;
 
-  /* Sand-toned notice / testnet strip (strictly inside the 3-color triad) */
-  --color-notice-bg: #d8cbb3;
-  --color-notice-text: #1e1e1c;
-  --color-notice-border: #c2b296;
+  /* Sand-toned notice / testnet strip */
+  --color-notice-bg: #e8dec9;
+  --color-notice-text: #1c1b18;
+  --color-notice-border: rgba(23, 23, 21, 0.14);
 
   /* Distinct Calls (YES / Long / Profit) & Puts (NO / Short / Loss) */
   --color-call: #0d8a5a;
@@ -66,107 +66,107 @@
   --color-put-border: rgba(201, 51, 56, 0.28);
 
   /* Backdrop & elevation */
-  --color-overlay: rgba(30, 30, 28, 0.45);
-  --color-ambient-glow: rgba(47, 107, 255, 0.055);
-  --color-ambient-sand: rgba(216, 203, 179, 0.35);
+  --color-overlay: rgba(20, 20, 18, 0.48);
+  --color-ambient-glow: rgba(47, 107, 255, 0.06);
+  --color-ambient-sand: rgba(216, 203, 179, 0.4);
 
   --shadow-card:
-    0 1px 2px rgba(30, 30, 28, 0.045),
-    0 8px 24px -12px rgba(30, 30, 28, 0.08);
+    0 1px 2px rgba(23, 23, 21, 0.04),
+    0 10px 28px -14px rgba(23, 23, 21, 0.09);
   --shadow-card-hover:
-    0 2px 6px rgba(30, 30, 28, 0.07),
-    0 14px 32px -12px rgba(30, 30, 28, 0.13);
+    0 2px 8px rgba(23, 23, 21, 0.07),
+    0 16px 34px -14px rgba(23, 23, 21, 0.14);
   --shadow-sheet:
-    0 24px 56px -12px rgba(30, 30, 28, 0.28),
-    0 6px 18px -4px rgba(30, 30, 28, 0.1);
-  --shadow-inset: inset 0 1px 2px rgba(30, 30, 28, 0.06);
-  --shadow-accent: 0 6px 18px -6px rgba(47, 107, 255, 0.42);
+    0 24px 60px -12px rgba(23, 23, 21, 0.28),
+    0 6px 18px -4px rgba(23, 23, 21, 0.1);
+  --shadow-inset: inset 0 1px 2px rgba(23, 23, 21, 0.05);
+  --shadow-accent: 0 8px 22px -6px rgba(47, 107, 255, 0.44);
 
   /* Floating mobile navigation pill */
-  --color-floating-nav-bg: rgba(253, 251, 247, 0.94);
-  --color-floating-nav-border: rgba(191, 176, 149, 0.75);
+  --color-floating-nav-bg: rgba(251, 249, 244, 0.92);
+  --color-floating-nav-border: rgba(23, 23, 21, 0.12);
   --shadow-floating-nav:
-    0 12px 32px -8px rgba(30, 30, 28, 0.22),
-    0 4px 12px -4px rgba(30, 30, 28, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    0 14px 36px -8px rgba(23, 23, 21, 0.22),
+    0 4px 12px -4px rgba(23, 23, 21, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --brand-charcoal: #1e1e1c;
+  --brand-charcoal: #161614;
   --brand-sand: #d8cbb3;
   --brand-blue: #2f6bff;
 
-  /* Surfaces (Architectural Charcoal depth) */
-  --color-canvas: #151513;
-  --color-canvas-subtle: #1a1a18;
-  --color-surface: #1e1e1c;
-  --color-surface-elevated: #262623;
-  --color-surface-muted: #131311;
-  --color-surface-sand: #292722;
+  /* Surfaces (Deep Obsidian Charcoal with crisp card separation) */
+  --color-canvas: #0d0d0c;
+  --color-canvas-subtle: #131311;
+  --color-surface: #171715;
+  --color-surface-elevated: #21211e;
+  --color-surface-muted: #11110f;
+  --color-surface-sand: #26241f;
 
-  /* Hairline Sand-tinted architectural dividers */
-  --color-border: rgba(216, 203, 179, 0.14);
-  --color-border-strong: rgba(216, 203, 179, 0.28);
+  /* Hairline Warm-Sand dividers */
+  --color-border: rgba(216, 203, 179, 0.11);
+  --color-border-strong: rgba(216, 203, 179, 0.24);
 
-  /* Typography (Warm Sand hierarchy on Charcoal) */
-  --color-ink: #f0e8d8;
+  /* Typography (Crisp Ivory-Sand hierarchy on Obsidian) */
+  --color-ink: #f4eee4;
   --color-ink-sand: #d8cbb3;
-  --color-ink-secondary: #b8ad98;
-  --color-ink-muted: #847c6d;
-  --color-ink-inverse: #1e1e1c;
+  --color-ink-secondary: #aca290;
+  --color-ink-muted: #7b7366;
+  --color-ink-inverse: #141412;
 
   /* Primary Electric Blue accent */
   --color-accent: #2f6bff;
   --color-accent-hover: #477cff;
-  --color-accent-text: #749eff;
-  --color-accent-soft: rgba(47, 107, 255, 0.16);
-  --color-accent-border: rgba(47, 107, 255, 0.42);
+  --color-accent-text: #729eff;
+  --color-accent-soft: rgba(47, 107, 255, 0.15);
+  --color-accent-border: rgba(47, 107, 255, 0.38);
 
-  /* High-contrast Sand button / active pill inversion */
-  --color-contrast: #d8cbb3;
-  --color-contrast-hover: #e7dcc8;
-  --color-contrast-ink: #1e1e1c;
+  /* High-contrast Warm-Sand active pill inversion */
+  --color-contrast: #f0e8d8;
+  --color-contrast-hover: #ffffff;
+  --color-contrast-ink: #141412;
 
   /* Charcoal-Sand notice / testnet strip */
-  --color-notice-bg: #25241f;
-  --color-notice-text: #d8cbb3;
-  --color-notice-border: rgba(216, 203, 179, 0.22);
+  --color-notice-bg: #22201b;
+  --color-notice-text: #dfd2bc;
+  --color-notice-border: rgba(216, 203, 179, 0.2);
 
   /* Distinct Calls (YES / Long / Profit) & Puts (NO / Short / Loss) */
-  --color-call: #22c57e;
-  --color-call-hover: #34d399;
-  --color-call-soft: rgba(34, 197, 126, 0.14);
-  --color-call-border: rgba(34, 197, 126, 0.34);
+  --color-call: #1ed184;
+  --color-call-hover: #34de95;
+  --color-call-soft: rgba(30, 209, 132, 0.13);
+  --color-call-border: rgba(30, 209, 132, 0.32);
 
-  --color-put: #f05258;
-  --color-put-hover: #f87171;
-  --color-put-soft: rgba(240, 82, 88, 0.15);
-  --color-put-border: rgba(240, 82, 88, 0.36);
+  --color-put: #f2545b;
+  --color-put-hover: #fa6f75;
+  --color-put-soft: rgba(242, 84, 91, 0.14);
+  --color-put-border: rgba(242, 84, 91, 0.34);
 
   /* Backdrop & elevation */
-  --color-overlay: rgba(8, 8, 7, 0.72);
-  --color-ambient-glow: rgba(47, 107, 255, 0.1);
-  --color-ambient-sand: rgba(216, 203, 179, 0.04);
+  --color-overlay: rgba(5, 5, 4, 0.76);
+  --color-ambient-glow: rgba(47, 107, 255, 0.11);
+  --color-ambient-sand: rgba(216, 203, 179, 0.045);
 
   --shadow-card:
-    0 1px 0 rgba(216, 203, 179, 0.05) inset,
-    0 10px 28px -14px rgba(0, 0, 0, 0.65);
+    0 1px 0 rgba(216, 203, 179, 0.055) inset,
+    0 12px 32px -16px rgba(0, 0, 0, 0.78);
   --shadow-card-hover:
-    0 1px 0 rgba(216, 203, 179, 0.09) inset,
-    0 16px 36px -14px rgba(0, 0, 0, 0.78);
+    0 1px 0 rgba(216, 203, 179, 0.1) inset,
+    0 18px 40px -16px rgba(0, 0, 0, 0.86);
   --shadow-sheet:
-    0 28px 64px -12px rgba(0, 0, 0, 0.8),
+    0 28px 68px -12px rgba(0, 0, 0, 0.85),
     0 0 0 1px rgba(216, 203, 179, 0.12);
-  --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.45);
-  --shadow-accent: 0 8px 24px -6px rgba(47, 107, 255, 0.52);
+  --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-accent: 0 10px 28px -6px rgba(47, 107, 255, 0.54);
 
   /* Floating mobile navigation pill */
-  --color-floating-nav-bg: rgba(34, 34, 31, 0.93);
-  --color-floating-nav-border: rgba(216, 203, 179, 0.2);
+  --color-floating-nav-bg: rgba(24, 24, 22, 0.92);
+  --color-floating-nav-border: rgba(216, 203, 179, 0.16);
   --shadow-floating-nav:
-    0 16px 38px -8px rgba(0, 0, 0, 0.74),
-    0 4px 14px -4px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(216, 203, 179, 0.12);
+    0 18px 42px -8px rgba(0, 0, 0, 0.82),
+    0 4px 14px -4px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(216, 203, 179, 0.11);
 }

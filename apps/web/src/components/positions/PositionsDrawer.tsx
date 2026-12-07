@@ -233,7 +233,7 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
   );
 }
 
-function useTakeProfitAction() {
+export function useTakeProfitAction() {
   const { activePubkey, apiOnline, network, executeSignedV0Base64, pushToast } = useApp();
   const [busySeriesPda, setBusySeriesPda] = useState<string | null>(null);
   const [lifecycle, setLifecycle] = useState<TxLifecycleState>({ phase: "idle", label: "" });

@@ -17,7 +17,7 @@ import {
   formatStrikeCents,
   formatUsdc,
 } from "../../lib/format";
-import { NumericInput } from "../ui/Primitives";
+import { GaussianContourArt } from "../ui/MarketVisuals";
 import type { PayoffPreviewModel } from "./PayoffChart";
 import { RiskDisclosure } from "./RiskDisclosure";
 
@@ -301,37 +301,48 @@ export function OptionsTicket({
     }
   };
 
+  const qtyChips = [
+    { label: "5", value: "5" },
+    { label: "10", value: "10" },
+    { label: "25", value: "25" },
+    ...(capabilities.isDevnetSandbox ? [{ label: "50", value: "50" }] : []),
+  ];
+
   return (
     <div className="space-y-4">
-      {/* Side Toggle: Distinct Call (Emerald) vs Put (Crimson) */}
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Option side">
+      {/* Side Toggle Pill: Call (YES Up) vs Put (YES Down) */}
+      <div
+        className="grid grid-cols-2 gap-1 rounded-full border border-border bg-surface-muted p-1"
+        role="group"
+        aria-label="Option side"
+      >
         <button
           type="button"
           onClick={() => handleSideSwitch("call")}
-          className={`min-h-[46px] rounded-xl border text-[13px] font-bold transition-all ${
+          className={`min-h-[40px] rounded-full text-[13px] font-bold transition-all ${
             side === "call"
-              ? "border-call bg-call-soft text-call shadow-2xs"
-              : "border-border bg-surface-elevated/60 text-ink-secondary hover:border-border-strong hover:text-ink"
+              ? "bg-call text-white shadow-2xs"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
-          Buy Call (YES Up)
+          Call · YES Up
         </button>
         <button
           type="button"
           onClick={() => handleSideSwitch("put")}
-          className={`min-h-[46px] rounded-xl border text-[13px] font-bold transition-all ${
+          className={`min-h-[40px] rounded-full text-[13px] font-bold transition-all ${
             side === "put"
-              ? "border-put bg-put-soft text-put shadow-2xs"
-              : "border-border bg-surface-elevated/60 text-ink-secondary hover:border-border-strong hover:text-ink"
+              ? "bg-put text-white shadow-2xs"
+              : "text-ink-secondary hover:text-ink"
           }`}
         >
-          Buy Put (YES Down)
+          Put · YES Down
         </button>
       </div>
 
       {/* Strike Selector */}
       {sideSeries.length === 0 ? (
-        <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4 text-[13px]">
+        <div className="space-y-2.5 rounded-[22px] border border-notice-border bg-notice-bg p-4 text-[13px]">
           <p className="font-bold text-ink">
             No {side === "call" ? "Call" : "Put"} Options Listed Yet
           </p>
@@ -343,7 +354,7 @@ export function OptionsTicket({
               type="button"
               disabled={deployBusy}
               onClick={() => void handleDeployChainInline()}
-              className="btn-electric inline-flex h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold disabled:opacity-50"
+              className="btn-electric inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full px-4 text-[13px] font-semibold disabled:opacity-50"
             >
               {deployBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -356,11 +367,9 @@ export function OptionsTicket({
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-ink-secondary">
-              Strike &amp; Price
-            </span>
-            <span className="text-[11px] font-medium text-ink-muted">Live offers</span>
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-semibold text-ink-secondary">Strike &amp; ask</span>
+            <span className="text-[11px] text-ink-muted">Live offers</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {sideSeries.map((s) => {
@@ -374,12 +383,12 @@ export function OptionsTicket({
                     setInternalSeriesPda(s.seriesPda);
                     onSelectLeg?.(side, s.seriesPda);
                   }}
-                  className={`flex min-h-[52px] flex-col justify-center rounded-xl border px-3 py-1.5 text-left transition-all ${
+                  className={`flex min-h-[52px] flex-col justify-center rounded-2xl border px-3 py-1.5 text-left transition-all ${
                     active
                       ? side === "call"
                         ? "border-call bg-call-soft shadow-2xs"
                         : "border-put bg-put-soft shadow-2xs"
-                      : "border-border bg-surface-elevated/60 hover:border-border-strong"
+                      : "border-border bg-surface hover:border-border-strong"
                   }`}
                 >
                   <span className="font-mono text-[13px] font-bold tabular-nums text-ink">
@@ -399,124 +408,92 @@ export function OptionsTicket({
         </div>
       )}
 
-      {/* Quantity Input */}
-      <NumericInput
-        id="option-qty-input"
-        label="Contracts"
-        value={qtyStr}
-        onChange={setQtyStr}
-        suffix="CONTRACTS"
-        helper={balances ? `Balance: ${formatUsdc(balances.usdc)}` : undefined}
-        error={validationError}
-        chips={[
-          { label: "5", value: "5" },
-          { label: "10", value: "10" },
-          { label: "25", value: "25" },
-          ...(capabilities.isDevnetSandbox ? [{ label: "50", value: "50" }] : []),
-        ]}
-      />
+      {/* Unified Contracts -> Max Payout Order Card */}
+      <div className="relative overflow-hidden rounded-[22px] border border-border bg-surface-muted/75 p-4">
+        <GaussianContourArt className="absolute -top-6 -right-10 h-[155px] w-[210px] opacity-60" />
 
-      {/* 2x2 Metrics Grid */}
-      {preview && selectedSeries ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
-            <p className="text-[11px] font-medium text-ink-muted">Total Cost (Max Loss)</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-put">
-              {formatUsdc(preview.totalCost)}
-            </p>
-            <p className="font-mono text-[10px] tabular-nums text-ink-muted">
-              incl. {formatUsdc(preview.protocolFee, 3)} fee
-            </p>
+        <div className="relative z-10 space-y-3.5">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[12px]">
+              <label htmlFor="option-qty-input" className="font-medium text-ink-secondary">
+                Contracts
+              </label>
+              <span className="font-mono text-[11.5px] tabular-nums text-ink-muted">
+                {balances ? `Balance ${formatUsdc(balances.usdc)}` : "USDC"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <input
+                id="option-qty-input"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={qtyStr}
+                placeholder="0"
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/[^0-9.]/g, "");
+                  if ((cleaned.match(/\./g) ?? []).length <= 1) {
+                    setQtyStr(cleaned);
+                  }
+                }}
+                className="w-full bg-transparent font-mono text-[30px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink placeholder:text-ink-muted focus:outline-none"
+              />
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 py-1.5 font-mono text-[11.5px] font-bold text-ink">
+                <span className={`h-2 w-2 rounded-full ${side === "call" ? "bg-call" : "bg-put"}`} />
+                {side === "call" ? "CALL" : "PUT"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {qtyChips.map((c) => {
+                const active = qtyStr === c.value;
+                return (
+                  <button
+                    key={c.label}
+                    type="button"
+                    onClick={() => setQtyStr(c.value)}
+                    className={`h-7 rounded-full border px-2.5 font-mono text-[11.5px] font-semibold tabular-nums transition-colors ${
+                      active
+                        ? "border-accent bg-accent-soft text-accent-text"
+                        : "border-border bg-surface/90 text-ink-secondary hover:border-border-strong hover:text-ink"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
-            <p className="text-[11px] font-medium text-ink-muted">Break-Even YES</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-ink">
-              {formatProbPct(Math.min(1, Math.max(0, preview.breakeven)), 1)}
-            </p>
-            <p className="font-mono text-[10px] tabular-nums text-ink-muted">
-              Avg {formatCents(preview.avgCostPerContract, 1)} / contract
-            </p>
+          <div className="h-px w-full bg-border" />
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-medium text-ink-secondary">Max payout</p>
+              <p className="mt-1 font-mono text-[24px] font-bold leading-none tracking-[-0.02em] tabular-nums text-call">
+                {preview ? formatUsdc(preview.maxPayout) : "$0.00"}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11.5px] font-medium text-ink-muted">Max return</p>
+              <p className="mt-1 font-mono text-[18px] font-bold leading-none tabular-nums text-accent-text">
+                {preview ? `${preview.leverage.toFixed(1)}x` : "—"}
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
-            <p className="text-[11px] font-medium text-ink-muted">Max Payout</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-call">
-              {formatUsdc(preview.maxPayout)}
+          {validationError ? (
+            <p className="text-[12px] font-medium text-put" role="alert">
+              {validationError}
             </p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-surface-muted/75 p-3">
-            <p className="text-[11px] font-medium text-ink-muted">Max Return</p>
-            <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums text-accent-text">
-              {preview.leverage.toFixed(2)}x
-            </p>
-          </div>
+          ) : null}
         </div>
-      ) : null}
-
-      {/* Plain-English Outcome Summary */}
-      {preview && selectedSeries ? (
-        <div className="rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-[12px] leading-5 text-ink-secondary">
-          <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-ink-muted">
-            Outcome Summary
-          </p>
-          <p className="mt-1">
-            Pay{" "}
-            <strong className="font-mono tabular-nums text-ink">
-              {formatUsdc(preview.totalCost)}
-            </strong>{" "}
-            upfront.{" "}
-            {side === "call" ? (
-              <>
-                If YES reaches <strong className="font-mono text-call">100¢</strong>, payout is{" "}
-                <strong className="font-mono text-call">
-                  {formatUsdc(preview.maxPayout)}
-                </strong>{" "}
-                (net{" "}
-                <strong className="font-mono text-call">
-                  +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))}
-                </strong>
-                ). Below{" "}
-                <strong className="font-mono text-ink">
-                  {formatStrikeCents(selectedSeries.strikeBps)}
-                </strong>{" "}
-                at expiry, your loss is capped at{" "}
-                <strong className="font-mono text-put">
-                  {formatUsdc(preview.totalCost)}
-                </strong>
-                .
-              </>
-            ) : (
-              <>
-                If YES drops to <strong className="font-mono text-call">0¢</strong>, payout is{" "}
-                <strong className="font-mono text-call">
-                  {formatUsdc(preview.maxPayout)}
-                </strong>{" "}
-                (net{" "}
-                <strong className="font-mono text-call">
-                  +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))}
-                </strong>
-                ). Above{" "}
-                <strong className="font-mono text-ink">
-                  {formatStrikeCents(selectedSeries.strikeBps)}
-                </strong>{" "}
-                at expiry, your loss is capped at{" "}
-                <strong className="font-mono text-put">
-                  {formatUsdc(preview.totalCost)}
-                </strong>
-                .
-              </>
-            )}
-          </p>
-        </div>
-      ) : null}
-
-      <RiskDisclosure />
+      </div>
 
       {lifecycle.phase !== "idle" ? (
         <div
-          className={`rounded-xl border px-3.5 py-2.5 text-[12px] ${
+          className={`rounded-2xl border px-3.5 py-2.5 text-[12px] ${
             lifecycle.phase === "finalized"
               ? "border-call-border bg-call-soft text-call"
               : lifecycle.phase === "tx_failed" || lifecycle.phase === "simulation_failed"
@@ -544,19 +521,20 @@ export function OptionsTicket({
         </div>
       ) : null}
 
+      {/* Rounded-Full Primary CTA */}
       <button
         type="button"
         id="execute-option-btn"
         disabled={activePubkey ? !canExecute : false}
         onClick={() => void handleSubmit()}
-        className={`flex h-[52px] w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
+        className={`flex h-[52px] w-full items-center justify-center rounded-full px-5 text-[15px] font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
           side === "call"
             ? "bg-call hover:bg-call-hover"
             : "bg-put hover:bg-put-hover"
         }`}
       >
         {!activePubkey
-          ? "Connect Wallet to Trade"
+          ? "Connect wallet"
           : capabilities.isPaused
             ? "New Orders Paused"
             : isQuoteStale
@@ -567,6 +545,48 @@ export function OptionsTicket({
                   ? `Buy ${side === "call" ? "Call" : "Put"} · ${formatUsdc(preview.totalCost)}`
                   : "Enter Contracts"}
       </button>
+
+      {/* Clean Scannable Details Key-Value Card */}
+      {preview && selectedSeries ? (
+        <div className="space-y-2.5 pt-1">
+          <p className="text-[13px] font-bold tracking-[-0.01em] text-ink">Details</p>
+
+          <div className="divide-y divide-border rounded-2xl border border-border bg-surface-muted/55 px-3.5 text-[12.5px]">
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Upfront cost (max loss)</span>
+              <span className="font-mono font-bold tabular-nums text-put">
+                {formatUsdc(preview.totalCost)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Avg price / contract</span>
+              <span className="font-mono font-semibold tabular-nums text-ink">
+                {formatCents(preview.avgCostPerContract, 1)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Break-even YES</span>
+              <span className="font-mono font-bold tabular-nums text-ink">
+                {formatProbPct(Math.min(1, Math.max(0, preview.breakeven)), 1)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Net max profit</span>
+              <span className="font-mono font-bold tabular-nums text-call">
+                +{formatUsdc(Math.max(0, preview.maxPayout - preview.totalCost))} ({preview.leverage.toFixed(1)}x)
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-ink-muted">Protocol fee</span>
+              <span className="font-mono tabular-nums text-ink-secondary">
+                {formatUsdc(preview.protocolFee, 3)}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <RiskDisclosure />
     </div>
   );
 }

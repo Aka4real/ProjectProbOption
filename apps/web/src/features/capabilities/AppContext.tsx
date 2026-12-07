@@ -203,6 +203,7 @@ export interface AppContextValue {
   perpMarkets: PerpMarketView[];
   perpPositions: PerpPositionView[];
   kalshiMarkets: KalshiVenueMarketPreview[];
+  spotPrices: LiveSpotPrices;
   loadingKalshi: boolean;
   selectedMarketId: string | null;
   setSelectedMarketId: (id: string) => void;
@@ -382,6 +383,7 @@ function InnerAppProvider({
   const liveDiscoverCacheRef = useRef<
     Partial<Record<NetworkMode, { expiresAtMs: number; pdas: string[] }>>
   >({});
+  const [spotPrices, setSpotPrices] = useState<LiveSpotPrices>({});
   const spotPricesCacheRef = useRef<{ expiresAtMs: number; prices: LiveSpotPrices } | null>(null);
 
   const getLiveSpotPrices = useCallback(async (): Promise<LiveSpotPrices> => {
@@ -399,6 +401,7 @@ function InnerAppProvider({
         const prices = json.prices ?? {};
         if (Object.keys(prices).length > 0) {
           spotPricesCacheRef.current = { expiresAtMs: now + 30_000, prices };
+          setSpotPrices(prices);
           return prices;
         }
       }
@@ -2729,6 +2732,7 @@ function InnerAppProvider({
     perpMarkets,
     perpPositions,
     kalshiMarkets,
+    spotPrices,
     loadingKalshi,
     selectedMarketId,
     setSelectedMarketId,

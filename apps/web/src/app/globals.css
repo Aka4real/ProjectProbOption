@@ -82,37 +82,72 @@ body {
   box-shadow: var(--shadow-card-hover);
 }
 
+.editorial-card-interactive:active {
+  transform: scale(0.992);
+}
+
+/* Signature Hero Surface with soft architectural rim light */
+.hero-surface {
+  background:
+    radial-gradient(110% 90% at 92% 0%, var(--color-ambient-glow), transparent 60%),
+    linear-gradient(165deg, var(--color-surface-elevated) 0%, var(--color-surface) 100%);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
 .editorial-well {
   background-color: var(--color-surface-muted);
   box-shadow: var(--shadow-inset);
 }
 
-/* Floating frosted mobile navigation pills */
+/* Floating frosted mobile navigation capsule */
 .floating-nav-pill {
   background-color: var(--color-floating-nav-bg);
   border: 1px solid var(--color-floating-nav-border);
   box-shadow: var(--shadow-floating-nav);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
 }
 
-/* Primary Electric Blue action glow */
+/* Primary Electric Blue action button */
 .btn-electric {
-  background-color: var(--color-accent);
+  background: linear-gradient(180deg, #3c75ff 0%, var(--color-accent) 100%);
   color: #ffffff;
   box-shadow: var(--shadow-accent);
   transition:
     background-color 150ms ease,
+    filter 150ms ease,
     box-shadow 150ms ease,
     transform 120ms ease;
 }
 
 .btn-electric:hover:not(:disabled) {
-  background-color: var(--color-accent-hover);
+  filter: brightness(1.07);
 }
 
 .btn-electric:active:not(:disabled) {
-  transform: translateY(0.5px);
+  transform: scale(0.985);
+}
+
+/* Quick-action circular icon button */
+.quick-action-circle {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.quick-action-circle:hover {
+  background-color: var(--color-surface-elevated);
+  border-color: var(--color-border-strong);
+  transform: translateY(-1px);
+}
+
+.quick-action-circle:active {
+  transform: scale(0.95);
 }
 
 /* Mandatory tabular numerals for all live financial data */

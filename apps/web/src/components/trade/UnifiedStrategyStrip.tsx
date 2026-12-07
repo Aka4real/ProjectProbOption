@@ -38,7 +38,7 @@ export function UnifiedStrategyStrip({
       return;
     }
     if (active === "perps") {
-      router.push(target === "options" ? "/?mode=options" : "/");
+      router.push(target === "options" ? "/trade?mode=options" : "/trade?mode=protected-bet");
       return;
     }
     onSelectTradeMode?.(target);
@@ -61,42 +61,49 @@ export function UnifiedStrategyStrip({
     id: ActiveInstrumentMode;
     hotkey: string;
     title: string;
-    edge: string;
-    sub: string;
+    shortTitle: string;
     icon: typeof ShieldCheck;
   }> = [
     {
       id: "protected-bet",
       hotkey: "1",
       title: "Protected Bet",
-      edge: bestPutFloor ? `${formatStrikeCents(bestPutFloor.strikeBps)} Floor · No Liq` : "Guaranteed Floor",
-      sub: "YES bet with built-in floor",
+      shortTitle: "Protected",
       icon: ShieldCheck,
     },
     {
       id: "options",
       hotkey: "2",
       title: "10x Options",
-      edge: cheapestOptionAsk != null ? `From ${formatCents(cheapestOptionAsk, 1)} · Capped` : "Calls & Puts · Capped",
-      sub: "Fixed cost · No liquidation",
+      shortTitle: "Options",
       icon: TrendingUp,
     },
     {
       id: "perps",
       hotkey: "3",
       title: "Event Perps",
-      edge: `${maxLevLabel} · Isolated`,
-      sub: "Long or Short · Hourly funding",
+      shortTitle: "Perps",
       icon: Flame,
     },
   ];
 
+  const hintText =
+    active === "protected-bet"
+      ? bestPutFloor
+        ? `${formatStrikeCents(bestPutFloor.strikeBps)} floor`
+        : "Guaranteed floor"
+      : active === "options"
+        ? cheapestOptionAsk != null
+          ? `From ${formatCents(cheapestOptionAsk, 1)}`
+          : "Calls & Puts"
+        : maxLevLabel;
+
   return (
     <div
       id="unified-strategy-strip"
-      className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-      role="navigation"
-      aria-label="Unified derivatives instrument switcher"
+      className="inline-grid w-full grid-cols-3 gap-1 rounded-full border border-border bg-surface p-1 shadow-[var(--shadow-card)] sm:w-auto"
+      role="tablist"
+      aria-label={`Trade instrument mode (${hintText})`}
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -106,43 +113,26 @@ export function UnifiedStrategyStrip({
             key={item.id}
             id={`strategy-switch-${item.id}`}
             type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => activate(item.id)}
-            aria-current={isActive ? "page" : undefined}
-            className={`group flex items-start justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all ${
+            className={`group flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-center transition-all sm:px-4 ${
               isActive
-                ? "border-accent bg-accent-soft shadow-2xs"
-                : "border-border bg-surface-elevated/60 hover:border-border-strong hover:bg-surface-elevated"
+                ? "bg-contrast text-contrast-ink shadow-2xs"
+                : "text-ink-secondary hover:bg-surface-elevated/70 hover:text-ink"
             }`}
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isActive ? "text-accent-text" : "text-ink-secondary group-hover:text-accent-text"
-                  }`}
-                />
-                <span
-                  className={`text-[12.5px] font-bold tracking-[-0.01em] ${
-                    isActive ? "text-accent-text" : "text-ink"
-                  }`}
-                >
-                  {item.title}
-                </span>
-              </div>
-              <p className="mt-1 truncate font-mono text-[11px] font-semibold tabular-nums text-ink-sand">
-                {item.edge}
-              </p>
-              <p className="truncate text-[10.5px] text-ink-muted">{item.sub}</p>
-            </div>
-            <kbd
-              className={`hidden shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold md:inline-block ${
-                isActive
-                  ? "border-accent-border bg-surface-elevated text-accent-text"
-                  : "border-border bg-surface-muted text-ink-muted"
+            <Icon
+              className={`h-3.5 w-3.5 shrink-0 ${
+                isActive ? "text-contrast-ink" : "text-ink-muted group-hover:text-accent-text"
               }`}
-            >
-              {item.hotkey}
-            </kbd>
+            />
+            <span className="text-[12.5px] font-bold tracking-[-0.01em] sm:hidden">
+              {item.shortTitle}
+            </span>
+            <span className="hidden text-[13px] font-bold tracking-[-0.01em] sm:inline">
+              {item.title}
+            </span>
           </button>
         );
       })}

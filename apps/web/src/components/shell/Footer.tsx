@@ -36,23 +36,33 @@ export function Footer() {
           </p>
           <ul className="space-y-1.5 font-medium">
             <li>
+              <Link href="/markets" className={linkCls}>
+                Live prediction markets
+              </Link>
+            </li>
+            <li>
               <Link href="/rooms" className={linkCls}>
                 Market Rooms (Community)
               </Link>
             </li>
             <li>
-              <Link href="/" className={linkCls}>
-                Protected bets &amp; options
+              <Link href="/trade" className={linkCls}>
+                Protected bets &amp; 10x options
               </Link>
             </li>
             <li>
               <Link href="/perps" className={linkCls}>
-                Perpetuals (up to 5x)
+                Event perpetuals (up to 5x)
               </Link>
             </li>
             <li>
               <Link href="/earn" className={linkCls}>
                 Sell options &amp; liquidity pools
+              </Link>
+            </li>
+            <li>
+              <Link href="/portfolio" className={linkCls}>
+                Portfolio &amp; positions
               </Link>
             </li>
             <li>
