@@ -277,6 +277,39 @@ CREATE TABLE IF NOT EXISTS ai_room_digests (
   expires_at       TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ai_digest_room ON ai_room_digests(room_id, generated_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rooms_primary_market_cluster
+  ON rooms(cluster, primary_market_pda) WHERE primary_market_pda IS NOT NULL AND is_flagship = FALSE;
+CREATE INDEX IF NOT EXISTS idx_rooms_created_by ON rooms(created_by);
+CREATE INDEX IF NOT EXISTS idx_room_markets_pinned_by ON room_markets(pinned_by);
+CREATE INDEX IF NOT EXISTS idx_room_members_wallet ON room_members(wallet_pubkey);
+CREATE INDEX IF NOT EXISTS idx_posts_parent ON posts(parent_post_id);
+CREATE INDEX IF NOT EXISTS idx_posts_moderated_by ON posts(moderated_by);
+CREATE INDEX IF NOT EXISTS idx_post_reports_reporter ON post_reports(reporter_wallet);
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE siws_nonces ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE room_markets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE room_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE post_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE verified_trades ENABLE ROW LEVEL SECURITY;
+ALTER TABLE leaderboard_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_room_digests ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON TABLE
+      users, siws_nonces, rooms, room_markets, room_members,
+      posts, post_reports, verified_trades, leaderboard_snapshots, ai_room_digests
+    FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON TABLE
+      users, siws_nonces, rooms, room_markets, room_members,
+      posts, post_reports, verified_trades, leaderboard_snapshots, ai_room_digests
+    FROM authenticated;
+  END IF;
+END $$;
 `;
 
 // ============================================================================
