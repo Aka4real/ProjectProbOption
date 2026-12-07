@@ -7,8 +7,19 @@ import { useApp } from "../capabilities/AppContext";
 import { useRoomsAuth } from "../rooms/RoomsAuthContext";
 import { friendlyAuthError } from "../../lib/auth/account";
 
+import { AUTH_NEXT_COOKIE } from "../../lib/auth/safe-redirect";
+
+function callbackBaseUrl(): string {
+  return `${window.location.origin}/auth/callback`;
+}
+
 function callbackUrl(next: string): string {
-  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+  return `${callbackBaseUrl()}?next=${encodeURIComponent(next)}`;
+}
+
+function rememberNextCookie(next: string): void {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${AUTH_NEXT_COOKIE}=${encodeURIComponent(next)}; Path=/; Max-Age=600; SameSite=Lax${secure}`;
 }
 
 /** Thin wrappers over Supabase Auth that normalise errors for the forms. */
@@ -79,9 +90,11 @@ export function useAuthActions(next: string) {
   const signInWithGoogle = () =>
     run("google", async () => {
       if (!supabase) throw new Error("Accounts are not configured.");
+      // Keep redirectTo query-free so exact `/auth/callback` entries in Supabase URL Configuration match too.
+      rememberNextCookie(next);
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: callbackUrl(next) },
+        options: { redirectTo: callbackBaseUrl() },
       });
       if (err) throw err;
       return true;

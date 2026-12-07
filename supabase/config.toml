@@ -6,9 +6,9 @@ project_id = "ucphmjgbztajeltvdnto"
 enabled = true
 site_url = "https://project-prob-option.vercel.app"
 additional_redirect_urls = [
-  "http://localhost:3000/auth/callback",
-  "https://project-prob-option.vercel.app/auth/callback",
-  "https://*.vercel.app/auth/callback",
+  "http://localhost:3000/**",
+  "https://project-prob-option.vercel.app/**",
+  "https://project-prob-option-*.vercel.app/**",
 ]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true

@@ -33,7 +33,13 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
 
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
+  // If Supabase ever redirects PKCE `?code=` to the root Site URL instead of /auth/callback, hand off to /auth/callback.
+  if (pathname === "/" && request.method === "GET" && (searchParams.has("code") || searchParams.has("error"))) {
+    const cb = request.nextUrl.clone();
+    cb.pathname = "/auth/callback";
+    return NextResponse.redirect(cb);
+  }
   if (signedIn && SIGNED_IN_REDIRECTS.has(pathname) && request.method === "GET") {
     const url = request.nextUrl.clone();
     url.pathname = "/home";

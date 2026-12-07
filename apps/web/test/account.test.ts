@@ -8,7 +8,7 @@ import {
   isValidHandle,
   rowToProfile,
 } from "../src/lib/auth/account";
-import { safeNextPath } from "../src/lib/auth/safe-redirect";
+import { resolveRequestOrigin, safeNextPath } from "../src/lib/auth/safe-redirect";
 
 describe("account domain", () => {
   it("validates handles like the DB constraint", () => {
@@ -41,6 +41,16 @@ describe("account domain", () => {
     expect(safeNextPath("https://evil.com")).toBe("/home");
     expect(safeNextPath("/\\evil.com")).toBe("/home");
     expect(safeNextPath(null)).toBe("/home");
+  });
+
+  it("resolves forwarded origin safely in production", () => {
+    const h = new Headers({ "x-forwarded-host": "project-prob-option.vercel.app", "x-forwarded-proto": "https" });
+    expect(resolveRequestOrigin("http://localhost:3000/auth/callback", h, true)).toBe("http://localhost:3000");
+    expect(resolveRequestOrigin("http://localhost:3000/auth/callback", h, false)).toBe("https://project-prob-option.vercel.app");
+    const spoofed = new Headers({ "x-forwarded-host": "evil.com", host: "project-prob-option.vercel.app" });
+    expect(resolveRequestOrigin("https://project-prob-option.vercel.app/auth/callback", spoofed, false)).toBe(
+      "https://project-prob-option.vercel.app",
+    );
   });
 
   it("maps a profile row and invalidates stale risk versions", () => {
