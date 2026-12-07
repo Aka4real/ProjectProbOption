@@ -534,7 +534,7 @@ export function OptionsTicket({
         }`}
       >
         {!activePubkey
-          ? "Connect wallet"
+          ? "Connect wallet to trade"
           : capabilities.isPaused
             ? "New Orders Paused"
             : isQuoteStale

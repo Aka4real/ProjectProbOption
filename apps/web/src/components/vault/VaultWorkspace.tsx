@@ -30,6 +30,7 @@ import {
   getShortMarketTicker,
 } from "../ui/MarketVisuals";
 import { Badge } from "../ui/Primitives";
+import { useAccount } from "../../features/account/AccountContext";
 import { useApp } from "../../features/capabilities/AppContext";
 import type { PositionView } from "../../features/capabilities/types";
 import {
@@ -71,6 +72,7 @@ export function VaultWorkspace() {
     setSelectedMarketId,
   } = useApp();
 
+  const { configured: accountsEnabled, loading: accountLoading, user: accountUser } = useAccount();
   const [deskTab, setDeskTab] = useState<"positions" | "lp" | "activity" | "solvency">("positions");
   const [exerciseTarget, setExerciseTarget] = useState<PositionView | null>(null);
   const { busySeriesPda, lifecycle, executeTakeProfit } = useTakeProfitAction();
@@ -276,6 +278,47 @@ export function VaultWorkspace() {
           </div>
         ) : null}
       </div>
+
+      {!activePubkey && accountsEnabled && !accountLoading ? (
+        <div className="editorial-card flex flex-col items-start justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-[14px] font-semibold text-ink">
+              {accountUser ? "Connect a wallet to see your positions" : "Sign in to access your portfolio"}
+            </p>
+            <p className="mt-0.5 text-[13px] text-ink-secondary">
+              {accountUser
+                ? "Your account is active. Connect a Solana wallet (or the Testnet Practice Wallet) to trade and track live positions."
+                : "Create an account to save your profile and link a wallet, or connect a wallet directly to trade."}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {accountUser ? (
+              <button
+                type="button"
+                onClick={() => setWalletModalOpen(true)}
+                className="btn-electric inline-flex h-10 items-center rounded-xl px-4 text-[13px] font-semibold"
+              >
+                Connect wallet
+              </button>
+            ) : (
+              <>
+                <Link
+                  href="/login?next=/vault"
+                  className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-[13px] font-semibold text-ink hover:border-border-strong"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/signup?next=/vault"
+                  className="btn-electric inline-flex h-10 items-center rounded-xl px-4 text-[13px] font-semibold"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {/* 2. CORE WORKSPACE: CONNECTED RISK LEDGER OR DISCONNECTED LIVE RISK & FLOOR SIMULATOR */}
       {activePubkey ? (

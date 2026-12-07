@@ -512,7 +512,7 @@ export function ProtectedBetTicket({
         className="btn-electric flex h-[52px] w-full items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
       >
         {!activePubkey
-          ? "Connect wallet"
+          ? "Connect wallet to trade"
           : capabilities.isPaused
             ? "New Orders Paused"
             : isQuoteStale

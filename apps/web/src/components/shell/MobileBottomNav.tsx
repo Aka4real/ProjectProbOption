@@ -22,7 +22,7 @@ export function MobileBottomNav({
   const { positions, perpPositions } = useApp();
   const totalOpenPositions = positions.length + perpPositions.length;
 
-  const isHome = pathname === "/";
+  const isHome = pathname === "/home";
   const isMarkets = pathname === "/markets";
   const isTrade = pathname === "/trade" || pathname === "/perps";
   const isVault = pathname === "/vault" || pathname === "/portfolio";
@@ -53,7 +53,7 @@ export function MobileBottomNav({
         >
           <Link
             id="mobile-nav-home"
-            href="/"
+            href="/home"
             aria-current={isHome && !navDrawerOpen ? "page" : undefined}
             className={tabClass(isHome && !navDrawerOpen)}
           >

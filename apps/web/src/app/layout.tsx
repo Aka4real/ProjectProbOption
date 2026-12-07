@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppShell } from "../components/shell/AppShell";
+import { AccountProvider } from "../features/account/AccountContext";
 import { AppProvider } from "../features/capabilities/AppContext";
 import { RoomsAuthProvider } from "../features/rooms/RoomsAuthContext";
 import { ThemeProvider } from "../features/theme/ThemeContext";
@@ -64,7 +65,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <AppProvider>
             <RoomsAuthProvider>
-              <AppShell>{children}</AppShell>
+              <AccountProvider>
+                <AppShell>{children}</AppShell>
+              </AccountProvider>
             </RoomsAuthProvider>
           </AppProvider>
         </ThemeProvider>

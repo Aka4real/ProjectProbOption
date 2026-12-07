@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
+import { AccountPanel } from "./AccountMenu";
 import {
   type AccentTone,
   type DarkSurfaceMode,
@@ -105,10 +106,10 @@ export function SideNavDrawer({
   }> = [
     {
       id: "drawer-home",
-      href: "/",
+      href: "/home",
       label: "Overview & Live",
       icon: Home,
-      activeMatch: pathname === "/",
+      activeMatch: pathname === "/home",
     },
     {
       id: "drawer-markets",
@@ -261,6 +262,7 @@ export function SideNavDrawer({
 
         {/* Scrollable Body: Navigation + Appearance Controls */}
         <div className="flex-1 space-y-5 overflow-y-auto px-3 py-3.5">
+          <AccountPanel onNavigate={onClose} />
           {/* Primary & Strategy Navigation */}
           <nav aria-label="All tools and views" className="space-y-1">
             {navItems.map((item) => {

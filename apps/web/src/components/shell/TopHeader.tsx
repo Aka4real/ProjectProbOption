@@ -15,13 +15,14 @@ import {
 } from "lucide-react";
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
+import { AccountMenu } from "./AccountMenu";
 
 const DESKTOP_NAV_ITEMS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/markets", label: "Markets", icon: BarChart3 },
-  { href: "/trade", label: "Trade", icon: ArrowLeftRight },
-  { href: "/rooms", label: "Rooms", icon: MessagesSquare },
-  { href: "/vault", label: "Vault", icon: Vault },
+  { href: "/home", label: "Home", icon: Home, tour: "nav-home" },
+  { href: "/markets", label: "Markets", icon: BarChart3, tour: "nav-markets" },
+  { href: "/trade", label: "Trade", icon: ArrowLeftRight, tour: "nav-trade" },
+  { href: "/rooms", label: "Rooms", icon: MessagesSquare, tour: "nav-rooms" },
+  { href: "/vault", label: "Vault", icon: Vault, tour: "nav-vault" },
 ];
 
 export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) {
@@ -69,6 +70,7 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
           <button
             type="button"
             id="mobile-header-wallet-button"
+            data-tour="wallet-mobile"
             onClick={() => setWalletModalOpen(true)}
             aria-label={activePubkey ? "Manage wallet" : "Connect wallet"}
             className={`relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full transition-all ${
@@ -91,7 +93,7 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
         </div>
 
         {/* DESKTOP HEADER: Menu Drawer Button + Brand + Primary Nav + Search + Network + Wallet */}
-        <div className="hidden min-w-0 items-center gap-4 md:flex">
+        <div className="hidden min-w-0 items-center gap-2.5 lg:gap-3.5 md:flex">
           <button
             type="button"
             id="desktop-header-menu-btn"
@@ -104,8 +106,8 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
           </button>
 
           <Link
-            href="/"
-            className="group flex shrink-0 items-center gap-2.5 text-[17px] font-bold tracking-[-0.025em] text-ink"
+            href="/home"
+            className="group flex shrink-0 items-center gap-2 text-[16.5px] font-bold tracking-[-0.025em] text-ink"
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-[var(--shadow-accent)] transition-transform group-hover:scale-[1.04]">
               <svg
@@ -127,13 +129,13 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
 
           <nav
             aria-label="Primary navigation"
-            className="flex items-center gap-1 rounded-full border border-border bg-surface/90 p-1"
+            className="flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface/90 p-1"
           >
             {DESKTOP_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === "/"
-                  ? pathname === "/"
+                item.href === "/home"
+                  ? pathname === "/home"
                   : item.href === "/trade"
                     ? pathname === "/trade" || pathname === "/perps"
                     : item.href === "/vault"
@@ -143,7 +145,8 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition-all ${
+                  data-tour={item.tour}
+                  className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition-all lg:px-3 ${
                     active
                       ? "bg-surface-elevated text-ink shadow-2xs"
                       : "text-ink-secondary hover:text-ink"
@@ -168,12 +171,13 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
           <button
             type="button"
             onClick={() => openMarketSelector("browse")}
-            className="hidden min-h-[36px] items-center gap-2 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink xl:inline-flex"
-            title="Search or Add Markets (⌘K)"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-ink-secondary transition-colors hover:border-border-strong hover:text-ink 2xl:w-auto 2xl:gap-2 2xl:px-3"
+            title={`Search ${markets.length} pools (⌘K)`}
+            aria-label="Search markets"
           >
             <Search className="h-3.5 w-3.5 text-ink-muted" />
-            <span>Search {markets.length} pools</span>
-            <kbd className="rounded-md border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted">
+            <span className="hidden text-[12px] font-medium 2xl:inline">Search {markets.length} pools</span>
+            <kbd className="hidden rounded-md border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted 2xl:inline">
               ⌘K
             </kbd>
           </button>
@@ -208,10 +212,13 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
             </button>
           </div>
 
+          <AccountMenu />
+
           {/* Wallet Button */}
           <button
             type="button"
             id="header-wallet-button"
+            data-tour="wallet"
             onClick={() => setWalletModalOpen(true)}
             className={`inline-flex min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-all ${
               activePubkey

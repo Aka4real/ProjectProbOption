@@ -94,7 +94,7 @@ export default function RoomsHubPage() {
             </Link>
           ) : null}
           <Link
-            href="/"
+            href="/home"
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-[12.5px] font-semibold text-ink-secondary hover:border-border-strong hover:text-ink"
           >
             <ShieldCheck className="h-4 w-4 text-accent-text" />

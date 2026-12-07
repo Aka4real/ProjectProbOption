@@ -1,0 +1,31 @@
+# ProbOption — Supabase project config (project-ref: ucphmjgbztajeltvdnto)
+# Apply with: supabase link --project-ref ucphmjgbztajeltvdnto && supabase config push && supabase db push
+project_id = "ucphmjgbztajeltvdnto"
+
+[auth]
+enabled = true
+site_url = "https://project-prob-option.vercel.app"
+additional_redirect_urls = [
+  "http://localhost:3000/auth/callback",
+  "https://project-prob-option.vercel.app/auth/callback",
+  "https://*.vercel.app/auth/callback",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+# Google OAuth. The secret is NEVER committed: export it in your shell before `supabase config push`.
+[auth.external.google]
+enabled = true
+client_id = "655673404108-bvu2429e9ka2o3gpc79hpu5lbhlhq8ep.apps.googleusercontent.com"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false

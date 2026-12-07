@@ -43,3 +43,8 @@ __pycache__/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Supabase CLI local state / secrets
+supabase/.temp/
+supabase/.branches/
+supabase/.env

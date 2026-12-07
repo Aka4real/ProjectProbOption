@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useAccount } from "../../features/account/AccountContext";
 import {
   CheckCircle2,
   HelpCircle,
@@ -46,6 +48,7 @@ export function RoomComposer({
 }) {
   const { activePubkey, activeWalletKind, setWalletModalOpen, pushToast } = useApp();
   const { sessionUser, signingIn, isSessionSyncedWithWallet, signInWithSolana } = useRoomsAuth();
+  const { configured: accountsEnabled, loading: accountLoading, user: accountUser } = useAccount();
 
   const [postType, setPostType] = useState<PostType>("bull");
   const [body, setBody] = useState("");
@@ -124,6 +127,22 @@ export function RoomComposer({
     return (
       <div className="rounded-2xl border border-border bg-surface-muted/60 p-4 text-center text-[13px] text-ink-secondary">
         This room is temporarily locked by a moderator. Live trading remains available.
+      </div>
+    );
+  }
+
+  // Guests (no account, no wallet session) can read rooms but need an account to post.
+  if (accountsEnabled && !accountLoading && !accountUser && !sessionUser && !activePubkey) {
+    return (
+      <div className="editorial-card flex flex-col items-start gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-[14px] font-semibold text-ink">Join the conversation</p>
+          <p className="mt-0.5 text-[13px] text-ink-secondary">Create a free account to post in this room. You can read everything without one.</p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Link href="/login?next=/rooms" className="inline-flex h-10 items-center rounded-xl border border-border px-4 text-[13px] font-semibold text-ink hover:border-border-strong">Log in</Link>
+          <Link href="/signup?next=/rooms" className="btn-electric inline-flex h-10 items-center rounded-xl px-4 text-[13px] font-semibold">Sign up</Link>
+        </div>
       </div>
     );
   }
