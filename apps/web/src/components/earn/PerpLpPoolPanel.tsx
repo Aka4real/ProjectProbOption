@@ -23,7 +23,7 @@ export function PerpLpPoolPanel() {
     balances,
     perpMarkets,
     perpProgramExecutable,
-    setWalletModalOpen,
+    ensureSignerWallet,
     depositPerpLp,
     withdrawPerpLp,
     deployPerpMarketWithLp,
@@ -64,10 +64,7 @@ export function PerpLpPoolPanel() {
   const numAmt = Math.max(0, Number(amountStr) || 0);
 
   const handleSubmit = async () => {
-    if (!activePubkey) {
-      setWalletModalOpen(true);
-      return;
-    }
+    if (!ensureSignerWallet() || !activePubkey) return;
     if (numAmt <= 0) return;
     try {
       if (!activeMarket.deployedOnChain) {

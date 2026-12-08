@@ -263,7 +263,9 @@ export function VaultWorkspace() {
               <Wallet className="h-3.5 w-3.5 text-accent-text" />
               {activeWalletKind === "burner"
                 ? "Demo Wallet"
-                : truncatePubkey(activePubkey.toBase58(), 4)}
+                : activeWalletKind === "saved"
+                  ? `Saved · ${truncatePubkey(activePubkey.toBase58(), 4)}`
+                  : truncatePubkey(activePubkey.toBase58(), 4)}
             </button>
             {capabilities.isDevnetSandbox ? (
               <button

@@ -31,6 +31,10 @@ export interface ProfilePatch {
   tourCompleted?: boolean;
   riskAcknowledgedVersion?: string;
   attestations?: Record<string, boolean>;
+  mainnetWallet?: string | null;
+  mainnetWalletAdapter?: string | null;
+  testnetWallet?: string | null;
+  testnetWalletAdapter?: string | null;
 }
 
 export interface AccountContextValue {
@@ -73,6 +77,10 @@ function toRow(patch: ProfilePatch): Record<string, unknown> {
     out.risk_ack_version = patch.riskAcknowledgedVersion;
   }
   if (patch.attestations) out.attestations = { ...patch.attestations, at: new Date().toISOString() };
+  if (patch.mainnetWallet !== undefined) out.mainnet_wallet = patch.mainnetWallet;
+  if (patch.mainnetWalletAdapter !== undefined) out.mainnet_wallet_adapter = patch.mainnetWalletAdapter;
+  if (patch.testnetWallet !== undefined) out.testnet_wallet = patch.testnetWallet;
+  if (patch.testnetWalletAdapter !== undefined) out.testnet_wallet_adapter = patch.testnetWalletAdapter;
   return out;
 }
 
@@ -165,7 +173,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         .single();
       if (error || !data) {
         if (error?.code === "23505") throw new Error("That handle is already taken.");
-        if (error?.code === "23514") throw new Error("Handle must be 3–24 letters, numbers, or underscores.");
+        if (error?.code === "23514") {
+          if (/wallet/i.test(error.message ?? "")) {
+            throw new Error("Enter a valid Solana wallet address.");
+          }
+          throw new Error("Handle must be 3–24 letters, numbers, or underscores.");
+        }
         throw new Error(error?.message ?? "Couldn't save your profile.");
       }
       const next = rowToProfile(data as ProfileRow, user.email ?? null);

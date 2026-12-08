@@ -38,7 +38,7 @@ export function SpotSwapTicket({
     sdk,
     activePubkey,
     balances,
-    setWalletModalOpen,
+    ensureSignerWallet,
     executeInstructionsDirect,
     pushToast,
   } = useApp();
@@ -187,10 +187,7 @@ export function SpotSwapTicket({
   }, [action, amountNum, amountStr, balances, market.expired, market.resolved, maxNotional, outcome, outcomeBalances]);
 
   const handleSubmit = async () => {
-    if (!activePubkey) {
-      setWalletModalOpen(true);
-      return;
-    }
+    if (!ensureSignerWallet() || !activePubkey) return;
     if (validationError || amountRaw <= 0) return;
 
     try {

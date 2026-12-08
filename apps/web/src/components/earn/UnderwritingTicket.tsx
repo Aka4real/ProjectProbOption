@@ -26,7 +26,7 @@ export function UnderwritingTicket() {
     selectedMarketId,
     setSelectedMarketId,
     isQuoteStale,
-    setWalletModalOpen,
+    ensureSignerWallet,
     executeSignedV0Base64,
     executeInstructionsDirect,
     pushToast,
@@ -147,10 +147,7 @@ export function UnderwritingTicket() {
     !isBusy;
 
   const handleSubmit = async () => {
-    if (!activePubkey) {
-      setWalletModalOpen(true);
-      return;
-    }
+    if (!ensureSignerWallet() || !activePubkey) return;
     if (!activeMarket || !selectedSeries || !preview || !canExecute) return;
 
     const qtyRaw = BigInt(Math.max(1, Math.floor(qty * 1_000_000)));

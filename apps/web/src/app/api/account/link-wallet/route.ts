@@ -31,9 +31,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const networkField = wallet.cluster === "mainnet-beta" ? "mainnet_wallet" : "testnet_wallet";
   const { error } = await admin
     .from("profiles")
-    .update({ linked_wallet: wallet.walletPubkey, linked_wallet_at: new Date().toISOString() })
+    .update({
+      linked_wallet: wallet.walletPubkey,
+      linked_wallet_at: new Date().toISOString(),
+      [networkField]: wallet.walletPubkey,
+    })
     .eq("id", userId);
   if (error) {
     const taken = error.code === "23505";

@@ -1,4 +1,6 @@
 /** Shared account / onboarding domain model (client + server safe, no I/O). */
+import { PublicKey } from "@solana/web3.js";
+import type { NetworkMode } from "../constants";
 
 export const RISK_ACK_VERSION = "2026-12-v1";
 
@@ -53,6 +55,10 @@ export interface AccountProfile {
   tourCompleted: boolean;
   riskAcknowledged: boolean;
   linkedWallet: string | null;
+  mainnetWallet: string | null;
+  mainnetWalletAdapter: string | null;
+  testnetWallet: string | null;
+  testnetWalletAdapter: string | null;
 }
 
 export interface ProfileRow {
@@ -68,10 +74,14 @@ export interface ProfileRow {
   risk_acknowledged_at: string | null;
   risk_ack_version: string | null;
   linked_wallet: string | null;
+  mainnet_wallet?: string | null;
+  mainnet_wallet_adapter?: string | null;
+  testnet_wallet?: string | null;
+  testnet_wallet_adapter?: string | null;
 }
 
 export const PROFILE_COLUMNS =
-  "id,handle,display_name,avatar_url,experience_level,interests,onboarding_step,onboarding_completed_at,tour_completed_at,risk_acknowledged_at,risk_ack_version,linked_wallet";
+  "id,handle,display_name,avatar_url,experience_level,interests,onboarding_step,onboarding_completed_at,tour_completed_at,risk_acknowledged_at,risk_ack_version,linked_wallet,mainnet_wallet,mainnet_wallet_adapter,testnet_wallet,testnet_wallet_adapter";
 
 export function rowToProfile(row: ProfileRow, email: string | null): AccountProfile {
   const level = EXPERIENCE_LEVELS.find((l) => l.id === row.experience_level)?.id ?? null;
@@ -88,7 +98,37 @@ export function rowToProfile(row: ProfileRow, email: string | null): AccountProf
     tourCompleted: Boolean(row.tour_completed_at),
     riskAcknowledged: Boolean(row.risk_acknowledged_at) && row.risk_ack_version === RISK_ACK_VERSION,
     linkedWallet: row.linked_wallet,
+    mainnetWallet: row.mainnet_wallet ?? null,
+    mainnetWalletAdapter: row.mainnet_wallet_adapter ?? null,
+    testnetWallet: row.testnet_wallet ?? null,
+    testnetWalletAdapter: row.testnet_wallet_adapter ?? null,
   };
+}
+
+const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+/** Validates and canonicalizes a base58 Solana public key string; returns null if invalid. */
+export function normalizeSolanaAddress(value: string): string | null {
+  const trimmed = value.trim();
+  if (!SOLANA_ADDRESS_RE.test(trimmed)) return null;
+  try {
+    return new PublicKey(trimmed).toBase58();
+  } catch {
+    return null;
+  }
+}
+
+export function getSavedWalletForNetwork(
+  profile:
+    | Pick<AccountProfile, "mainnetWallet" | "mainnetWalletAdapter" | "testnetWallet" | "testnetWalletAdapter">
+    | null
+    | undefined,
+  network: NetworkMode,
+): { address: string | null; adapter: string | null } {
+  if (!profile) return { address: null, adapter: null };
+  return network === "mainnet"
+    ? { address: profile.mainnetWallet, adapter: profile.mainnetWalletAdapter }
+    : { address: profile.testnetWallet, adapter: profile.testnetWalletAdapter };
 }
 
 const HANDLE_RE = /^[a-zA-Z0-9_]{3,24}$/;

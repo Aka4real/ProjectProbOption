@@ -31,6 +31,16 @@ const DEFAULT_KEY = "pm-amm-burner";
 
 // ---- storage -------------------------------------------------------------
 
+export function loadBurnerIfExists(storageKey = DEFAULT_KEY): Keypair | null {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (!saved) return null;
+    return Keypair.fromSecretKey(bs58.decode(saved));
+  } catch {
+    return null;
+  }
+}
+
 export function loadOrCreateBurner(storageKey = DEFAULT_KEY): Keypair {
   const saved = localStorage.getItem(storageKey);
   if (saved) {

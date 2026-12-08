@@ -43,7 +43,7 @@ export function OptionsTicket({
     balances,
     sdk,
     isQuoteStale,
-    setWalletModalOpen,
+    ensureSignerWallet,
     listMarketWithOptionChain,
     executeSignedV0Base64,
     executeInstructionsDirect,
@@ -214,10 +214,7 @@ export function OptionsTicket({
   };
 
   const handleSubmit = async () => {
-    if (!activePubkey) {
-      setWalletModalOpen(true);
-      return;
-    }
+    if (!ensureSignerWallet() || !activePubkey) return;
     if (!selectedSeries || !preview || !canExecute) return;
 
     const qtyRaw = BigInt(Math.max(1, Math.floor(preview.filled * 1_000_000)));

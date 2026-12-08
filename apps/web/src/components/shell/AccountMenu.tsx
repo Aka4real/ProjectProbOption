@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CircleHelp, LogOut, Route, UserRound } from "lucide-react";
+import { CircleHelp, LogOut, Route, UserRound, Wallet } from "lucide-react";
 import { useAccount } from "../../features/account/AccountContext";
+import { useApp } from "../../features/capabilities/AppContext";
 
 function initials(name: string | null, email: string | null): string {
   const src = (name || email || "?").trim();
@@ -14,6 +15,7 @@ function initials(name: string | null, email: string | null): string {
 /** Desktop header: help (replay tour) + login/signup or account dropdown. */
 export function AccountMenu() {
   const { configured, loading, user, profile, signOut, startTour } = useAccount();
+  const { setWalletModalOpen } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -73,6 +75,7 @@ export function AccountMenu() {
               {profile && !profile.onboardingCompleted ? (
                 <MenuLink href="/onboarding" onClick={() => setOpen(false)} icon={<UserRound className="h-4 w-4" />}>Finish account setup</MenuLink>
               ) : null}
+              <MenuButton icon={<Wallet className="h-4 w-4" />} onClick={() => { setOpen(false); setWalletModalOpen(true); }}>Saved wallets</MenuButton>
               <MenuButton icon={<Route className="h-4 w-4" />} onClick={() => { setOpen(false); startTour(); }}>Replay app tour</MenuButton>
               <MenuButton icon={<LogOut className="h-4 w-4" />} onClick={() => { setOpen(false); void signOut(); }}>Log out</MenuButton>
             </div>
@@ -106,6 +109,7 @@ function MenuButton({ icon, children, onClick }: { icon: React.ReactNode; childr
 /** Mobile/side drawer account block. */
 export function AccountPanel({ onNavigate }: { onNavigate: () => void }) {
   const { configured, loading, user, profile, signOut, startTour } = useAccount();
+  const { setWalletModalOpen } = useApp();
   if (!configured || loading) return null;
 
   return (
@@ -119,7 +123,18 @@ export function AccountPanel({ onNavigate }: { onNavigate: () => void }) {
               Finish account setup
             </Link>
           ) : null}
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate();
+              setWalletModalOpen(true);
+            }}
+            className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-border text-[12.5px] font-semibold text-ink hover:border-border-strong"
+          >
+            <Wallet className="h-3.5 w-3.5 text-accent-text" />
+            Saved wallets
+          </button>
+          <div className="mt-2 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { onNavigate(); startTour(); }} className="h-9 rounded-xl border border-border text-[12.5px] font-semibold text-ink-secondary hover:text-ink">App tour</button>
             <button type="button" onClick={() => { onNavigate(); void signOut(); }} className="h-9 rounded-xl border border-border text-[12.5px] font-semibold text-ink-secondary hover:text-ink">Log out</button>
           </div>

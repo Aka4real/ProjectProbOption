@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, CheckCircle2, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import { BrandMark } from "../../components/brand/BrandMark";
 import { FormAlert, NotConfiguredNotice, PrimaryButton, TextField } from "../../components/auth/AuthUI";
+import { SavedNetworkWallets } from "../../components/shell/SavedNetworkWallets";
 import { ONBOARDING_SKIP_KEY, useAccount } from "../../features/account/AccountContext";
 import { useApp } from "../../features/capabilities/AppContext";
 import { useRoomsAuth } from "../../features/rooms/RoomsAuthContext";
@@ -14,6 +15,7 @@ import {
   INTEREST_OPTIONS,
   RISK_ACK_VERSION,
   allAttested,
+  getSavedWalletForNetwork,
   isValidHandle,
   type RiskAttestations,
 } from "../../lib/auth/account";
@@ -24,7 +26,7 @@ const STEPS = ["Profile", "Risk", "Wallet", "Ready"] as const;
 export function OnboardingFlow() {
   const router = useRouter();
   const { configured, loading, user, profile, profileError, saveProfile, refreshProfile, startTour } = useAccount();
-  const { activePubkey, activeWalletKind, network, setWalletModalOpen } = useApp();
+  const { activePubkey, activeWalletKind, network, setWalletModalOpen, saveNetworkWallet } = useApp();
   const { signInWithSolana, signingIn } = useRoomsAuth();
 
   const [step, setStep] = useState(0);
@@ -137,6 +139,19 @@ export function OnboardingFlow() {
   }
 
   const isRealWallet = Boolean(activePubkey) && activeWalletKind === "adapter";
+  const hasAnySavedWallet = Boolean(
+    activePubkey || profile?.mainnetWallet || profile?.testnetWallet,
+  );
+
+  const continueFromWalletStep = async () => {
+    if (activePubkey && activeWalletKind !== "saved") {
+      const saved = getSavedWalletForNetwork(profile, network);
+      if (saved.address !== activePubkey.toBase58()) {
+        await saveNetworkWallet(network, activePubkey.toBase58()).catch(() => {});
+      }
+    }
+    await go({}, 3);
+  };
 
   return (
     <Frame step={step} onExit={step === 1 ? undefined : exitForNow}>
@@ -209,14 +224,20 @@ export function OnboardingFlow() {
       {step === 2 && (
         <section aria-labelledby="ob-title">
           <h1 id="ob-title" className="font-serif text-[36px] leading-[1.05] tracking-[-0.02em]">Connect a wallet <span className="text-ink-muted">(optional)</span></h1>
-          <p className="mt-3 text-[14.5px] leading-6 text-ink-secondary">You can explore markets and join rooms without one. A Solana wallet is <strong className="font-semibold text-ink">required to place a trade</strong> — your funds stay in your wallet, never with us.</p>
+          <p className="mt-3 text-[14.5px] leading-6 text-ink-secondary">You can explore markets and join rooms without one. Save your Mainnet and/or Testnet wallet address below so it follows your account across devices — your funds always stay in your wallet.</p>
           <div className="editorial-card mt-6 rounded-2xl p-4">
             {activePubkey ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-call-soft text-call"><CheckCircle2 className="h-5 w-5" /></span>
                   <div>
-                    <p className="text-[14px] font-semibold">{activeWalletKind === "burner" ? "Practice Wallet active" : "Wallet connected"}</p>
+                    <p className="text-[14px] font-semibold">
+                      {activeWalletKind === "burner"
+                        ? "Practice Wallet active"
+                        : activeWalletKind === "saved"
+                          ? "Wallet address saved"
+                          : "Wallet connected"}
+                    </p>
                     <p className="font-mono text-[12px] tabular-nums text-ink-secondary">{truncatePubkey(activePubkey.toBase58(), 5)}</p>
                   </div>
                 </div>
@@ -232,16 +253,19 @@ export function OnboardingFlow() {
               </div>
             )}
           </div>
-          {isRealWallet && !profile?.linkedWallet ? (
+          <div className="mt-4">
+            <SavedNetworkWallets />
+          </div>
+          {isRealWallet && profile?.linkedWallet !== activePubkey?.toBase58() ? (
             <button type="button" onClick={() => void linkWallet()} disabled={signingIn} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-accent-text hover:underline disabled:opacity-60">
               {signingIn ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Verify &amp; link this wallet to my account
             </button>
           ) : null}
-          {profile?.linkedWallet ? <p className="mt-3 text-[12.5px] text-call">Linked: <span className="font-mono">{truncatePubkey(profile.linkedWallet, 5)}</span></p> : null}
+          {profile?.linkedWallet ? <p className="mt-3 text-[12.5px] text-call">Verified link: <span className="font-mono">{truncatePubkey(profile.linkedWallet, 5)}</span></p> : null}
           {linkMsg ? <div className="mt-3"><FormAlert tone={linkMsg.tone}>{linkMsg.text}</FormAlert></div> : null}
           {network === "mainnet" && activeWalletKind === "burner" ? <div className="mt-3"><FormAlert tone="info">The Practice Wallet only works on Testnet. Mainnet trading needs a real wallet.</FormAlert></div> : null}
           <Actions>
-            <PrimaryButton type="button" loading={busy} onClick={() => go({}, 3)}>{activePubkey ? "Continue" : "Continue without a wallet"}</PrimaryButton>
+            <PrimaryButton type="button" loading={busy} onClick={() => void continueFromWalletStep()}>{hasAnySavedWallet ? "Continue" : "Continue without a wallet"}</PrimaryButton>
             <BackButton onClick={() => setStep(1)} />
           </Actions>
         </section>
@@ -254,7 +278,7 @@ export function OnboardingFlow() {
           <ul className="mt-6 space-y-2.5 text-[13.5px]">
             <Row ok text="Account created" />
             <Row ok text="Risk acknowledgement recorded" />
-            <Row ok={Boolean(activePubkey)} text={activePubkey ? "Wallet connected — you can trade" : "No wallet yet — connect one from the header when you want to trade"} />
+            <Row ok={hasAnySavedWallet} text={hasAnySavedWallet ? "Wallet saved to your account" : "No wallet yet — connect or add one from the header anytime"} />
           </ul>
           <Actions>
             <PrimaryButton type="button" loading={busy} onClick={() => void finish(true)}>Take the quick tour</PrimaryButton>

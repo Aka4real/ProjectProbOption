@@ -40,7 +40,7 @@ export function PerpOrderTicket({
     activePubkey,
     balances,
     perpProgramExecutable,
-    setWalletModalOpen,
+    ensureSignerWallet,
     openPerpPosition,
     deployPerpMarketWithLp,
   } = useApp();
@@ -145,10 +145,7 @@ export function PerpOrderTicket({
     !insufficientUsdc;
 
   const handleOpen = async () => {
-    if (!activePubkey) {
-      setWalletModalOpen(true);
-      return;
-    }
+    if (!ensureSignerWallet() || !activePubkey) return;
     if (!canSubmit) return;
     try {
       await openPerpPosition({

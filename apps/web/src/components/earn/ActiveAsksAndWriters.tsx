@@ -21,6 +21,7 @@ export function ActiveAsksAndWriters() {
     activePubkey,
     sdk,
     markets,
+    ensureSignerWallet,
     executeSignedV0Base64,
     executeInstructionsDirect,
     pushToast,
@@ -98,7 +99,7 @@ export function ActiveAsksAndWriters() {
   }, [markets, walletStr]);
 
   const handleCancelAsk = async (seriesPda: string, marketPda: string, slotId: string) => {
-    if (!activePubkey) return;
+    if (!ensureSignerWallet() || !activePubkey) return;
     const key = `cancel-${seriesPda}-${slotId}`;
     setBusyKey(key);
     try {
@@ -154,7 +155,7 @@ export function ActiveAsksAndWriters() {
   };
 
   const handleSettleWriter = async (seriesPda: string, marketPda: string, writer: string) => {
-    if (!activePubkey) return;
+    if (!ensureSignerWallet() || !activePubkey) return;
     const key = `settle-${seriesPda}-${writer}`;
     setBusyKey(key);
     try {

@@ -37,7 +37,7 @@ export function ProtectedBetTicket({
     balances,
     sdk,
     isQuoteStale,
-    setWalletModalOpen,
+    ensureSignerWallet,
     listMarketWithOptionChain,
     executeSignedV0Base64,
     executeInstructionsDirect,
@@ -214,10 +214,7 @@ export function ProtectedBetTicket({
   };
 
   const handleSubmit = async () => {
-    if (!activePubkey) {
-      setWalletModalOpen(true);
-      return;
-    }
+    if (!ensureSignerWallet() || !activePubkey) return;
     if (!selectedPut || !preview || !canExecute) return;
 
     const budgetUsdcRaw = BigInt(Math.floor(budgetUsdc * 1_000_000));

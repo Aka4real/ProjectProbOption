@@ -31,6 +31,7 @@ export function HonestExerciseDrawer({
     activePubkey,
     sdk,
     isQuoteStale,
+    ensureSignerWallet,
     executeSignedV0Base64,
     executeInstructionsDirect,
     pushToast,
@@ -90,7 +91,7 @@ export function HonestExerciseDrawer({
   const blockedByStaleQuote = mode === "atomic" && isQuoteStale;
 
   const handleExercise = async () => {
-    if (!activePubkey || !validQty) return;
+    if (!ensureSignerWallet() || !activePubkey || !validQty) return;
     const qtyRaw =
       Math.abs(parsedQty - maxQty) < 0.0005
         ? BigInt(position.qtyRaw)

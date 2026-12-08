@@ -16,7 +16,7 @@ import {
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
 import { AccountMenu } from "./AccountMenu";
-import { BrandIcon } from "@/components/brand/BrandMark";
+import { BrandIcon } from "../brand/BrandMark";
 
 const DESKTOP_NAV_ITEMS = [
   { href: "/home", label: "Home", icon: Home, tour: "nav-home" },
@@ -82,7 +82,11 @@ export function TopHeader({ onOpenNavDrawer }: { onOpenNavDrawer: () => void }) 
           >
             {activePubkey ? (
               <>
-                <span className="h-2 w-2 rounded-full bg-call" />
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    activeWalletKind === "saved" ? "bg-accent" : "bg-call"
+                  }`}
+                />
                 <span className="font-mono text-[11.5px] font-semibold tabular-nums">
                   {balances ? formatUsdc(balances.usdc, 0) : "Demo"}
                 </span>

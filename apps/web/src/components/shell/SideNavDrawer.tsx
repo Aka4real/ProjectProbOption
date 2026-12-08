@@ -34,7 +34,7 @@ import {
   useTheme,
 } from "../../features/theme/ThemeContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
-import { BrandIcon } from "@/components/brand/BrandMark";
+import { BrandIcon } from "../brand/BrandMark";
 
 const ACCENT_SWATCHES: Array<{ id: AccentTone; label: string; color: string }> = [
   { id: "blue", label: "Electric Blue", color: "#2F6BFF" },

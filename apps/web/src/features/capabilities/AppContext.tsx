@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
+import type { WalletName } from "@solana/wallet-adapter-base";
 import { AccountLayout, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import {
   type AccountInfo,
@@ -80,11 +81,15 @@ import {
   type Balances,
   ensureFunded,
   getBalances,
+  loadBurnerIfExists,
   loadOrCreateBurner,
   requestDevnetTestFunds,
   resetBurner,
 } from "../wallet/burner";
 import { SolanaWalletProvider } from "../wallet/SolanaWalletProvider";
+import { useAccount } from "../account/AccountContext";
+import { getSavedWalletForNetwork, normalizeSolanaAddress } from "../../lib/auth/account";
+import { truncatePubkey } from "../../lib/format";
 import type {
   ActivityItem,
   AppCapabilities,
@@ -101,6 +106,28 @@ import type {
 } from "./types";
 
 const BURNER_STORAGE_KEY = "prob-option-devnet-burner";
+const NETWORK_STORAGE_KEY = "prob-option-network-mode";
+type WalletPref = { kind: "adapter"; name: string } | { kind: "burner" };
+const WALLET_PREF_KEY = "prob-option-wallet-pref";
+function loadPref(network: NetworkMode): WalletPref | null {
+  try {
+    const all = JSON.parse(localStorage.getItem(WALLET_PREF_KEY) ?? "{}");
+    return all?.[network] ?? null;
+  } catch {
+    return null;
+  }
+}
+function savePref(network: NetworkMode, pref: WalletPref | null) {
+  try {
+    const all = JSON.parse(localStorage.getItem(WALLET_PREF_KEY) ?? "{}") ?? {};
+    if (pref) all[network] = pref;
+    else delete all[network];
+    localStorage.setItem(WALLET_PREF_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 
 const EMPTY_MAINNET_SCORECARD: MainnetScorecardView = {
   cluster: "mainnet-beta",
@@ -181,10 +208,11 @@ export interface AppContextValue {
   programExecutable: boolean;
   perpProgramExecutable: boolean;
 
-  // Active wallet (explicitly either connected browser wallet OR Devnet burner)
+  // Active wallet (connected browser wallet, Devnet burner, or account-saved address)
   activePubkey: PublicKey | null;
-  activeWalletKind: "none" | "adapter" | "burner";
+  activeWalletKind: "none" | "adapter" | "burner" | "saved";
   activeWalletName: string | null;
+  isNetworkWalletPaused: boolean;
   balances: Balances | null;
   burnerStatus: "idle" | "funding" | "ready" | "error";
   burnerError: string | null;
@@ -193,6 +221,14 @@ export interface AppContextValue {
   fundBurnerWallet: () => Promise<void>;
   resetBurnerWallet: () => void;
   disconnectActiveWallet: () => Promise<void>;
+  markWalletConnectIntent: (adapterName: string) => void;
+  saveNetworkWallet: (
+    targetNetwork: NetworkMode,
+    addressInput: string | null,
+    adapterName?: string | null,
+  ) => Promise<void>;
+  resumeSavedWallet: (targetNetwork?: NetworkMode) => void;
+  ensureSignerWallet: () => boolean;
   signAuthMessage: (message: string) => Promise<string>;
   setActiveRoomAttribution: (
     ctx: { roomId?: string | null; roomSlug?: string | null; referrerWallet?: string | null } | null,
@@ -339,11 +375,29 @@ function InnerAppProvider({
   children: ReactNode;
 }) {
   const walletAdapter = useWallet();
+  const {
+    user: accountUser,
+    profile: accountProfile,
+    loading: accountLoading,
+    saveProfile,
+  } = useAccount();
 
   const [burnerKeypair, setBurnerKeypair] = useState<Keypair | null>(null);
   const [burnerStatus, setBurnerStatus] = useState<"idle" | "funding" | "ready" | "error">("idle");
   const [burnerError, setBurnerError] = useState<string | null>(null);
   const [balances, setBalances] = useState<Balances | null>(null);
+  const [pausedNetworks, setPausedNetworks] = useState<Record<NetworkMode, boolean>>({
+    devnet: false,
+    mainnet: false,
+  });
+
+  const userConnectIntentRef = useRef<{
+    network: NetworkMode;
+    kind: "adapter" | "burner";
+    adapterName?: string;
+    expiresAt: number;
+  } | null>(null);
+  const prevAccountUserIdRef = useRef<string | null>(null);
 
   const [apiOnline, setApiOnline] = useState(false);
   const [programExecutable, setProgramExecutable] = useState(true);
@@ -478,20 +532,54 @@ function InnerAppProvider({
     [network, isPaused, maxNotionalUsdc],
   );
 
-  // Active wallet resolution (burner is STRICTLY Devnet-only and never auto-created silently)
-  const activeWalletKind: "none" | "adapter" | "burner" =
+  const savedWalletForNetwork = useMemo(
+    () =>
+      accountUser && accountProfile
+        ? getSavedWalletForNetwork(accountProfile, network)
+        : { address: null, adapter: null },
+    [accountProfile, accountUser, network],
+  );
+  const savedAddress = savedWalletForNetwork.address;
+  const savedAdapter = savedWalletForNetwork.adapter;
+  const isNetworkWalletPaused = pausedNetworks[network];
+
+  const adapterPubStr =
     walletAdapter.connected && walletAdapter.publicKey
+      ? walletAdapter.publicKey.toBase58()
+      : null;
+  const burnerPubStr =
+    network === "devnet" && burnerKeypair ? burnerKeypair.publicKey.toBase58() : null;
+
+  const activeUserIntent =
+    userConnectIntentRef.current &&
+    userConnectIntentRef.current.network === network &&
+    userConnectIntentRef.current.expiresAt > Date.now()
+      ? userConnectIntentRef.current
+      : null;
+
+  const adapterMatchesSaved =
+    !savedAddress || !adapterPubStr || adapterPubStr === savedAddress || Boolean(activeUserIntent);
+  const burnerMatchesSaved =
+    !savedAddress || !burnerPubStr || burnerPubStr === savedAddress || Boolean(activeUserIntent);
+
+  // Active wallet resolution (burner is STRICTLY Devnet-only and never auto-created silently)
+  const activeWalletKind: "none" | "adapter" | "burner" | "saved" =
+    walletAdapter.connected && adapterPubStr && adapterMatchesSaved
       ? "adapter"
-      : network === "devnet" && burnerKeypair
+      : network === "devnet" && burnerPubStr && burnerMatchesSaved
         ? "burner"
-        : "none";
+        : accountUser && savedAddress && !isNetworkWalletPaused
+          ? "saved"
+          : "none";
 
   const activePubkeyStr: string | null =
     activeWalletKind === "adapter"
-      ? (walletAdapter.publicKey?.toBase58() ?? null)
+      ? adapterPubStr
       : activeWalletKind === "burner"
-        ? burnerKeypair!.publicKey.toBase58()
-        : null;
+        ? burnerPubStr
+        : activeWalletKind === "saved"
+          ? savedAddress
+          : null;
 
   const activePubkey: PublicKey | null = useMemo(
     () => (activePubkeyStr ? new PublicKey(activePubkeyStr) : null),
@@ -503,7 +591,13 @@ function InnerAppProvider({
       ? walletAdapter.wallet?.adapter.name ?? "Wallet"
       : activeWalletKind === "burner"
         ? "Practice Wallet"
-        : null;
+        : activeWalletKind === "saved"
+          ? savedAdapter === "burner"
+            ? "Saved Practice Wallet"
+            : savedAdapter
+              ? `Saved (${savedAdapter})`
+              : "Saved Address"
+          : null;
 
   const pushToast = useCallback((toast: Omit<ToastMessage, "id">) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -589,6 +683,156 @@ function InnerAppProvider({
       setMaxNotionalUsdc(null);
     }
   }, [network]);
+
+  // Remember the wallet chosen per network so switching mainnet/devnet or devices never re-prompts.
+  const walletPrefPendingRef = useRef<string | null>(null);
+  const {
+    select: selectWallet,
+    connected: adapterConnected,
+    wallet: adapterWallet,
+    disconnect: disconnectAdapter,
+  } = walletAdapter;
+  const adapterName = adapterWallet?.adapter.name ?? null;
+
+  // Reset local wallet state when an account explicitly signs out (so next account doesn't inherit it)
+  useEffect(() => {
+    const nextUserId = accountUser?.id ?? null;
+    const prevUserId = prevAccountUserIdRef.current;
+    if (nextUserId !== prevUserId) {
+      setPausedNetworks({ devnet: false, mainnet: false });
+      userConnectIntentRef.current = null;
+      if (prevUserId !== null && nextUserId === null) {
+        try {
+          localStorage.removeItem(WALLET_PREF_KEY);
+        } catch {
+          /* ignore */
+        }
+        if (adapterConnected) {
+          void disconnectAdapter().catch(() => {});
+        }
+        setBurnerKeypair(null);
+        setBurnerStatus("idle");
+        setBalances(null);
+      }
+      prevAccountUserIdRef.current = nextUserId;
+    }
+  }, [accountUser?.id, adapterConnected, disconnectAdapter]);
+
+  // Restore saved wallet on mount, network change, or account profile load
+  useEffect(() => {
+    if (accountLoading) return;
+    if (accountUser && !accountProfile) return;
+    walletPrefPendingRef.current = null;
+
+    if (accountUser && accountProfile) {
+      if (isNetworkWalletPaused) return;
+      if (savedAdapter === "burner" && network === "devnet") {
+        const existing = loadBurnerIfExists(BURNER_STORAGE_KEY);
+        if (existing && (!savedAddress || existing.publicKey.toBase58() === savedAddress)) {
+          setBurnerKeypair((cur) => cur ?? existing);
+          setBurnerStatus("ready");
+        }
+        return;
+      }
+      if (savedAdapter && savedAdapter !== "burner") {
+        if (adapterName !== savedAdapter || !adapterConnected) {
+          walletPrefPendingRef.current = savedAdapter;
+          if (adapterName !== savedAdapter) selectWallet(savedAdapter as WalletName);
+        }
+        return;
+      }
+      if (savedAddress && network === "devnet") {
+        const existing = loadBurnerIfExists(BURNER_STORAGE_KEY);
+        if (existing && existing.publicKey.toBase58() === savedAddress) {
+          setBurnerKeypair((cur) => cur ?? existing);
+          setBurnerStatus("ready");
+        }
+      }
+      return;
+    }
+
+    // Guest (not signed in): restore per-network localStorage preference
+    const pref = loadPref(network);
+    if (!pref) return;
+    if (pref.kind === "adapter") {
+      if (adapterName !== pref.name || !adapterConnected) {
+        walletPrefPendingRef.current = pref.name;
+        if (adapterName !== pref.name) selectWallet(pref.name as WalletName);
+      }
+    } else if (pref.kind === "burner" && network === "devnet" && !adapterConnected) {
+      const existing = loadBurnerIfExists(BURNER_STORAGE_KEY);
+      if (existing) {
+        setBurnerKeypair((cur) => cur ?? existing);
+        setBurnerStatus("ready");
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    network,
+    accountLoading,
+    accountUser?.id,
+    accountProfile?.mainnetWallet,
+    accountProfile?.mainnetWalletAdapter,
+    accountProfile?.testnetWallet,
+    accountProfile?.testnetWalletAdapter,
+    isNetworkWalletPaused,
+  ]);
+
+  // Persist user-initiated adapter connections both locally and to Supabase profile across devices
+  useEffect(() => {
+    if (accountLoading) return;
+    const intent = userConnectIntentRef.current;
+    const hasIntent =
+      Boolean(intent) &&
+      intent!.network === network &&
+      intent!.expiresAt > Date.now();
+
+    if (hasIntent && intent!.kind === "adapter" && adapterConnected && adapterPubStr && adapterName) {
+      if (intent!.adapterName && intent!.adapterName !== adapterName) return;
+      walletPrefPendingRef.current = null;
+      savePref(network, { kind: "adapter", name: adapterName });
+      if (accountUser && accountProfile) {
+        if (savedAddress !== adapterPubStr || savedAdapter !== adapterName) {
+          const patch =
+            network === "mainnet"
+              ? { mainnetWallet: adapterPubStr, mainnetWalletAdapter: adapterName }
+              : { testnetWallet: adapterPubStr, testnetWalletAdapter: adapterName };
+          void saveProfile(patch)
+            .catch(() => {})
+            .finally(() => {
+              if (userConnectIntentRef.current === intent) {
+                userConnectIntentRef.current = null;
+              }
+            });
+          return;
+        }
+      }
+      userConnectIntentRef.current = null;
+      return;
+    }
+
+    if (!accountUser) {
+      if (adapterConnected && adapterName) {
+        if (walletPrefPendingRef.current && walletPrefPendingRef.current !== adapterName) return;
+        walletPrefPendingRef.current = null;
+        savePref(network, { kind: "adapter", name: adapterName });
+      } else if (!adapterConnected && network === "devnet" && burnerKeypair) {
+        savePref(network, { kind: "burner" });
+      }
+    }
+  }, [
+    accountLoading,
+    accountProfile,
+    accountUser,
+    adapterConnected,
+    adapterName,
+    adapterPubStr,
+    burnerKeypair,
+    network,
+    saveProfile,
+    savedAdapter,
+    savedAddress,
+  ]);
 
   const refreshBalances = useCallback(async () => {
     if (!activePubkey) {
@@ -1478,11 +1722,142 @@ function InnerAppProvider({
     [markets, selectedMarketId],
   );
 
+  const markWalletConnectIntent = useCallback(
+    (selectedAdapterName: string) => {
+      setPausedNetworks((p) => (p[network] ? { ...p, [network]: false } : p));
+      userConnectIntentRef.current = {
+        network,
+        kind: "adapter",
+        adapterName: selectedAdapterName,
+        expiresAt: Date.now() + 120_000,
+      };
+    },
+    [network],
+  );
+
+  const resumeSavedWallet = useCallback(
+    (targetNetwork?: NetworkMode) => {
+      const target = targetNetwork ?? network;
+      setPausedNetworks((p) => (p[target] ? { ...p, [target]: false } : p));
+    },
+    [network],
+  );
+
+  const saveNetworkWallet = useCallback(
+    async (
+      targetNetwork: NetworkMode,
+      addressInput: string | null,
+      adapterNameArg?: string | null,
+    ) => {
+      setPausedNetworks((p) => (p[targetNetwork] ? { ...p, [targetNetwork]: false } : p));
+      if (addressInput === null || addressInput.trim() === "") {
+        savePref(targetNetwork, null);
+        if (accountUser) {
+          await saveProfile(
+            targetNetwork === "mainnet"
+              ? { mainnetWallet: null, mainnetWalletAdapter: null }
+              : { testnetWallet: null, testnetWalletAdapter: null },
+          );
+        }
+        if (targetNetwork === network) {
+          const currentSaved = getSavedWalletForNetwork(accountProfile, network).address;
+          if (adapterConnected && adapterPubStr && currentSaved && adapterPubStr === currentSaved) {
+            await walletAdapter.disconnect().catch(() => {});
+          }
+          if (targetNetwork === "devnet" && burnerKeypair) {
+            setBurnerKeypair(null);
+            setBurnerStatus("idle");
+          }
+          setBalances(null);
+        }
+        return;
+      }
+
+      const normalized = normalizeSolanaAddress(addressInput);
+      if (!normalized) {
+        throw new Error("Enter a valid Solana wallet address.");
+      }
+
+      let finalAdapter: string | null;
+      if (adapterNameArg !== undefined) {
+        finalAdapter = adapterNameArg;
+      } else if (adapterConnected && adapterPubStr === normalized && adapterName) {
+        finalAdapter = adapterName;
+      } else if (
+        targetNetwork === "devnet" &&
+        burnerKeypair &&
+        burnerKeypair.publicKey.toBase58() === normalized
+      ) {
+        finalAdapter = "burner";
+      } else {
+        finalAdapter = null;
+      }
+
+      if (finalAdapter === "burner" && targetNetwork === "devnet") {
+        savePref("devnet", { kind: "burner" });
+      } else if (finalAdapter) {
+        savePref(targetNetwork, { kind: "adapter", name: finalAdapter });
+      } else {
+        savePref(targetNetwork, null);
+      }
+
+      if (accountUser) {
+        await saveProfile(
+          targetNetwork === "mainnet"
+            ? { mainnetWallet: normalized, mainnetWalletAdapter: finalAdapter }
+            : { testnetWallet: normalized, testnetWalletAdapter: finalAdapter },
+        );
+      }
+      if (targetNetwork === network && targetNetwork === "devnet") {
+        if (burnerKeypair && burnerKeypair.publicKey.toBase58() !== normalized) {
+          setBurnerKeypair(null);
+          setBurnerStatus("idle");
+        } else if (!burnerKeypair) {
+          const existing = loadBurnerIfExists(BURNER_STORAGE_KEY);
+          if (existing && existing.publicKey.toBase58() === normalized) {
+            setBurnerKeypair(existing);
+            setBurnerStatus("ready");
+          }
+        }
+      }
+    },
+    [
+      accountProfile,
+      accountUser,
+      adapterConnected,
+      adapterName,
+      adapterPubStr,
+      burnerKeypair,
+      network,
+      saveProfile,
+      walletAdapter,
+    ],
+  );
+
+  const ensureSignerWallet = useCallback((): boolean => {
+    if (activePubkey && activeWalletKind !== "saved") return true;
+    if (activeWalletKind === "saved" && activePubkey) {
+      pushToast({
+        tone: "info",
+        title: "Connect Wallet to Sign",
+        description: `Saved wallet ${truncatePubkey(activePubkey.toBase58(), 4)} is view-only here. Connect your wallet to sign.`,
+      });
+    }
+    setWalletModalOpen(true);
+    return false;
+  }, [activePubkey, activeWalletKind, pushToast]);
+
   // Explicit 1-tap Devnet Browser Practice Wallet activation (NEVER called silently)
   const activateBurnerWallet = useCallback(async () => {
     if (network !== "devnet") return;
     setBurnerStatus("funding");
     setBurnerError(null);
+    setPausedNetworks((p) => (p.devnet ? { ...p, devnet: false } : p));
+    userConnectIntentRef.current = {
+      network: "devnet",
+      kind: "burner",
+      expiresAt: Date.now() + 60_000,
+    };
     try {
       // Disconnect any connected browser adapter first so activeWalletKind cleanly resolves to "burner"
       if (walletAdapter.connected) {
@@ -1490,6 +1865,14 @@ function InnerAppProvider({
       }
       const kp = loadOrCreateBurner(BURNER_STORAGE_KEY);
       setBurnerKeypair(kp);
+      savePref("devnet", { kind: "burner" });
+      if (accountUser) {
+        const pub = kp.publicKey.toBase58();
+        if (savedAddress !== pub || savedAdapter !== "burner") {
+          void saveProfile({ testnetWallet: pub, testnetWalletAdapter: "burner" }).catch(() => {});
+        }
+      }
+      userConnectIntentRef.current = null;
 
       const { balances: finalBal, fund } = await ensureFunded(connection, kp.publicKey);
       setBalances(finalBal);
@@ -1530,12 +1913,13 @@ function InnerAppProvider({
         });
       }
     } catch (err) {
+      userConnectIntentRef.current = null;
       const msg = err instanceof Error ? err.message : String(err);
       setBurnerError(msg);
       setBurnerStatus("error");
       pushToast({ tone: "warning", title: "Practice Wallet Setup Failed", description: msg });
     }
-  }, [connection, network, pushToast, walletAdapter]);
+  }, [accountUser, connection, network, pushToast, saveProfile, savedAdapter, savedAddress, walletAdapter]);
 
   /**
    * Funds the currently active Devnet wallet (Practice Wallet OR connected Phantom/Solflare/Backpack)
@@ -1628,15 +2012,26 @@ function InnerAppProvider({
   }, [network, pushToast]);
 
   const disconnectActiveWallet = useCallback(async () => {
-    if (activeWalletKind === "adapter") {
-      await walletAdapter.disconnect();
-    } else if (activeWalletKind === "burner") {
-      setBurnerKeypair(null);
-      setBurnerStatus("idle");
+    savePref(network, null); // explicit disconnect forgets local auto-restore for this network
+    if (activeWalletKind === "saved" && accountUser) {
+      await saveProfile(
+        network === "mainnet"
+          ? { mainnetWallet: null, mainnetWalletAdapter: null }
+          : { testnetWallet: null, testnetWalletAdapter: null },
+      ).catch(() => {});
+      setPausedNetworks((p) => (p[network] ? { ...p, [network]: false } : p));
+    } else {
+      setPausedNetworks((p) => ({ ...p, [network]: true }));
+      if (activeWalletKind === "adapter") {
+        await walletAdapter.disconnect().catch(() => {});
+      } else if (activeWalletKind === "burner") {
+        setBurnerKeypair(null);
+        setBurnerStatus("idle");
+      }
     }
     setBurnerError(null);
     setBalances(null);
-  }, [activeWalletKind, walletAdapter]);
+  }, [accountUser, activeWalletKind, network, saveProfile, walletAdapter]);
 
   const activeRoomAttributionRef = useRef<{
     roomId?: string | null;
@@ -1659,8 +2054,7 @@ function InnerAppProvider({
 
   const signAuthMessage = useCallback(
     async (message: string): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to sign in.");
       }
       const msgBytes = new TextEncoder().encode(message);
@@ -1674,7 +2068,7 @@ function InnerAppProvider({
       }
       throw new Error("Your connected wallet does not support message signing.");
     },
-    [activePubkey, activeWalletKind, burnerKeypair, walletAdapter],
+    [activePubkey, activeWalletKind, burnerKeypair, ensureSignerWallet, walletAdapter],
   );
 
   const recordConfirmedTx = useCallback(
@@ -1780,9 +2174,10 @@ function InnerAppProvider({
       marketPda?: string;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
-        throw new Error("Connect a wallet to continue.");
+      if (!ensureSignerWallet() || !activePubkey) {
+        const msg = "Connect your wallet to sign and submit this transaction.";
+        params.onLifecycle?.({ phase: "wallet_rejected", label: "Connect wallet to sign", error: msg });
+        throw new Error(msg);
       }
 
       if (Date.now() > params.quoteExpiresAtMs) {
@@ -1809,10 +2204,14 @@ function InnerAppProvider({
       try {
         if (activeWalletKind === "burner" && burnerKeypair) {
           tx.sign([burnerKeypair]);
-        } else if (walletAdapter.signTransaction) {
+        } else if (
+          activeWalletKind === "adapter" &&
+          walletAdapter.signTransaction &&
+          walletAdapter.publicKey?.equals(activePubkey)
+        ) {
           tx = await walletAdapter.signTransaction(tx);
         } else {
-          throw new Error("Your wallet does not support signing this transaction.");
+          throw new Error("Your connected wallet does not support signing this transaction.");
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1896,6 +2295,7 @@ function InnerAppProvider({
       activeWalletName,
       burnerKeypair,
       connection,
+      ensureSignerWallet,
       network,
       pushToast,
       recordConfirmedTx,
@@ -1918,9 +2318,8 @@ function InnerAppProvider({
       marketPda?: string;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
-        throw new Error("Connect a wallet first.");
+      if (!ensureSignerWallet() || !activePubkey) {
+        throw new Error("Connect a signing wallet first.");
       }
 
       const lamports = await connection.getBalance(activePubkey, "confirmed").catch(() => null);
@@ -2003,7 +2402,7 @@ function InnerAppProvider({
         lastValidBlockHeight,
       });
     },
-    [activePubkey, connection, executeSignedV0Base64, network, pushToast],
+    [activePubkey, connection, ensureSignerWallet, executeSignedV0Base64, network, pushToast],
   );
 
   /** Scans live, verified `$PREDICT` pm-AMM markets on the active cluster (cached 30s). */
@@ -2153,8 +2552,7 @@ function InnerAppProvider({
       }
 
       // Path B: Direct permissionless client wallet execution
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error(
           network === "devnet"
             ? "Connect a wallet or enable your Practice Wallet to add options."
@@ -2367,6 +2765,7 @@ function InnerAppProvider({
       activeWalletKind,
       balances,
       connection,
+      ensureSignerWallet,
       executeInstructionsDirect,
       network,
       programExecutable,
@@ -2456,8 +2855,7 @@ function InnerAppProvider({
       initialLpUsdc: number;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to activate this perpetual market.");
       }
       if (!perpProgramExecutable) {
@@ -2490,7 +2888,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpProgramExecutable, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpProgramExecutable, perpsSdk],
   );
 
   const depositPerpLp = useCallback(
@@ -2499,8 +2897,7 @@ function InnerAppProvider({
       usdcAmount: number;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to deposit liquidity.");
       }
       const usdcRaw = BigInt(Math.max(1, Math.round(params.usdcAmount * 1_000_000)));
@@ -2519,7 +2916,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpsSdk],
   );
 
   const withdrawPerpLp = useCallback(
@@ -2528,8 +2925,7 @@ function InnerAppProvider({
       sharesAmount: number;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to withdraw liquidity.");
       }
       const sharesRaw = BigInt(Math.max(1, Math.round(params.sharesAmount * 1_000_000)));
@@ -2548,7 +2944,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpsSdk],
   );
 
   const openPerpPosition = useCallback(
@@ -2561,8 +2957,7 @@ function InnerAppProvider({
       markPrice: number;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to open a perpetual trade.");
       }
       const cfg = await perpsSdk.fetchPerpConfig();
@@ -2599,7 +2994,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpsSdk],
   );
 
   const addPerpMargin = useCallback(
@@ -2609,8 +3004,7 @@ function InnerAppProvider({
       amountUsdc: number;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to add margin.");
       }
       const amountRaw = BigInt(Math.max(1, Math.round(params.amountUsdc * 1_000_000)));
@@ -2630,7 +3024,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpsSdk],
   );
 
   const closePerpPosition = useCallback(
@@ -2642,8 +3036,7 @@ function InnerAppProvider({
       markPriceBps: number;
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to close your trade.");
       }
       const limitPriceBps =
@@ -2668,7 +3061,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpsSdk],
   );
 
   const liquidateOrSettlePerp = useCallback(
@@ -2679,8 +3072,7 @@ function InnerAppProvider({
       side: "long" | "short";
       onLifecycle?: (s: TxLifecycleState) => void;
     }): Promise<string> => {
-      if (!activePubkey) {
-        setWalletModalOpen(true);
+      if (!ensureSignerWallet() || !activePubkey) {
         throw new Error("Connect a wallet first to settle this trade.");
       }
       const ixs = await perpsSdk.buildLiquidateOrSettleIxs({
@@ -2699,7 +3091,7 @@ function InnerAppProvider({
         onLifecycle: params.onLifecycle,
       });
     },
-    [activePubkey, executeInstructionsDirect, perpsSdk],
+    [activePubkey, ensureSignerWallet, executeInstructionsDirect, perpsSdk],
   );
 
   const quoteAgeMs = fetchedAtMs > 0 ? Math.max(0, nowMs - fetchedAtMs) : 0;
@@ -2718,6 +3110,7 @@ function InnerAppProvider({
     activePubkey,
     activeWalletKind,
     activeWalletName,
+    isNetworkWalletPaused,
     balances,
     burnerStatus,
     burnerError,
@@ -2726,6 +3119,10 @@ function InnerAppProvider({
     fundBurnerWallet,
     resetBurnerWallet,
     disconnectActiveWallet,
+    markWalletConnectIntent,
+    saveNetworkWallet,
+    resumeSavedWallet,
+    ensureSignerWallet,
     signAuthMessage,
     setActiveRoomAttribution,
     markets,
@@ -2777,7 +3174,27 @@ function InnerAppProvider({
 export function AppProvider({ children }: { children: ReactNode }) {
   const initialCluster: NetworkMode =
     process.env.NEXT_PUBLIC_CLUSTER === "mainnet-beta" ? "mainnet" : "devnet";
-  const [network, setNetwork] = useState<NetworkMode>(initialCluster);
+  const [network, setNetworkState] = useState<NetworkMode>(initialCluster);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(NETWORK_STORAGE_KEY);
+      if (saved === "mainnet" || saved === "devnet") {
+        setNetworkState(saved);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  const setNetwork = useCallback((next: NetworkMode) => {
+    setNetworkState(next);
+    try {
+      localStorage.setItem(NETWORK_STORAGE_KEY, next);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
 
   return (
     <SolanaWalletProvider network={network}>

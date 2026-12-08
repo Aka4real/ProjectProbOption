@@ -234,12 +234,13 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
 }
 
 export function useTakeProfitAction() {
-  const { activePubkey, apiOnline, network, executeSignedV0Base64, pushToast } = useApp();
+  const { activePubkey, apiOnline, network, ensureSignerWallet, executeSignedV0Base64, pushToast } =
+    useApp();
   const [busySeriesPda, setBusySeriesPda] = useState<string | null>(null);
   const [lifecycle, setLifecycle] = useState<TxLifecycleState>({ phase: "idle", label: "" });
 
   const executeTakeProfit = async (pos: PositionView) => {
-    if (!activePubkey) return;
+    if (!ensureSignerWallet() || !activePubkey) return;
 
     setBusySeriesPda(pos.seriesPda);
     setLifecycle({ phase: "requesting_quote", label: "Preparing sale..." });

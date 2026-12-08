@@ -63,13 +63,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="bg-canvas font-sans text-ink antialiased">
         <ThemeProvider>
-          <AppProvider>
-            <RoomsAuthProvider>
-              <AccountProvider>
+          <AccountProvider>
+            <AppProvider>
+              <RoomsAuthProvider>
                 <AppShell>{children}</AppShell>
-              </AccountProvider>
-            </RoomsAuthProvider>
-          </AppProvider>
+              </RoomsAuthProvider>
+            </AppProvider>
+          </AccountProvider>
         </ThemeProvider>
       </body>
     </html>

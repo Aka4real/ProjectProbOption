@@ -17,6 +17,7 @@ import {
 import { useApp } from "../../features/capabilities/AppContext";
 import { formatUsdc, truncatePubkey } from "../../lib/format";
 import { Badge, BottomSheet } from "../ui/Primitives";
+import { SavedNetworkWallets } from "./SavedNetworkWallets";
 
 function isMobileBrowser(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -42,6 +43,7 @@ function getMobileWalletDeepLink(walletName: string): string | null {
 
 export function WalletConnectSheet() {
   const {
+    network,
     capabilities,
     walletModalOpen,
     setWalletModalOpen,
@@ -55,6 +57,8 @@ export function WalletConnectSheet() {
     fundActiveWallet,
     resetBurnerWallet,
     disconnectActiveWallet,
+    markWalletConnectIntent,
+    saveNetworkWallet,
     pushToast,
   } = useApp();
 
@@ -145,6 +149,22 @@ export function WalletConnectSheet() {
       await disconnectActiveWallet();
     }
 
+    markWalletConnectIntent(w.adapter.name);
+
+    if (connected && wallet?.adapter.name === w.adapter.name && wallet.adapter.publicKey) {
+      try {
+        await saveNetworkWallet(
+          network,
+          wallet.adapter.publicKey.toBase58(),
+          w.adapter.name,
+        );
+        setWalletModalOpen(false);
+      } catch (err) {
+        setConnectErr(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+
     setPendingName(w.adapter.name);
 
     if (wallet?.adapter.name === w.adapter.name) {
@@ -195,8 +215,20 @@ export function WalletConnectSheet() {
                 <Wallet className="h-4 w-4 text-accent-text" />
                 <span className="text-[14px] font-semibold text-ink">{activeWalletName}</span>
               </div>
-              <Badge tone={activeWalletKind === "burner" ? "warning" : "brand"}>
-                {activeWalletKind === "burner" ? "PRACTICE WALLET" : "CONNECTED"}
+              <Badge
+                tone={
+                  activeWalletKind === "burner"
+                    ? "warning"
+                    : activeWalletKind === "saved"
+                      ? "muted"
+                      : "brand"
+                }
+              >
+                {activeWalletKind === "burner"
+                  ? "PRACTICE WALLET"
+                  : activeWalletKind === "saved"
+                    ? "SAVED · VIEW-ONLY"
+                    : "CONNECTED"}
               </Badge>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -212,6 +244,12 @@ export function WalletConnectSheet() {
                 {copiedAddr ? "Copied" : "Copy"}
               </button>
             </div>
+            {activeWalletKind === "saved" ? (
+              <p className="rounded-xl border border-border bg-surface/80 px-3 py-2 text-[12px] leading-4 text-ink-secondary">
+                Synced from your account. Connect a Solana wallet below when you&apos;re ready to
+                sign a trade on this device.
+              </p>
+            ) : null}
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div className="rounded-xl border border-border bg-surface p-2.5">
                 <p className="text-[11px] font-medium text-ink-muted">
@@ -278,11 +316,13 @@ export function WalletConnectSheet() {
                 className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-put-border bg-surface px-4 text-[14px] font-medium text-put transition-colors hover:bg-put-soft"
               >
                 <LogOut className="h-4 w-4" />
-                Disconnect
+                {activeWalletKind === "saved" ? "Remove Saved" : "Disconnect"}
               </button>
             </div>
           </div>
         ) : null}
+
+        <SavedNetworkWallets onCloseSheet={() => setWalletModalOpen(false)} showSignInHint />
 
         {capabilities.isDevnetSandbox && activeWalletKind !== "burner" ? (
           <div className="space-y-2.5 rounded-2xl border border-notice-border bg-notice-bg p-4">
